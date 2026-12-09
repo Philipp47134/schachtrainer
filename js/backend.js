@@ -1,0 +1,428 @@
+// Ersetzt den Python-Server: dieselben /api-Pfade, aber alles laeuft im Browser.
+import { Board, Move } from "./pc.js";
+import { Engine } from "./engine.js";
+import * as analysis from "./analysis.js";
+import * as weakness from "./weakness.js";
+import * as tactics from "./tactics.js";
+import * as collapse from "./collapse.js";
+import * as conv from "./conv.js";
+import * as bots from "./bots.js";
+import * as trainer from "./trainer.js";
+import { Store } from "./store.js";
+
+const IDEA_PLIES = 4;
+const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
+const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
+const CONV_POOL = 15, CONV_LINE_PLIES = 16;
+const now = () => Math.floor(Date.now() / 1000);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+export const userName = () => localStorage.getItem("chesscomUser") || "MrPi314159265358";
+
+function replay(ucis) {
+  if (!Array.isArray(ucis) || ucis.length > 1000) throw new Error("moves");
+  return Board.fromMoves(ucis);
+}
+function outcome(b) {
+  if (b.is_checkmate()) return { result: b.turn ? "0-1" : "1-0", reason: "Schachmatt" };
+  if (b.is_stalemate()) return { result: "1/2-1/2", reason: "Patt" };
+  if (b.is_insufficient_material()) return { result: "1/2-1/2", reason: "Remis, zu wenig Material" };
+  if (b.is_repetition()) return { result: "1/2-1/2", reason: "Remis durch Stellungswiederholung" };
+  if (b.is_fifty_moves()) return { result: "1/2-1/2", reason: "Remis nach der 50-Züge-Regel" };
+  return null;
+}
+function position(b) {
+  const sans = [], t = new Board();
+  for (const m of b.move_stack) { sans.push(analysis.san_de(t, m)); t.push(m); }
+  return { fen: b.board_fen(), turn: b.turn ? "w" : "b", check: b.is_check(), legal: b.legal_moves().map(m => m.uci()),
+    sans, over: outcome(b), moves: b.move_stack.map(m => m.uci()) };
+}
+
+function parseGame(g, user) {
+  if (g.rules !== "chess" || !g.pgn) return null;
+  if (/\[SetUp "1"\]/.test(g.pgn)) return null;
+  const body = g.pgn.replace(/^\s*\[[^\]]*\]\s*$/gm, "").replace(/\{[^}]*\}/g, " ").replace(/\d+\.(\.\.)?/g, " ")
+    .replace(/(1-0|0-1|1\/2-1\/2|\*)\s*$/, " ");
+  const b = new Board(), moves = [];
+  try {
+    for (const san of body.split(/\s+/).filter(Boolean)) { const r = b.c.move(san); moves.push(r.from + r.to + (r.promotion || "")); }
+  } catch { return null; }
+  if (moves.length < 2) return null;
+  const eco = (g.pgn.match(/\[ECOUrl "[^"]*\/openings\/([^"?]+)/) || [])[1];
+  const opening = eco ? eco.split(/-\d+\./)[0].replace(/-/g, " ") : "";
+  return { id: g.uuid, source: "chess.com", end_time: g.end_time, time_class: g.time_class,
+    white: g.white.username, black: g.black.username, white_elo: g.white.rating, black_elo: g.black.rating,
+    result: (g.pgn.match(/\[Result "([^"]*)"\]/) || [])[1] || "*",
+    me_white: g.white.username.toLowerCase() === user.toLowerCase() ? 1 : 0,
+    opening, moves, pgn: g.pgn, url: g.url };
+}
+
+export class Backend {
+  async init(base = "") {
+    this.store = await Store.open();
+    this.engine = Engine.browser(base + "lib/stockfish-19-lite-single.js");   // Analyse, Aufgaben
+    this.botEngine = Engine.browser(base + "lib/stockfish-19-lite-single.js"); // Spielen
+    this.bot = new bots.Bot(this.botEngine);
+    this.queue = []; this.current = null; this.progress = 0;
+    this.sync_state = "idle"; this.sync_text = ""; this.conv_busy = false;
+    this._cache = {};
+    this.convSeed();
+    this.work();
+    return this;
+  }
+  bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; }
+
+  // ---------- Partien ----------
+  gamesAll() { return this.store.all("games"); }
+  analysisOf(id) { return this.store.get("analysis", id) || null; }
+  async start_sync() {
+    if (this.sync_state === "running") return;
+    this.sync_state = "running"; this.sync_text = "Suche neue Partien ...";
+    this.sync().catch(e => { console.error(e); this.sync_state = "error"; this.sync_text = "chess.com nicht erreichbar"; });
+  }
+  async sync() {
+    const user = userName();
+    const mine = this.gamesAll().filter(g => g.source === "chess.com");
+    const last = mine.reduce((a, g) => Math.max(a, g.end_time), 0);
+    const since = last ? new Date(last * 1000).toISOString().slice(0, 7).replace("-", "/") : "";
+    const r = await fetch(`https://api.chess.com/pub/player/${user.toLowerCase()}/games/archives`);
+    if (!r.ok) throw new Error("archives " + r.status);
+    let n = 0;
+    for (const url of (await r.json()).archives) {
+      if (url.slice(-7) < since) continue;
+      const a = await fetch(url);
+      if (!a.ok) continue;
+      const rows = [];
+      for (const g of (await a.json()).games) {
+        if (this.store.has("games", g.uuid)) continue;
+        const row = parseGame(g, user);
+        if (row) rows.push([row.id, row]);
+      }
+      if (rows.length) { await this.store.putMany("games", rows); n += rows.length; this.bump(); }
+      this.sync_text = `${n} neue Partien geladen ...`;
+    }
+    const count = Math.min(Math.max(AUTO, last ? n : 0), AUTO_NEW);
+    this.gamesAll().filter(g => g.source === "chess.com").sort((a, b) => b.end_time - a.end_time).slice(0, count)
+      .forEach(g => { if (!this.analysisOf(g.id)) this.enqueue(g.id); });
+    this.sync_text = n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell";
+    this.sync_state = "done";
+    await this.store.setMeta("lastSync", now());
+  }
+
+  // ---------- Analyse-Warteschlange ----------
+  enqueue(gid, first = false) {
+    if (gid === this.current) return;
+    const i = this.queue.indexOf(gid);
+    if (i >= 0) { if (!first) return; this.queue.splice(i, 1); }
+    first ? this.queue.unshift(gid) : this.queue.push(gid);
+    if (this._wake) this._wake();
+  }
+  async work() {
+    for (;;) {
+      if (!this.queue.length) await new Promise(r => { this._wake = r; });
+      this._wake = null;
+      if (!this.queue.length) continue;
+      this.current = this.queue.shift(); this.progress = 0;
+      try {
+        const g = this.store.get("games", this.current);
+        if (g && !this.analysisOf(g.id)) {
+          const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; });
+          await this.store.put("analysis", g.id, res);
+          this.bump();
+        }
+      } catch (e) { console.error("Analyse-Fehler", this.current, e); }
+      this.current = null;
+    }
+  }
+
+  // ---------- Schwaechen ----------
+  themesOf(g) {
+    const a = this.analysisOf(g.id);
+    if (!a) return null;
+    if (!g.themes || g.themes.v !== weakness.VERSION) {
+      try { g.themes = weakness.game_themes(g.moves, a, g.me_white, g.pgn); } catch (e) { console.error(e); g.themes = { v: weakness.VERSION, errors: [], speed: { fast: [0, 0], slow: [0, 0] }, phases: { open: [0, 0], mid: [0, 0], end: [0, 0] } }; }
+      this.store.putMany("games", [[g.id, g]]);
+    }
+    return g.themes;
+  }
+  themed() {
+    if (this._cache.themed) return this._cache.themed;
+    const out = [];
+    for (const g of this.gamesAll().filter(g => g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time)) {
+      const t = this.themesOf(g);
+      if (t) out.push([g.id, t, g.source]);
+    }
+    return (this._cache.themed = out);
+  }
+  openCount() { return this.gamesAll().filter(g => !this.analysisOf(g.id) && ["rapid", "blitz", "daily"].includes(g.time_class)).length; }
+  profile() {
+    const rows = this.themed().filter(r => r[2] === "chess.com").map(([i, t]) => [i, t]);
+    const tests = weakness.collect_tests(this.gamesAll().filter(g => g.tests).map(g => g.tests));
+    const p = weakness.profile(rows, tests);
+    p.due = this.store.all("puzzles").filter(r => r.due <= now()).length;
+    p.open = this.openCount();
+    return p;
+  }
+  more(n) {
+    this.gamesAll().filter(g => !this.analysisOf(g.id) && ["rapid", "blitz", "daily"].includes(g.time_class))
+      .sort((a, b) => (a.time_class === "blitz") - (b.time_class === "blitz") || b.end_time - a.end_time)
+      .slice(0, n).forEach(g => this.enqueue(g.id));
+  }
+  withAnalysis(src = "chess.com") {
+    return this.gamesAll().filter(g => this.analysisOf(g.id) && (!src || g.source === src) && g.time_class !== "bullet");
+  }
+  collapse_games() {
+    if (this._cache.collapse) return this._cache.collapse;
+    this.themed();
+    const out = [];
+    for (const g of this.withAnalysis()) {
+      try { out.push(collapse.one_game({ ...g, analysis: this.analysisOf(g.id) })); } catch (e) { console.error(e); }
+    }
+    return (this._cache.collapse = out);
+  }
+  collapse() { const s = collapse.summarize(this.collapse_games()); s.open = this.openCount(); return s; }
+  tactic_stats(tc = "") {
+    if (!this._cache.tactics) {
+      const out = [];
+      for (const g of this.withAnalysis().sort((a, b) => b.end_time - a.end_time)) {
+        try { out.push([g.id, g.me_white, tactics.game_events(g.moves, this.analysisOf(g.id)), g.time_class]); } catch (e) { console.error(e); }
+      }
+      this._cache.tactics = out;
+    }
+    const all = this._cache.tactics;
+    const s = tactics.summarize(all.filter(g => !tc || g[3] === tc));
+    s.tc = tc;
+    s.by_tc = Object.fromEntries(["rapid", "blitz", "daily"].map(t => [t, all.filter(g => g[3] === t).length]));
+    s.open = this.openCount();
+    return s;
+  }
+
+  // ---------- Konvertieren ----------
+  async convSeed() {
+    if (this.store.meta("convSeeded")) return;
+    try {
+      const rows = await (await fetch(new URL("./conv_import.json", import.meta.url))).json();
+      for (const r of rows) if (conv.stored_ok(r.moves, r.color, r.cp, r.mat) && !this.store.has("conv", r.id))
+        await this.store.put("conv", r.id, { id: r.id, moves: r.moves, color: r.color, cp: r.cp, mat: r.mat, created: now(), tries: 0, wins: 0, last: null }, { sync: null });
+      await this.store.setMeta("convSeeded", 1);
+    } catch (e) { console.error("Konvertieren-Import", e); }
+  }
+  conv_fill() {
+    if (this.conv_busy || localStorage.getItem("convGen") === "off") return;
+    const fresh = this.store.all("conv").filter(r => !r.tries).length;
+    if (fresh >= CONV_POOL / 2) return;
+    this.conv_busy = true;
+    (async () => {
+      try {
+        for (let k = 0; k < CONV_POOL - fresh; k++) {
+          for (let t = 0; t < 60; t++) {
+            const r = await conv.generate(this.engine);
+            if (r) { const id = uid(); await this.store.put("conv", id, { id, ...r, created: now(), tries: 0, wins: 0, last: null }); break; }
+          }
+        }
+      } catch (e) { console.error(e); } finally { this.conv_busy = false; }
+    })();
+  }
+  conv_stats() {
+    const log = this.store.all("conv_log").sort((a, b) => b.ts - a.ts);
+    return { played: log.length, won: log.filter(r => r.result === "win").length, drawn: log.filter(r => r.result === "draw").length,
+      last10: log.slice(0, 10).map(r => r.result), fresh: this.store.all("conv").filter(r => !r.tries).length, busy: this.conv_busy };
+  }
+  conv_next(skip = "", cid = "") {
+    this.conv_fill();
+    let r;
+    if (cid) r = this.store.get("conv", cid);
+    else {
+      const rows = this.store.all("conv").filter(x => x.id !== skip)
+        .map(x => [x.tries > 0 ? 1 : 0, x.wins > 0 ? 1 : 0, x.last || 0, Math.random(), x])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
+      r = rows.length ? rows[0][4] : null;
+    }
+    const out = { stats: this.conv_stats() };
+    if (!r) return { ...out, none: true };
+    return { ...out, id: r.id, moves: r.moves, color: r.color, cp: r.cp, mat: r.mat, chance: Math.round(analysis.win(r.cp) * 1000) / 1000, tries: r.tries, wins: r.wins };
+  }
+  async conv_line(moves) {
+    const b = replay(moves), out = [];
+    for (let i = 0; i < CONV_LINE_PLIES && !b.is_game_over(); i++) {
+      const info = await this.engine.analyse(b.fen(), [], { nodes: 150000 }, 1);
+      const m = info[0].pv[0];
+      out.push(m); b.push_uci(m);
+    }
+    return { pv: out };
+  }
+  async conv_result(cid, result, plies) {
+    const r = this.store.get("conv", cid);
+    if (!["win", "draw", "loss"].includes(result) || !r) throw new Error("result");
+    await this.store.put("conv", cid, { ...r, tries: r.tries + 1, wins: r.wins + (result === "win" ? 1 : 0), last: now() });
+    const id = uid();
+    await this.store.put("conv_log", id, { id, cid, ts: now(), result, plies: +plies || 0 });
+    return this.conv_stats();
+  }
+
+  // ---------- Ueben ----------
+  next_puzzle(theme, skip) {
+    const seen = new Map(this.store.all("puzzles").map(r => [r.id, r.due]));
+    const t = now(), due = [], fresh = [];
+    if (theme === "collapse") {
+      collapse.puzzle_ids(this.collapse_games()).forEach((pid, k) => {
+        if (pid === skip) return;
+        if (!seen.has(pid)) fresh.push([Math.random() - k / 1000, pid]);
+        else if (seen.get(pid) <= t) due.push([seen.get(pid), pid]);
+      });
+    } else {
+      for (const [gid, th] of this.themed()) for (const e of th.errors) {
+        const pid = `${gid}:${e.ply}`;
+        if (!e.me || pid === skip || !(0.25 <= e.before) || (theme && !e.themes.includes(theme))) continue;
+        if (!seen.has(pid)) fresh.push([e.loss * (e.themes.some(x => !weakness.CONTEXT.has(x)) ? 1.5 : 0.5) * Math.random(), pid]);
+        else if (seen.get(pid) <= t) due.push([seen.get(pid), pid]);
+      }
+    }
+    if (due.length) return this.puzzle(due.sort((a, b) => a[0] - b[0])[0][1]);
+    return fresh.length ? this.puzzle(fresh.sort((a, b) => b[0] - a[0])[0][1]) : null;
+  }
+  puzzle(pid) {
+    const k = pid.lastIndexOf(":"), gid = pid.slice(0, k), ply = pid.slice(k + 1);
+    const g = this.store.get("games", gid), a = g && this.analysisOf(gid);
+    if (!a || !/^\d+$/.test(ply)) return null;
+    const i = +ply - 1, m = a.moves;
+    if (!(i >= 0 && i < m.length) || !m[i].best) return null;
+    const th = this.themesOf(g);
+    const ids = (th ? th.errors : []).filter(e => e.ply === i + 1).flatMap(e => e.themes);
+    const names = ids.map(t => weakness.THEMES[t]);
+    const avoid = !ids.some(t => FIND_THEMES.has(t));
+    const loss = m[i].loss || 0, pos = a.pos[i];
+    const chance = analysis.win(pos.cp * (i % 2 === 0 ? 1 : -1));
+    const limit = avoid ? (loss >= 0.20 ? 0.20 : weakness.BAD) : 0.04;
+    return { avoid, limit, id: pid, game: gid, ply: i + 1, moves: g.moves.slice(0, i), color: i % 2 ? "b" : "w",
+      played: m[i].san, played_uci: m[i].uci, best: m[i].best, best_san: m[i].best_san, line: m[i].line, text: m[i].text || "",
+      themes: names.map(n => n[0]), hint: names.length ? names[0][1] : "Prüfe zuerst alle Schachs, dann alle Schlagzüge, dann alle Drohungen.",
+      opponent: g.me_white ? g.black : g.white, chance: Math.round(chance * 1000) / 1000 };
+  }
+  async attempt(b, uci, best, limit = 0.04, played = null) {
+    const ev = bb => analysis.evaluate(this.engine, bb);
+    if (uci === best) {
+      b.push_uci(uci);
+      if (b.is_game_over()) return { ok: true, pv: [] };
+      return { ok: true, pv: ((await ev(b)).pv || []).slice(0, IDEA_PLIES) };
+    }
+    const sign = b.turn ? 1 : -1;
+    const before = (await ev(b)).cp;
+    b.push_uci(uci);
+    if (b.is_checkmate()) return { ok: true };
+    const after = await ev(b);
+    const drop = analysis.win(before * sign) - analysis.win(after.cp * sign);
+    const out = { ok: uci !== played && drop < limit };
+    if (out.ok) out.pv = (after.pv || []).slice(0, IDEA_PLIES);
+    if (!out.ok && after.pv && after.pv.length) {
+      const r = Move.from_uci(after.pv[0]);
+      Object.assign(out, { reply: r.uci(), reply_san: analysis.san_de(b, r), line: analysis.line_de(b, after.pv),
+        drop: Math.round(Math.max(drop, 0) * 100),
+        mate: after.mate !== null && after.mate * sign < 0 ? -after.mate * sign : null });
+      b.push(r);
+      Object.assign(out, { fen: b.board_fen(), check: b.is_check() });
+    }
+    return out;
+  }
+  async rate(pid, ok) {
+    if (!this.puzzle(pid)) throw new Error("puzzle");
+    const old = this.store.get("puzzles", pid);
+    const streak = ok ? (old ? old.streak : 0) + 1 : 0;
+    const days = ok ? STEPS[Math.min(streak, STEPS.length) - 1] : 0;
+    await this.store.put("puzzles", pid, { id: pid, due: now() + (ok ? days * DAY : 600), streak, tries: (old ? old.tries : 0) + 1, ts: now() });
+    const id = uid();
+    await this.store.put("puzzle_log", id, { id, pid, ts: now(), ok: ok ? 1 : 0 });
+    return { days };
+  }
+  history() {
+    this.themed();
+    const out = [];
+    for (const g of this.gamesAll().filter(g => g.source === "chess.com").sort((a, b) => a.end_time - b.end_time)) {
+      const a = this.analysisOf(g.id);
+      const res = g.result === "1/2-1/2" ? 0.5 : ((g.result === "1-0") === !!g.me_white ? 1 : 0);
+      const r = { t: g.end_time, tc: g.time_class, res, elo: g.me_white ? g.white_elo : g.black_elo, acc: a ? (g.me_white ? a.acc_white : a.acc_black) : null };
+      if (g.themes && a) {
+        const err = { all: 0 };
+        for (const e of g.themes.errors) if (e.me) { err.all++; for (const t of e.themes) err[t] = (err[t] || 0) + 1; }
+        r.err = err;
+      }
+      out.push(r);
+    }
+    const pz = this.store.all("puzzles");
+    return { games: out, themes: Object.fromEntries(Object.entries(weakness.THEMES).map(([k, v]) => [k, v[0]])),
+      log: this.store.all("puzzle_log").sort((a, b) => a.ts - b.ts).map(r => [r.ts, r.ok]),
+      tries: pz.reduce((s, r) => s + r.tries, 0), solved: pz.filter(r => r.streak > 0).length };
+  }
+
+  // ---------- Allgemein ----------
+  status() { return { rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100 }; }
+  games() {
+    if (this._cache.games) return this._cache.games;
+    return (this._cache.games = this.gamesAll().sort((a, b) => b.end_time - a.end_time).map(g => {
+      const a = this.analysisOf(g.id);
+      return { id: g.id, source: g.source, end_time: g.end_time, time_class: g.time_class, white: g.white, black: g.black,
+        white_elo: g.white_elo, black_elo: g.black_elo, result: g.result, me_white: g.me_white, opening: g.opening,
+        aw: a ? a.acc_white : null, ab: a ? a.acc_black : null, done: a ? 1 : 0 };
+    }));
+  }
+  game(gid) {
+    const src = this.store.get("games", gid);
+    if (!src) return null;
+    const g = { ...src, analysis: this.analysisOf(gid) };
+    delete g.pgn; delete g.themes;
+    const b = new Board();
+    g.fens = [b.board_fen()]; g.sans = [];
+    for (const u of g.moves) { g.sans.push(analysis.san_de(b, u)); b.push_uci(u); g.fens.push(b.board_fen()); }
+    if (!g.analysis) this.enqueue(gid, true);
+    return g;
+  }
+  async save(d) {
+    const b = replay(d.moves), white = d.color === "w", lv = bots.BY_ID[+d.level];
+    const over = outcome(b), result = over ? over.result : d.result;
+    if (!["1-0", "0-1", "1/2-1/2"].includes(result)) throw new Error("result");
+    const bot = `Bot ${lv.name}`, gid = uid(), me = userName();
+    const g = { id: gid, source: "bot", end_time: now(), time_class: "bot", white: white ? me : bot, black: white ? bot : me,
+      white_elo: white ? null : lv.id, black_elo: white ? lv.id : null, result, me_white: white ? 1 : 0, opening: "",
+      moves: d.moves, pgn: "", url: "", tests: d.tests && d.tests.length ? d.tests : null };
+    await this.store.put("games", gid, g, { sync: "botgames" });
+    this.bump();
+    this.enqueue(gid, true);
+    return { id: gid };
+  }
+
+  async call(path, body) {
+    const u = new URL(path, "http://x/"), q = Object.fromEntries(u.searchParams), p = u.pathname.slice(1);
+    const d = body || {};
+    switch (p) {
+      case "status": return this.status();
+      case "games": return this.games();
+      case "profile": return this.profile();
+      case "conv": return this.conv_next(q.skip || "", q.id || "");
+      case "tactics": return this.tactic_stats(q.tc || "");
+      case "collapse": return this.collapse();
+      case "progress": return this.history();
+      case "puzzle": return (q.id ? this.puzzle(q.id) : this.next_puzzle(q.theme || "", q.skip || "")) || { none: true };
+      case "levels": return bots.LEVELS.map(l => ({ id: l.id, name: l.name }));
+      case "game": { const g = this.game(q.id || ""); if (!g) throw new Error("Partie nicht gefunden"); return g; }
+      case "sync": this.start_sync(); return this.status();
+      case "position": return position(replay(d.moves));
+      case "bot": {
+        const b = replay(d.moves);
+        if (outcome(b)) return position(b);
+        const clock = d.clock ? Object.fromEntries(["left", "inc", "base"].map(k => [k, Math.max(0, +d.clock[k])])) : null;
+        const w = d.trainer ? weakness.weights(this.profile()) : null;
+        const r = await trainer.turn(this.bot, b, +d.level, clock, w, d.test || null,
+          !!d.hidden && b.move_stack.length >= +d.hidden, d.premove || null, !!d.ponder);
+        const mv = r.move; delete r.move;
+        b.push(mv);
+        return { ...position(b), ...r };
+      }
+      case "more": this.more(Math.max(1, Math.min(200, +d.n))); return this.status();
+      case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null);
+      case "conv_line": return this.conv_line(d.moves);
+      case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
+      case "rate": return this.rate(d.id, !!d.ok);
+      case "save": return this.save(d);
+    }
+    throw new Error("not found: " + p);
+  }
+}

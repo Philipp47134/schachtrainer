@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schachtrainer</title>
+<meta name="theme-color" content="#1b2126">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Schachtrainer</h1>
+  <nav>
+    <button id="tab-games" type="button">Partien</button>
+    <button id="tab-play" type="button">Spielen</button>
+    <button id="tab-weak" type="button">Schwächen</button>
+    <button id="tab-train" type="button">Üben</button>
+    <button id="tab-prog" type="button">Fortschritt</button>
+    <button id="tab-set" type="button">Einstellungen</button><!-- EINSTELLUNGEN-PATCH -->
+  </nav>
+  <div id="status" role="status"></div>
+  <button id="sync" type="button" class="quiet">Aktualisieren</button>
+</header>
+<main>
+  <section id="left">
+    <div class="player" id="p-top"></div>
+    <div id="boardrow">
+      <div id="evalbar" aria-hidden="true"><div id="evalfill"></div><span id="evalnum"></span></div>
+      <div id="board"></div>
+    </div>
+    <div class="player" id="p-bottom"></div>
+    <div id="controls">
+      <button type="button" data-nav="first" aria-label="Zum Anfang">⏮</button>
+      <button type="button" data-nav="prev" aria-label="Zug zurück">◀</button>
+      <button type="button" data-nav="next" aria-label="Zug vor">▶</button>
+      <button type="button" data-nav="last" aria-label="Zum Ende">⏭</button>
+      <button type="button" id="flip">Brett drehen</button>
+    </div>
+  </section>
+  <section id="panel"></section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
