@@ -77,7 +77,11 @@ export class Backend {
   async start_sync() {
     if (this.sync_state === "running") return;
     this.sync_state = "running"; this.sync_text = "Suche neue Partien ...";
-    this.sync().catch(e => { console.error(e); this.sync_state = "error"; this.sync_text = "chess.com nicht erreichbar"; });
+    this.sync().catch(e => {
+      console.error(e);
+      this.sync_state = "error";
+      this.sync_text = e instanceof TypeError ? `chess.com nicht erreichbar (${e.message})` : `Fehler beim Laden: ${e.message}`;
+    });
   }
   async sync() {
     const user = userName();
@@ -85,16 +89,18 @@ export class Backend {
     const last = mine.reduce((a, g) => Math.max(a, g.end_time), 0);
     const since = last ? new Date(last * 1000).toISOString().slice(0, 7).replace("-", "/") : "";
     const r = await fetch(`https://api.chess.com/pub/player/${user.toLowerCase()}/games/archives`);
-    if (!r.ok) throw new Error("archives " + r.status);
+    if (r.status === 404) throw new Error(`chess.com kennt den Namen „${user}“ nicht`);
+    if (!r.ok) throw new Error("chess.com antwortet mit Fehler " + r.status);
     let n = 0;
     for (const url of (await r.json()).archives) {
       if (url.slice(-7) < since) continue;
-      const a = await fetch(url);
-      if (!a.ok) continue;
+      let list;
+      try { const a = await fetch(url); if (!a.ok) continue; list = (await a.json()).games || []; } catch (e) { console.error(url, e); continue; }
       const rows = [];
-      for (const g of (await a.json()).games) {
-        if (this.store.has("games", g.uuid)) continue;
-        const row = parseGame(g, user);
+      for (const g of list) {
+        if (!g.uuid || this.store.has("games", g.uuid)) continue;
+        let row = null;
+        try { row = parseGame(g, user); } catch (e) { console.error("Partie", g.url, e); }
         if (row) rows.push([row.id, row]);
       }
       if (rows.length) { await this.store.putMany("games", rows); n += rows.length; this.bump(); }

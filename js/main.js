@@ -32,12 +32,32 @@ async function start() {
   document.body.append(s);
 }
 
+// kleine ZIP-Leser: gespeicherte und komprimierte (deflate) Eintraege
+async function unzip(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), out = [];
+  let e = buf.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("keine ZIP-Datei");
+  let p = dv.getUint32(e + 16, true);
+  const n = dv.getUint16(e + 10, true);
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nl)), off = dv.getUint32(p + 42, true);
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = buf.subarray(start, start + size);
+    if (method === 0) out.push([name, raw]);
+    else if (method === 8) out.push([name, new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())]);
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+
 function syncPanel(el, sync, backend) {
   const c = sync.config(), sess = sync.session();
   let h = `<h2>Eigener Figurensatz</h2>
-    <p class="dim">Lade 12 Bilddateien (SVG oder PNG) mit den Namen wK, wQ, wR, wB, wN, wP, bK, bQ, bR, bB, bN, bP, z. B. aus C:\\Schach\\static\\pieces\\neo.
+    <p class="dim">Wähle die ZIP-Datei oder 12 Bilddateien (SVG oder PNG) mit den Namen wK, wQ, wR, wB, wN, wP, bK, bQ, bR, bB, bN, bP, z. B. aus C:\\Schach\\static\\pieces\\neo.
     Sie werden nur in deinem Browser und in deinem Supabase gespeichert, nicht auf GitHub.</p>
-    <div class="actions"><label class="filebtn"><input type="file" id="pc-files" accept=".svg,.png,image/svg+xml,image/png" multiple hidden><span>Dateien wählen</span></label>
+    <div class="actions"><label class="filebtn"><input type="file" id="pc-files" accept=".zip,.svg,.png,application/zip,image/svg+xml,image/png" multiple hidden><span>Dateien wählen</span></label>
     ${window.CUSTOM_PIECES ? '<button type="button" id="pc-del" class="quiet">Eigenen Satz entfernen</button>' : ""}</div>
     <h2>chess.com</h2><div class="syncform"><label>Benutzername<input id="cc-user" value="${esc(userName())}" autocomplete="off"></label>
     <button type="button" id="cc-save">Speichern</button></div>
@@ -65,12 +85,19 @@ function syncPanel(el, sync, backend) {
   const again = () => syncPanel(el, sync, backend);
   $("#pc-files").onchange = async e => {
     const out = {};
-    for (const f of e.target.files) {
-      const m = f.name.match(/^([wb][KQRBNP])\.(svg|png)$/i);
-      if (!m) continue;
-      const code = m[1][0].toLowerCase() + m[1][1].toUpperCase();
-      out[code] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
-    }
+    const add = (name, blob) => {
+      const x = name.split("/").pop().match(/^([wb][KQRBNP])\.(svg|png)$/i);
+      if (!x) return null;
+      const code = x[1][0].toLowerCase() + x[1][1].toUpperCase();
+      const typed = new Blob([blob], { type: x[2].toLowerCase() === "svg" ? "image/svg+xml" : "image/png" });
+      return new Promise(r => { const fr = new FileReader(); fr.onload = () => { out[code] = fr.result; r(); }; fr.readAsDataURL(typed); });
+    };
+    try {
+      for (const f of e.target.files) {
+        if (/\.zip$/i.test(f.name)) for (const [n, b] of await unzip(f)) await add(n, b);
+        else await add(f.name, f);
+      }
+    } catch (err) { return msg("Die Datei konnte nicht gelesen werden: " + err.message); }
     const miss = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"].filter(c => !out[c]);
     if (miss.length) return msg("Es fehlen: " + miss.join(", ") + ". Wähle alle 12 Dateien auf einmal.");
     await backend.store.put("meta", "customPieces", out, { sync: "pieces" });
