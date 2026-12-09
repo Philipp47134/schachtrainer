@@ -58,7 +58,7 @@ function draw() {
   for (const s in pcs) {
     const d = add("pc" + (pcs[s][0] === board.side ? " mine" : ""), s);
     d.dataset.sq = s;
-    d.style.backgroundImage = `url(${pieceUrl(pcs[s])})`;
+    d.style.backgroundImage = `url("${pieceUrl(pcs[s])}")`;
   }
   if (board.arrow) {
     const [a, b] = [xy(board.arrow.slice(0, 2)), xy(board.arrow.slice(2, 4))].map(p => p.map(v => v + .5));
@@ -87,7 +87,7 @@ function showMaterial() {
     let h = "";
     for (const t of ["P", "N", "B", "R", "Q"]) {
       const n = Math.max(0, MAT_N[t] - (cnt[o][t] || 0));
-      if (n) h += `<span class="grp">${`<i style="background-image:url(${pieceUrl(o + t)})"></i>`.repeat(n)}</span>`;
+      if (n) h += `<span class="grp">${`<i style="background-image:url(&quot;${pieceUrl(o + t)}&quot;)"></i>`.repeat(n)}</span>`;
     }
     return h + (d > 0 ? `<em>+${d}</em>` : "");
   };
@@ -172,7 +172,7 @@ async function tryMove(from, to) {
   for (const [k, n] of [["q", "Dame"], ["r", "Turm"], ["b", "Läufer"], ["n", "Springer"]]) {
     const b = document.createElement("button");
     b.type = "button"; b.ariaLabel = n;
-    b.style.backgroundImage = `url(${pieceUrl(board.side + k.toUpperCase())})`;
+    b.style.backgroundImage = `url("${pieceUrl(board.side + k.toUpperCase())}")`;
     b.onclick = () => onMove(from + to + k);
     p.append(b);
   }
@@ -267,8 +267,10 @@ const BOARDS = [["blue", "Blaugrau", "#e6e2d6", "#7593a1", "#3d515c"], ["brown",
   ["lblue", "Lichess Blau", "#dee3e6", "#8ca2ad", "#465a64"], ["green", "chess.com Grün", "#ebecd0", "#739552", "#4b6334"],
   ["wood", "Holz", "#e3c597", "#a26d3d", "#5e3b1d"], ["grey", "Grau", "#dcdcdc", "#a0a0a0", "#555"], ["purple", "Lila", "#efefef", "#8877b7", "#4e4475"]];
 let pieceSet = localStorage.getItem("pieceSet") || "standard";
+if (window.CUSTOM_PIECES) PIECE_SETS.unshift(["custom", "Eigener Satz"]);
 if (!PIECE_SETS.some(p => p[0] === pieceSet)) pieceSet = "standard";
-const pieceUrl = code => `pieces/${pieceSet}/${code}.svg`;
+const setUrl = (id, code) => id === "custom" && window.CUSTOM_PIECES ? window.CUSTOM_PIECES[code] : `pieces/${id}/${code}.svg`;
+const pieceUrl = code => setUrl(pieceSet, code);
 function applyBoard() {
   const b = BOARDS.find(x => x[0] === localStorage.getItem("boardTheme")) || BOARDS[0], st = document.documentElement.style;
   st.setProperty("--light", b[2]); st.setProperty("--dark", b[3]); st.setProperty("--coord", b[4]);
@@ -1201,8 +1203,8 @@ function settingsPanel() {
     <label class="check"><input type="checkbox" id="s-on"${sound.level !== "off" ? " checked" : ""}><span>Töne an</span></label>
     <div class="volrow"><span>Lautstärke</span><input type="range" id="s-vol" min="5" max="100" step="5" value="${sound.vol}"${sound.level === "off" ? " disabled" : ""}><span id="s-pct">${sound.vol} %</span><button type="button" id="s-test"${sound.level === "off" ? " disabled" : ""}>Testen</button></div>
     <h2>Figuren</h2><div class="setgrid">${PIECE_SETS.map(([id, t]) => {
-      const u = c => `pieces/${id}/${c}.svg`;
-      return `<button type="button" data-ps="${id}" class="${id === pieceSet ? "on" : ""}"><span class="pcs">${["wK", "wN", "bQ", "bB"].map(c => `<i style="background-image:url(${u(c)})"></i>`).join("")}</span><span>${t}</span></button>`;
+      const u = c => setUrl(id, c);
+      return `<button type="button" data-ps="${id}" class="${id === pieceSet ? "on" : ""}"><span class="pcs">${["wK", "wN", "bQ", "bB"].map(c => `<i style="background-image:url(&quot;${u(c)}&quot;)"></i>`).join("")}</span><span>${t}</span></button>`;
     }).join("")}</div>
     <h2>Brett</h2><div class="setgrid">${BOARDS.map(([id, t, l, d]) =>
       `<button type="button" data-bt="${id}" class="${id === bt ? "on" : ""}"><span class="sw" style="background:conic-gradient(${d} 25%, ${l} 0 50%, ${d} 0 75%, ${l} 0) 0 0 / 50% 100%"></span><span>${t}</span></button>`).join("")}</div>

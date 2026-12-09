@@ -86,6 +86,7 @@ export class Sync {
       this.state = "ok";
       this.text = `Abgeglichen ${new Date().toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })}` + (got || sent ? ` (${got} geholt, ${sent} gesendet)` : "");
       LS.setItem("syncLast", Date.now());
+      if (this.reload) { this.reload = false; setTimeout(() => location.reload(), 300); }
     } catch (e) {
       console.error(e); this.state = "error"; this.text = "Abgleich fehlgeschlagen: " + e.message;
     } finally { this.busy = false; }
@@ -96,6 +97,7 @@ export class Sync {
   }
   rowFor(kind, id) {
     if (kind === "settings") return this.settingsRow();
+    if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
     if (kind === "botgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, ...rest } = g; return rest; }
     return this.store.get(kind, id) ?? null;
   }
@@ -134,6 +136,16 @@ export class Sync {
       case "puzzles": { const o = st.get("puzzles", id); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("puzzles", id, d, opt); return true; }
       case "conv": { const o = st.get("conv", id); if (o && (o.last || 0) >= (d.last || 0) && o.tries >= d.tries) return false; await st.put("conv", id, d, opt); return true; }
       case "botgames": if (st.has("games", id)) return false; await st.put("games", id, d, { sync: null }); return true;
+      case "pieces": {
+        if ((d.ts || 0) <= +(LS.getItem("piecesTs") || 0)) return false;
+        await st.put("meta", "customPieces", d.v || null, { sync: null });
+        LS.setItem("piecesTs", d.ts);
+        window.CUSTOM_PIECES = d.v || null;
+        this.reload = true;
+        if (!d.v && LS.getItem("pieceSet") === "custom") LS.setItem("pieceSet", "cardinal");
+        if (d.v && !LS.getItem("piecesSeen")) { LS.setItem("piecesSeen", 1); LS.setItem("pieceSet", "custom"); }
+        return true;
+      }
       case "settings": {
         if ((d.ts || 0) <= +(LS.getItem("settingsTs") || 0)) return false;
         for (const [k, v] of Object.entries(d.v || {})) LS.setItem(k, v);

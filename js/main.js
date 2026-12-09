@@ -7,8 +7,9 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 
 async function start() {
   Sync.takeLink();
-  if (localStorage.getItem("pieceSet") === "neo") localStorage.setItem("pieceSet", "cardinal");
   const backend = await new Backend().init(new URL("../", import.meta.url).href);
+  window.CUSTOM_PIECES = backend.store.meta("customPieces");
+  if (localStorage.getItem("pieceSet") === "neo") localStorage.setItem("pieceSet", window.CUSTOM_PIECES ? "custom" : "cardinal");
   const sync = new Sync(backend);
   window.BACKEND = backend;
   window.SYNC = sync;
@@ -33,7 +34,12 @@ async function start() {
 
 function syncPanel(el, sync, backend) {
   const c = sync.config(), sess = sync.session();
-  let h = `<h2>chess.com</h2><div class="syncform"><label>Benutzername<input id="cc-user" value="${esc(userName())}" autocomplete="off"></label>
+  let h = `<h2>Eigener Figurensatz</h2>
+    <p class="dim">Lade 12 Bilddateien (SVG oder PNG) mit den Namen wK, wQ, wR, wB, wN, wP, bK, bQ, bR, bB, bN, bP, z. B. aus C:\\Schach\\static\\pieces\\neo.
+    Sie werden nur in deinem Browser und in deinem Supabase gespeichert, nicht auf GitHub.</p>
+    <div class="actions"><label class="filebtn"><input type="file" id="pc-files" accept=".svg,.png,image/svg+xml,image/png" multiple hidden><span>Dateien wählen</span></label>
+    ${window.CUSTOM_PIECES ? '<button type="button" id="pc-del" class="quiet">Eigenen Satz entfernen</button>' : ""}</div>
+    <h2>chess.com</h2><div class="syncform"><label>Benutzername<input id="cc-user" value="${esc(userName())}" autocomplete="off"></label>
     <button type="button" id="cc-save">Speichern</button></div>
     <h2>Abgleich zwischen Geräten</h2>`;
   if (!c) {
@@ -57,6 +63,25 @@ function syncPanel(el, sync, backend) {
   el.innerHTML = h;
   const $ = s => el.querySelector(s), msg = t => { $("#sb-msg").textContent = t; };
   const again = () => syncPanel(el, sync, backend);
+  $("#pc-files").onchange = async e => {
+    const out = {};
+    for (const f of e.target.files) {
+      const m = f.name.match(/^([wb][KQRBNP])\.(svg|png)$/i);
+      if (!m) continue;
+      const code = m[1][0].toLowerCase() + m[1][1].toUpperCase();
+      out[code] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    }
+    const miss = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"].filter(c => !out[c]);
+    if (miss.length) return msg("Es fehlen: " + miss.join(", ") + ". Wähle alle 12 Dateien auf einmal.");
+    await backend.store.put("meta", "customPieces", out, { sync: "pieces" });
+    localStorage.setItem("pieceSet", "custom");
+    location.reload();
+  };
+  if ($("#pc-del")) $("#pc-del").onclick = async () => {
+    await backend.store.put("meta", "customPieces", null, { sync: "pieces" });
+    localStorage.setItem("pieceSet", "cardinal");
+    location.reload();
+  };
   $("#cc-save").onclick = () => { localStorage.setItem("chesscomUser", $("#cc-user").value.trim() || "MrPi314159265358"); msg("Gespeichert. Tippe auf Aktualisieren."); };
   if ($("#sb-save")) $("#sb-save").onclick = () => { try { sync.setConfig($("#sb-url").value, $("#sb-key").value); again(); } catch (e) { msg(e.message); } };
   if ($("#sb-reset")) $("#sb-reset").onclick = () => { localStorage.removeItem("syncConfig"); again(); };
