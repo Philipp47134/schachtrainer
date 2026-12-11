@@ -1068,7 +1068,7 @@ $("#board").addEventListener("pointerdown", () => { if (idea) stopIdea(); if (so
 
 // ---------- Fortschritt ----------
 let progress = null;
-const progOpt = { tc: "nobullet", theme: "all" };
+const progOpt = { tc: "nobullet", theme: "all", avg: 10, shown: 30 };
 const TC_COL = { rapid: "#338ced", blitz: "#e76624", bullet: "#00a888", daily: "#d28e05" };
 const DAY_S = 86400;
 const fmtDate = t => new Date(t * 1000).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" });
@@ -1161,9 +1161,15 @@ function progPanel() {
     <div class="weak"><h3>Genauigkeit pro Partie</h3><p class="dim">Punkte: einzelne Partien, in Spielreihenfolge. Linie: Schnitt der letzten 10. ${acc.length} ausgewertete Partien.</p>
       ${chart([{ color: "#338ced", pts: acc, dots: true, line: false, op: .45 }, { color: "#338ced", pts: smooth(acc, 10) }], { unit: " %", label: "Genauigkeit", dates: accG.map(g => g.t) })}</div>
     <div class="weak"><h3>Fehler pro Partie: ${esc(theme)}</h3>
-      <div class="actions"><select id="pg-theme" aria-label="Thema">${opt("all", "Alle Fehler", o.theme)}${Object.entries(P.themes).map(([k, v]) => opt(k, v, o.theme)).join("")}</select></div>
-      <p class="dim">Schnitt der letzten 10 ausgewerteten Partien. Unten ist besser.</p>
-      ${chart([{ color: "#e76624", pts: smooth(err, 10) }], { yMin: 0, label: "Fehler pro Partie", dates: ana.map(g => g.t) })}</div>
+      <div class="actions"><select id="pg-theme" aria-label="Thema">${opt("all", "Alle Fehler", o.theme)}${Object.entries(P.themes).map(([k, v]) => opt(k, v, o.theme)).join("")}</select>
+      <select id="pg-avg" aria-label="Schnitt über">${[5, 10, 25, 50].map(k => opt(k, `Schnitt über ${k} Partien`, o.avg)).join("")}</select></div>
+      <p class="dim">Punkte: jede ausgewertete Partie einzeln, in Spielreihenfolge. Linie: gleitender Schnitt über ${o.avg} Partien. Unten ist besser. ${ana.length} ausgewertete Partien.</p>
+      ${chart([{ color: "#e76624", pts: err, dots: true, line: false, op: .45 }, { color: "#e76624", pts: smooth(err, o.avg) }], { yMin: 0, label: "Fehler pro Partie", dates: ana.map(g => g.t) })}</div>
+    <div class="weak"><h3>Alle Partien: ${esc(theme)}</h3><p class="dim">Neueste zuerst. Klick öffnet die Partie in der Analyse.</p>
+      ${ana.length ? `<table class="errlist"><tr><th>Datum</th><th>Gegner</th><th>Format</th><th>Genauigkeit</th><th>Fehler</th></tr>${ana.slice().reverse().slice(0, o.shown).map(g => {
+        const r = g.res === 1 ? "win" : g.res === 0 ? "loss" : "draw";
+        return `<tr data-gid="${esc(g.id)}"><td><i class="${r}" title="${{ win: "Gewonnen", loss: "Verloren", draw: "Remis" }[r]}"></i>${fmtDate(g.t)}</td><td>${esc(g.opp || "")}</td><td>${TC[g.tc] || esc(g.tc)}</td><td>${g.acc != null ? num(g.acc, 1) + " %" : "–"}</td><td><b>${g.err[o.theme] || 0}</b></td></tr>`;
+      }).join("")}</table>${ana.length > o.shown ? `<div class="actions"><button type="button" id="pg-list-more">Mehr anzeigen (${ana.length - o.shown} weitere)</button></div>` : ""}` : '<p class="dim">Noch keine ausgewerteten Partien.</p>'}</div>
     <div class="weak"><h3>Punkte pro Monat</h3><p class="dim">Sieg 1, Remis ½. Nur Monate mit mindestens 5 Partien.</p>
       ${chart([{ color: "#00a888", pts: winrate, dots: true }], { yMin: 0, yMax: 100, unit: " %", label: "Punkte pro Monat" })}</div>
     <div class="weak"><h3>Üben</h3><p>Aufgaben heute: ${today}, letzte 7 Tage: ${week}. Insgesamt ${P.tries} Versuche, ${P.solved} Aufgaben zuletzt richtig gelöst.</p>
@@ -1172,6 +1178,9 @@ function progPanel() {
   $("#panel").scrollTop = top;
   $("#pg-tc").onchange = e => { o.tc = e.target.value; progPanel(); };
   $("#pg-theme").onchange = e => { o.theme = e.target.value; progPanel(); };
+  $("#pg-avg").onchange = e => { o.avg = +e.target.value; progPanel(); };
+  if ($("#pg-list-more")) $("#pg-list-more").onclick = () => { o.shown += 50; progPanel(); };
+  document.querySelectorAll(".errlist tr[data-gid]").forEach(tr => tr.onclick = () => openGame(tr.dataset.gid));
   if ($("#pg-more")) $("#pg-more").onclick = async () => { $("#pg-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
 }
 
