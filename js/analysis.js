@@ -1,13 +1,13 @@
 // Partie-Analyse: Bewertung jeder Stellung, Zugklassen, Genauigkeit (Lichess-Formel), Erklaerungen.
 import { Board, Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
+import { explain } from "./explain.js";
+export { explain };
 export { MATE };
 
 export const VAL = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9, [KING]: 0 };
 export const INACCURACY = 0.05, MISTAKE = 0.10, BLUNDER = 0.20;
 export const NODES = 150000;     // Rechenaufwand pro Stellung
-const NAME = { [PAWN]: "Bauer", [KNIGHT]: "Springer", [BISHOP]: "Läufer", [ROOK]: "Turm", [QUEEN]: "Dame", [KING]: "König" };
-const NAME_ACC = { ...NAME };   // gleiche Form im Text
 export const win = cp => 1 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp))));
 
 // --- Material-Hilfen ---
@@ -80,12 +80,10 @@ export function san_de(b, m) { return de(b.san(m)); }
 export function line_de(b, pv, n = 5) {
   const c = b.copy(false), out = [];
   for (let i = 0; i < Math.min(n, pv.length); i++) {
-    const m = Move.from_uci(pv[i]);
-    if (!c.is_legal(m)) break;
-    const num = c.fullmove_number;
-    if (c.turn) out.push(`${num}. ${san_de(c, m)}`);
-    else out.push(i === 0 ? `${num}... ${san_de(c, m)}` : san_de(c, m));
-    c.push(m);
+    const m = Move.from_uci(pv[i]), num = c.fullmove_number, white = c.turn;
+    try { c.push(m); } catch (e) { break; }   // ungueltiger Zug: Variante hier beenden
+    const s = de(c.last_san);
+    out.push(white ? `${num}. ${s}` : i === 0 ? `${num}... ${s}` : s);
   }
   return out.join(" ");
 }
@@ -108,28 +106,6 @@ export async function evaluate(engine, b, nodes = NODES, multipv = 1) {
   };
 }
 
-// Wie viel Material gewinnt die Seite am Zug entlang der Variante (nach vollen Zugpaaren)?
-function line_gain(b, pv, plies = 6) {
-  const me = b.turn, c = b.copy(false), base = material(b, me);
-  let best = null, n = 0;
-  for (let i = 0; i < Math.min(plies, pv.length); i++) {
-    const m = Move.from_uci(pv[i]);
-    if (!c.is_legal(m)) break;
-    c.push(m); n = i + 1;
-    if (i % 2 === 1) best = best === null ? material(c, me) - base : Math.max(best, material(c, me) - base);
-  }
-  if (n % 2 === 1) {
-    const last = Move.from_uci(pv[n - 1]);
-    const v = material(c, me) - base - see(c.grid(), last.to_square, c.turn);
-    best = best === null ? v : Math.max(best, v);
-  }
-  return best ?? 0;
-}
-const listDe = types => {
-  const n = types.map(t => NAME[t]);
-  return n.length > 1 ? n.slice(0, -1).join(", ") + " und " + n[n.length - 1] : n[0];
-};
-
 // Ist der Zug ein echtes Opfer (Figur kann mit Gewinn geschlagen werden)?
 function is_sac(b, m) {
   const pt = m.promotion || b.piece_type_at(m.from_square);
@@ -140,55 +116,6 @@ function is_sac(b, m) {
   if (mate) return false;
   if (b.is_capture(m)) return VAL[pt] - captured_value(b, m) >= 2 && lost >= VAL[pt];
   return lost >= 2;
-}
-
-function explain(b, m, p, q, cls) {
-  const me = b.turn, s = me ? 1 : -1, best = p.pv[0];
-  const bestSan = best ? san_de(b, best) : "";
-  const better = best && best !== m.uci() ? ` Besser war ${bestSan}.` : "";
-  const after = b.copy(false); after.push(m);
-  const nb = n => `${n}`;
-  // Matt verpasst / zugelassen
-  if (p.mate !== null && p.mate * s > 0 && !(q.mate !== null && q.mate * s > 0))
-    return ["Matt verpasst", `Hier gab es Matt in ${nb(p.mate * s)}: ${line_de(b, p.pv, 7)}.`];
-  if (q.mate !== null && q.mate * s < 0 && !(p.mate !== null && p.mate * s < 0))
-    return ["Matt zugelassen", `Das erlaubt Matt in ${nb(-q.mate * s)}: ${line_de(after, q.pv, 6)}.${better}`];
-  // eigener Fehler: was gewinnt der Gegner?
-  if (q.pv.length) {
-    const reply = Move.from_uci(q.pv[0]);
-    if (after.is_legal(reply)) {
-      const fk = fork_targets(after, reply);
-      if (fk.length >= 2 && line_gain(after, q.pv) >= 2)
-        return ["Gabel zugelassen", `${san_de(after, reply)} greift ${listDe(fk)} gleichzeitig an.${better}`];
-      if (b.is_capture(m) && after.is_capture(reply) && reply.to_square === m.to_square && gain(b, m) < 0)
-        return ["Schlechter Tausch", `Du gibst mehr her, als du bekommst: ${san_de(after, reply)} schlägt zurück.${better}`];
-      if (after.is_capture(reply) && gain(after, reply) >= 2) {
-        const t = after.piece_type_at(reply.to_square);
-        const tag = reply.to_square === m.to_square ? "Figur hängen gelassen" : "Figur eingestellt";
-        const txt = reply.to_square === m.to_square
-          ? `${NAME[t]} auf ${sqName(reply.to_square)} war nicht ausreichend gedeckt: ${san_de(after, reply)}.${better}`
-          : `${NAME[t]} auf ${sqName(reply.to_square)} geht verloren: ${san_de(after, reply)}.${better}`;
-        return [tag, txt];
-      }
-      const lg = line_gain(after, q.pv);
-      if (lg >= 2) return ["Taktik des Gegners übersehen", `Der Gegner gewinnt Material mit ${line_de(after, q.pv, 5)}.${better}`];
-      if (lg === 1) return ["Bauer verloren", `Das kostet einen Bauern: ${line_de(after, q.pv, 4)}.${better}`];
-    }
-  }
-  // verpasste Chance
-  if (best) {
-    const bm = Move.from_uci(best);
-    if (b.is_capture(bm) && gain(b, bm) >= 2) {
-      const t = b.piece_type_at(bm.to_square);
-      return ["Freies Material übersehen", `${bestSan} gewinnt Material (${NAME_ACC[t] || "Bauer"} auf ${sqName(bm.to_square)}).`];
-    }
-    const fk = fork_targets(b, bm);
-    if (fk.length >= 2 && line_gain(b, p.pv) >= 2) return ["Gabel übersehen", `${bestSan} greift ${listDe(fk)} gleichzeitig an.`];
-    const lg = line_gain(b, p.pv);
-    if (lg >= 2) return ["Taktik übersehen", `Material zu gewinnen war mit ${line_de(b, p.pv, 5)}.`];
-    if (lg === 1) return ["Bauerngewinn übersehen", `Einen Bauern gewinnt ${line_de(b, p.pv, 4)}.`];
-  }
-  return ["Stellung verschlechtert", `Kein direkter Materialverlust, aber deine Stellung wird schlechter.${better}${best ? ` Idee: ${line_de(b, p.pv, 5)}.` : ""}`];
 }
 
 export function classify(b, m, p, q, loss, prevLoss, pp = null) {

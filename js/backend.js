@@ -2,6 +2,7 @@
 import { Board, Move } from "./pc.js";
 import { Engine } from "./engine.js";
 import * as analysis from "./analysis.js";
+import { EXPLAIN_VERSION, motive } from "./explain.js";
 import * as weakness from "./weakness.js";
 import * as tactics from "./tactics.js";
 import * as collapse from "./collapse.js";
@@ -67,6 +68,7 @@ export class Backend {
     this._cache = {};
     this.convSeed();
     this.work();
+    setTimeout(() => this.refreshTexts(), 3000);
     return this;
   }
   bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; }
@@ -138,6 +140,51 @@ export class Backend {
       } catch (e) { console.error("Analyse-Fehler", this.current, e); }
       this.current = null;
     }
+  }
+
+  // Erklaerungen alter Analysen mit der aktuellen Regel-Version neu berechnen (nur im Speicher, kein Abgleich)
+  fresh(g, a) {
+    const key = `${EXPLAIN_VERSION}:${g.me_white ? 1 : 0}`;
+    if (!a || a.xv === key || !a.pos || !a.moves) return a;
+    a.xv = key;
+    try {
+      const b = new Board();
+      g.moves.forEach((u, i) => {
+        const r = a.moves[i], m = Move.from_uci(u);
+        if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1])
+          [r.tag, r.text] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white);
+        b.push(m);
+      });
+    } catch (e) { console.error("Erklärung", g.id, e); }
+    return a;
+  }
+  async refreshTexts() {
+    let n = 0;
+    for (const g of this.gamesAll()) {
+      const a = this.analysisOf(g.id);
+      if (!a || a.xv === `${EXPLAIN_VERSION}:${g.me_white ? 1 : 0}`) continue;
+      this.fresh(g, a); n++;
+      await new Promise(r => setTimeout(r, 20));
+    }
+    if (n) this._cache = {};
+  }
+  // Bester Zug in einer Stellung der Partie (aus der Analyse, sonst kurz rechnen)
+  async best(gid, ply) {
+    const g = this.store.get("games", gid);
+    if (!g) throw new Error("Partie nicht gefunden");
+    ply = Math.max(0, Math.min(g.moves.length, +ply || 0));
+    const b = new Board();
+    for (const u of g.moves.slice(0, ply)) b.push_uci(u);
+    const over = outcome(b);
+    if (over) return { none: true, text: over.reason };
+    const a = this.analysisOf(gid);
+    let p = a && a.pos && a.pos[ply];
+    if (!p || !p.pv || !p.pv.length) p = await analysis.evaluate(this.botEngine, b, analysis.NODES);
+    const u = p.pv[0];
+    if (!u) return { none: true, text: "Kein Zug gefunden." };
+    const mv = motive(b, u, p.pv);
+    return { ply, uci: u, san: analysis.san_de(b, u), line: analysis.line_de(b, p.pv, 6), cp: p.cp, mate: p.mate,
+      motive: mv ? mv.text : "", white: b.turn };
   }
 
   // ---------- Schwaechen ----------
@@ -290,6 +337,7 @@ export class Backend {
     const k = pid.lastIndexOf(":"), gid = pid.slice(0, k), ply = pid.slice(k + 1);
     const g = this.store.get("games", gid), a = g && this.analysisOf(gid);
     if (!a || !/^\d+$/.test(ply)) return null;
+    this.fresh(g, a);
     const i = +ply - 1, m = a.moves;
     if (!(i >= 0 && i < m.length) || !m[i].best) return null;
     const th = this.themesOf(g);
@@ -374,7 +422,7 @@ export class Backend {
   game(gid) {
     const src = this.store.get("games", gid);
     if (!src) return null;
-    const g = { ...src, analysis: this.analysisOf(gid) };
+    const g = { ...src, analysis: this.fresh(src, this.analysisOf(gid)) };
     delete g.pgn; delete g.themes;
     const b = new Board();
     g.fens = [b.board_fen()]; g.sans = [];
@@ -411,6 +459,7 @@ export class Backend {
       case "levels": return bots.LEVELS.map(l => ({ id: l.id, name: l.name }));
       case "game": { const g = this.game(q.id || ""); if (!g) throw new Error("Partie nicht gefunden"); return g; }
       case "sync": this.start_sync(); return this.status();
+      case "best": return this.best(q.id || "", q.ply);
       case "position": return position(replay(d.moves));
       case "bot": {
         const b = replay(d.moves);
