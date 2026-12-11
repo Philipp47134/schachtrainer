@@ -301,7 +301,11 @@ export class Backend {
       const m = info[0].pv[0];
       out.push(m); b.push_uci(m);
     }
-    return { pv: out };
+    return { pv: out, plan: conv.plan(replay(moves), out) };
+  }
+  async conv_review(moves, start) {
+    if (!Number.isInteger(start) || start < 0 || start > moves.length) throw new Error("start");
+    return { mistakes: await conv.review(moves, start, bb => analysis.evaluate(this.engine, bb, 120000)) };
   }
   async conv_result(cid, result, plies) {
     const r = this.store.get("conv", cid);
@@ -475,6 +479,7 @@ export class Backend {
       case "more": this.more(Math.max(1, Math.min(200, +d.n))); return this.status();
       case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null);
       case "conv_line": return this.conv_line(d.moves);
+      case "conv_review": return this.conv_review(d.moves, +d.start);
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
       case "rate": return this.rate(d.id, !!d.ok);
       case "save": return this.save(d);
