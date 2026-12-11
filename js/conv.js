@@ -162,7 +162,7 @@ export function plan(b0, pv) {
 }
 
 // Konvertieren-Gruende, wenn kein Materialverlust die Ursache ist
-const SPECIFIC = /Matt|Gabel|Figur|Material|Taktik|Bauer|Tausch|Fesselung|Spieß|Abzug|Drohung/;
+const SPECIFIC = /Matt|Gabel|Figur (eingestellt|hängen|ungedeckt)|Material|Taktik|Bauer verloren|Schlechter Tausch|Fesselung|Spieß|Abzug|Drohung|Deckung/;
 function convReason(b, m, p, q) {
   const me = b.turn, after = b.copy(false); after.push(m);
   const pt = b.piece_type_at(m.from_square);
@@ -181,8 +181,10 @@ function convReason(b, m, p, q) {
 }
 export function convExplain(b, m, p, q, cls) {
   const [tag, text] = explain(b, m, p, q, cls);
-  if (SPECIFIC.test(tag)) return [tag, text];
+  if (SPECIFIC.test(tag)) return [tag, text];          // Material/Matt: allgemeine Erklaerung reicht
   const [t2, x2] = convReason(b, m, p, q);
+  if (["Damentausch erlaubt", "Abtausch nimmt Druck raus", "Angriff abgeschwächt"].includes(t2)) return [t2, x2];
+  if (tag !== "Stellung verschlechtert") return [tag, text];   // eigene Erklaerung der Partieanalyse
   return [t2, x2];
 }
 // Eigene Zuege ab start bewerten. ev(board) -> {cp (Sicht Weiss), mate, pv}
