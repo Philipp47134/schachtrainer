@@ -214,3 +214,14 @@ main.wide #panel { max-height: none; }
 .errlist tr[data-gid]:hover { background: var(--raised); }
 .errlist i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #7d8a93; }
 .errlist i.win { background: #7db548; } .errlist i.loss { background: #d9584c; }
+/* Konvertieren: eigene Fehler nach Niederlage */
+.cv-errs { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.cv-errs li { padding: 7px 9px; border-radius: 6px; background: rgba(255,255,255,.05); border-left: 4px solid #cf7426; cursor: pointer; line-height: 1.45; }
+.cv-errs li.blunder { border-left-color: #e04a44; } .cv-errs li.inaccuracy { border-left-color: #e6b33a; }
+.cv-errs li.on { background: rgba(255,255,255,.13); }
+.cv-errs li:hover { background: rgba(255,255,255,.1); }
+.cv-errs .head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-weight: 600; }
+.cv-errs .head .badge { position: static; }
+.cv-errs .turnpt { margin-left: auto; font-size: .8em; padding: 1px 6px; border-radius: 4px; background: #d1322b; color: #fff; }
+.moves button.err.blunder, .moves button.err.mistake { color: #ff8a7d; font-weight: 600; }
+.moves button.err.inaccuracy { color: #f0c060; }

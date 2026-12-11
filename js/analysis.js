@@ -142,7 +142,7 @@ function is_sac(b, m) {
   return lost >= 2;
 }
 
-function explain(b, m, p, q, cls) {
+export function explain(b, m, p, q, cls) {
   const me = b.turn, s = me ? 1 : -1, best = p.pv[0];
   const bestSan = best ? san_de(b, best) : "";
   const better = best && best !== m.uci() ? ` Besser war ${bestSan}.` : "";
