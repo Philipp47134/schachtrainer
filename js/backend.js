@@ -345,7 +345,8 @@ export class Backend {
     for (const g of this.gamesAll().filter(g => g.source === "chess.com").sort((a, b) => a.end_time - b.end_time)) {
       const a = this.analysisOf(g.id);
       const res = g.result === "1/2-1/2" ? 0.5 : ((g.result === "1-0") === !!g.me_white ? 1 : 0);
-      const r = { t: g.end_time, tc: g.time_class, res, elo: g.me_white ? g.white_elo : g.black_elo, acc: a ? (g.me_white ? a.acc_white : a.acc_black) : null };
+      const r = { id: g.id, t: g.end_time, tc: g.time_class, res, elo: g.me_white ? g.white_elo : g.black_elo, acc: a ? (g.me_white ? a.acc_white : a.acc_black) : null,
+        opp: g.me_white ? g.black : g.white, opening: g.opening || "" };
       if (g.themes && a) {
         const err = { all: 0 };
         for (const e of g.themes.errors) if (e.me) { err.all++; for (const t of e.themes) err[t] = (err[t] || 0) + 1; }

@@ -202,3 +202,7 @@ main.wide #panel { max-height: none; }
   main.noboard #left { display: none; }
 }
 .filebtn span { display: inline-block; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.errlist tr[data-gid] { cursor: pointer; }
+.errlist tr[data-gid]:hover { background: var(--raised); }
+.errlist i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #7d8a93; }
+.errlist i.win { background: #7db548; } .errlist i.loss { background: #d9584c; }
