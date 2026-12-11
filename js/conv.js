@@ -1,6 +1,6 @@
 // Konvertieren ueben: Angriffsstellungen (Port von conv.py)
 import { Board, Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, WHITE, file, rank, square, NULL } from "./pc.js";
-import { VAL, best_capture_gain, win } from "./analysis.js";
+import { VAL, best_capture_gain, win, see, gain, san_de, line_de, explain, MISTAKE, BLUNDER, INACCURACY } from "./analysis.js";
 
 const CP_MIN = 500, CP_MAX = 1000, MAT_MIN = -3, MAT_MAX = 1, MATE_MIN = 5, ATTACK_MIN = 9, SANE = 60;
 const FAST = { nodes: 3000 }, PRE = { nodes: 150000 }, CHECK = { nodes: 600000 };
@@ -103,3 +103,116 @@ export async function generate(engine) {
   return { moves: b.move_stack.map(m => m.uci()), color: winner ? "w" : "b", cp, mat };
 }
 export { win };
+
+// ---------- Nach Niederlage/Remis: Idee des Angriffs und eigene Fehler erklaeren (regelbasiert) ----------
+const NAME = { [PAWN]: "Bauer", [KNIGHT]: "Springer", [BISHOP]: "Läufer", [ROOK]: "Turm", [QUEEN]: "Dame", [KING]: "König" };
+const DEN = { [PAWN]: "den Bauern", [KNIGHT]: "den Springer", [BISHOP]: "den Läufer", [ROOK]: "den Turm", [QUEEN]: "die Dame", [KING]: "den König" };
+const sq = s => "abcdefgh"[file(s)] + (rank(s) + 1);
+
+// Was macht ein Zug fuer den Angriff? -> kurzer Satzteil ("opfert den Turm auf f8")
+function moveIdea(b, m) {
+  m = typeof m === "string" ? Move.from_uci(m) : m;
+  const me = b.turn, pt = b.piece_type_at(m.from_square), san = san_de(b, m);
+  const cap = b.is_capture(m), a0 = attack(b, me).score;
+  b.push(m);
+  const mate = b.is_checkmate(), check = b.is_check(), lost = see(b.grid(), m.to_square, b.turn), a1 = attack(b, me).score;
+  b.pop();
+  if (mate) return `${san} setzt matt`;
+  const capVal = cap ? (b.is_en_passant(m) ? 1 : VAL[b.piece_type_at(m.to_square)]) : 0;
+  if (pt !== PAWN && pt !== KING && lost >= VAL[pt] && VAL[pt] - capVal >= 2) return `${san} opfert ${DEN[pt]} auf ${sq(m.to_square)}, um den König freizulegen`;
+  if (cap && gain(b, m) >= 2) return `${san} schlägt ${DEN[b.piece_type_at(m.to_square)] || "den Bauern"} und gewinnt Material`;
+  if (check) return `${san} gibt Schach und treibt den König`;
+  // haengende eigene Figur retten/decken, gegnerische Figur angreifen
+  const risk = (g, side, by) => { let best = [0, null]; for (let x = 0; x < 64; x++) if (g[x] && g[x].color === side && g[x].type !== KING) { const v = see(g, x, by); if (v > best[0]) best = [v, x]; } return best; };
+  const g0 = b.grid(), [h0, hs] = risk(g0, me, !me), [t0] = risk(g0, !me, me);
+  b.push(m);
+  const g1 = b.grid(), [h1] = risk(g1, me, !me), [t1, ts] = risk(g1, !me, me);
+  b.pop();
+  if (h0 >= 2 && h1 < h0) return hs === m.from_square ? `${san} bringt ${DEN[pt]} in Sicherheit` : `${san} deckt ${DEN[g0[hs].type]} auf ${sq(hs)}`;
+  if (t1 >= 2 && t1 > t0) return `${san} greift ${DEN[g1[ts].type]} auf ${sq(ts)} an`;
+  if (a1 >= a0 + 2) return `${san} bringt ${DEN[pt]} näher an den König`;
+  if (pt === PAWN) return cap ? `${san} schlägt einen Bauern und öffnet Linien` : `${san} öffnet mit dem Bauern Linien zum König`;
+  return `${san} verstärkt den Druck`;
+}
+// Plan aus der Engine-Linie: erster Zug + Ergebnis der Linie
+export function plan(b0, pv) {
+  if (!pv.length) return "";
+  const me = b0.turn, b = b0.copy(false), base = material(b0, me);
+  const first = moveIdea(b, pv[0]);
+  let mateAt = null, gained = 0;
+  for (let i = 0; i < pv.length; i++) {
+    const m = Move.from_uci(pv[i]);
+    if (!b.is_legal(m)) break;
+    b.push(m);
+    if (b.is_checkmate()) { mateAt = i; break; }
+    if (i % 2 === 1) gained = Math.max(gained, material(b, me) - base);
+  }
+  // die naechsten eigenen Zuege (3. und 5. Halbzug) als Fortsetzung
+  const c = b0.copy(false), follow = [];
+  for (let i = 0; i < Math.min(5, pv.length); i++) {
+    const m = Move.from_uci(pv[i]);
+    if (!c.is_legal(m)) break;
+    if (i % 2 === 0 && i > 0) follow.push(san_de(c, m));
+    c.push(m);
+  }
+  const goal = mateAt !== null ? `Am Ende steht Matt (nach ${Math.ceil((mateAt + 1) / 2)} Zügen).`
+    : gained >= 2 ? `Am Ende gewinnst du Material (+${gained}).`
+    : "Der Druck bleibt, ohne dass du Material zurückgibst.";
+  return `${first}.${follow.length ? ` Danach folgen ${follow.join(" und ")}.` : ""} ${goal}`;
+}
+
+// Konvertieren-Gruende, wenn kein Materialverlust die Ursache ist
+const SPECIFIC = /Matt|Gabel|Figur|Material|Taktik|Bauer|Tausch|Fesselung|Spieß|Abzug|Drohung/;
+function convReason(b, m, p, q) {
+  const me = b.turn, after = b.copy(false); after.push(m);
+  const pt = b.piece_type_at(m.from_square);
+  const reply = q.pv && q.pv[0] ? Move.from_uci(q.pv[0]) : null;
+  const ok = reply && after.is_legal(reply);
+  if (ok && after.is_capture(reply) && after.piece_type_at(reply.to_square) === QUEEN && after.piece_type_at(reply.from_square) === QUEEN)
+    return ["Damentausch erlaubt", `Der Gegner tauscht mit ${san_de(after, reply)} die Damen. Ohne Dame ist dein Angriff meist vorbei.`];
+  if (b.is_capture(m) && pt !== PAWN && ok && after.is_capture(reply) && reply.to_square === m.to_square && gain(b, m) <= 0)
+    return ["Abtausch nimmt Druck raus", `Nach ${san_de(b, m)} ${san_de(after, reply)} fehlt dir eine Angriffsfigur. Wer angreift, tauscht nicht ab, solange der Gegner sich wehren kann.`];
+  const a0 = attack(b, me).score, a1 = attack(after, me).score;
+  if (a1 <= a0 - 3 && pt !== KING)
+    return ["Angriff abgeschwächt", `${san_de(b, m)} zieht ${DEN[pt]} vom König weg, dein Angriff verliert Kraft.`];
+  if (ok && (after.gives_check(reply) || after.is_capture(reply)))
+    return ["Gegenspiel erlaubt", `Der Gegner bekommt mit ${san_de(after, reply)} Zeit für Gegenspiel.`];
+  return ["Zu langsam", `Der Gegner hat Zeit sich zu verteidigen: ${line_de(after, q.pv, 4)}.`];
+}
+export function convExplain(b, m, p, q, cls) {
+  const [tag, text] = explain(b, m, p, q, cls);
+  if (SPECIFIC.test(tag)) return [tag, text];
+  const [t2, x2] = convReason(b, m, p, q);
+  return [t2, x2];
+}
+// Eigene Zuege ab start bewerten. ev(board) -> {cp (Sicht Weiss), mate, pv}
+export async function review(moves, start, ev, progress = () => {}) {
+  const b = Board.fromMoves(moves.slice(0, start)), me = b.turn, s = me ? 1 : -1, out = [];
+  const plies = moves.slice(start);
+  let p = await ev(b);
+  for (let i = 0; i < plies.length; i++) {
+    const m = Move.from_uci(plies[i]), mine = b.turn === me;
+    const pb = b.copy(false);
+    b.push(m);
+    const q = await ev(b);
+    progress((i + 1) / plies.length);
+    if (mine) {
+      const before = win(p.cp * s), aft = win(q.cp * s), best = p.pv[0];
+      let loss = Math.max(0, before - aft);
+      const lostMate = p.mate !== null && p.mate * s > 0 && !(q.mate !== null && q.mate * s > 0);
+      if (best === m.uci()) loss = 0;
+      if (best && best !== m.uci() && (loss >= INACCURACY || lostMate)) {
+        const cls = loss >= BLUNDER ? "blunder" : loss >= MISTAKE || lostMate ? "mistake" : "inaccuracy";
+        const [tag, text] = convExplain(pb, m, p, q, cls);
+        const bm = Move.from_uci(best);
+        out.push({ ply: start + i, uci: m.uci(), san: san_de(pb, m), best, best_san: san_de(pb, bm), idea: moveIdea(pb, bm),
+          cls, tag, text: text.replace(/ Besser war [^.]*\./, ""), loss: Math.round(loss * 1000) / 1000,
+          before: Math.round(before * 100), after: Math.round(aft * 100) });
+      }
+    }
+    p = q;
+  }
+  // Wendepunkt: groesster Verlust
+  if (out.length) out.reduce((a, x) => x.loss > a.loss ? x : a).turn = true;
+  return out;
+}
