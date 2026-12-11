@@ -21,7 +21,7 @@ async function api(path, body) {
 }
 
 // ---------- Brett ----------
-const board = { fen: START, flip: false, last: null, check: null, arrow: null, mark: null, legal: [], side: null, sel: null };
+const board = { fen: START, flip: false, last: null, check: null, arrow: null, bad: null, mark: null, legal: [], side: null, sel: null };
 const xy = sq => {
   const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
   return board.flip ? [7 - f, r] : [f, 7 - r];
@@ -61,10 +61,12 @@ function draw() {
     d.dataset.sq = s;
     d.style.backgroundImage = `url("${pieceUrl(pcs[s])}")`;
   }
-  if (board.arrow) {
-    const [a, b] = [xy(board.arrow.slice(0, 2)), xy(board.arrow.slice(2, 4))].map(p => p.map(v => v + .5));
+  // gruen = bester Zug, rot (board.bad) = eigener Fehlerzug
+  for (const [u, col, id] of [[board.bad, "#d1322b", "ahb"], [board.arrow, "#5c8f2e", "ah"]]) {
+    if (!u) continue;
+    const [a, b] = [xy(u.slice(0, 2)), xy(u.slice(2, 4))].map(p => p.map(v => v + .5));
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (len - .38) / len;
-    el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="ah" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="#5c8f2e"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="#5c8f2e" stroke-width=".16" opacity=".88" marker-end="url(#ah)"/></svg>`);
+    el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${id}" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="${col}"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="${col}" stroke-width=".16" opacity=".88" marker-end="url(#${id})"/></svg>`);
   }
   userArrows(el);
   if (board.mark) {
@@ -905,8 +907,11 @@ function convResult(z) {
 }
 function convPanel(msg = "") {
   const z = cv, o = z.over, res = convResult(z), st = z.stats;
-  Object.assign(board, { fen: z.fen, last: z.moves.at(-1) || null, check: z.check ? z.turn : null, sel: null, mark: null, arrow: null,
+  const err = o && z.review && z.pick != null ? z.review[z.pick] : null;
+  Object.assign(board, { fen: z.fen, last: z.moves.at(-1) || null, check: z.check ? z.turn : null, sel: null, mark: null, arrow: null, bad: null,
     side: o || z.busy ? null : z.color, legal: o || z.busy ? [] : z.legal });
+  if (err && err.pos) Object.assign(board, { fen: err.pos.fen, last: z.moves[err.ply - 1] || null, check: err.pos.check ? err.pos.turn : null,
+    arrow: err.best, bad: err.uci, mark: { sq: err.uci.slice(2, 4), cls: err.cls } });
   const lvl = CONV_LEVELS.find(l => l[0] === z.level) || CONV_LEVELS[1];
   const bot = ["Bot " + lvl[1], lvl[2]], me = ["Du", ""];
   (z.color === "b") === board.flip ? names(bot, me) : names(me, bot);
@@ -921,14 +926,15 @@ function convPanel(msg = "") {
     <h2>Gegner</h2><div class="colors">${CONV_LEVELS.map(([id, t, e]) => `<button type="button" data-cl="${id}" class="${id === z.level ? "on" : ""}" title="${e}">${t}</button>`).join("")}</div>
     ${z.moves.length > z.start && !o ? '<p class="dim">Eine neue Stufe gilt ab der nächsten Stellung.</p>' : ""}
     <div role="status">${msg}</div>
-    ${o ? (res === "win" ? "" : '<p>Mit „Lösung zeigen“ spielt Stockfish langsam vor, wie man die Stellung gewinnt. Mit „Nochmal“ spielst du dieselbe Stellung erneut.</p>')
+    ${o ? (res === "win" || (sol && sol.z === z) ? "" : convHelp(z))
       : '<p class="dim">So bringst du es nach Hause: Vor jedem Zug prüfen, was bei dir hängt und was er droht. Druck halten statt sofort abtauschen: schwächste gegnerische Figur oder Feld finden, Figuren dorthin bringen, nach jedem Gegenzug neu prüfen.</p>'}
-    <div class="actions">${o ? `<button type="button" class="primary" id="cv-next">Nächste Stellung</button>${res === "win" ? "" : '<button type="button" id="cv-sol">Lösung zeigen</button>'}<button type="button" id="cv-again">Nochmal</button><button type="button" id="cv-ana">Partie analysieren</button>`
+    <div class="actions">${o ? `<button type="button" class="primary" id="cv-next">Nächste Stellung</button>${res === "win" ? "" : '<button type="button" id="cv-sol">Ganze Lösung zeigen</button>'}<button type="button" id="cv-again">Nochmal</button><button type="button" id="cv-ana">Partie analysieren</button>`
       : `<button type="button" id="cv-resign"${z.busy ? " disabled" : ""}>Aufgeben</button><button type="button" id="cv-skip"${z.busy ? " disabled" : ""}>Andere Stellung</button>`}</div>
     <p class="dim">Bisher ${st.won} von ${st.played} Stellungen gewonnen${st.drawn ? `, ${st.drawn} remis` : ""}.${st.busy ? " Neue Stellungen werden gebaut ..." : ""}</p>
     ${dots ? `<div class="convdots">${dots}</div>` : ""}
     ${moveList(z.sans, null)}`;
-  markMove(z.moves.length);
+  markMove(err ? err.ply + 1 : z.moves.length);
+  if (o && z.review) markErrors(z);
   bindModes();
   document.querySelectorAll("[data-cl]").forEach(b => b.onclick = () => {
     convLevel = +b.dataset.cl; localStorage.setItem("convLevel", convLevel);
@@ -937,8 +943,11 @@ function convPanel(msg = "") {
   });
   if (o) {
     $("#cv-next").onclick = () => openConv();
-    $("#cv-again").onclick = () => { stopSolution(false); const id = z.id; cv = null; openConv(id); };
+    $("#cv-again").onclick = () => { stopSolution(false); const id = z.id; z.dead = true; cv = null; openConv(id); };
     if ($("#cv-sol")) $("#cv-sol").onclick = () => showSolution(z);
+    if ($("#cv-idea")) $("#cv-idea").onclick = () => showSolution(z, CONV_IDEA);
+    document.querySelectorAll("[data-err]").forEach(e => e.onclick = () => pickError(z, +e.dataset.err));
+    if ($("#err-back")) $("#err-back").onclick = () => { z.pick = null; convPanel(); };
     $("#cv-ana").onclick = async () => {
       try {
         if (!z.saved) z.saved = (await api("save", { moves: z.moves, color: z.color, level: z.level, result: o.result })).id;
@@ -953,6 +962,55 @@ function convPanel(msg = "") {
 async function convEnd(z) {
   try { z.stats = await api("conv_result", { id: z.id, result: convResult(z), plies: z.moves.length - z.start }); } catch { /* Ergebnis geht verloren */ }
   if (cv === z && view === "train" && trainMode === "conv") convPanel();
+  if (convResult(z) !== "win") convReview(z);
+}
+
+// ---------- Konvertieren: nach Niederlage/Remis Idee zeigen und eigene Fehler erklaeren ----------
+const CONV_IDEA = 6;   // Halbzuege der Idee-Animation
+const convLive = z => cv === z && !z.dead && view === "train" && trainMode === "conv" && z.over;
+async function convReview(z) {
+  try {
+    const r = await api("conv_line", { moves: z.moves.slice(0, z.start) });
+    z.line = r.pv; z.plan = r.plan;
+  } catch { z.line = null; }
+  if (convLive(z) && !sol) z.line && z.line.length ? showSolution(z, CONV_IDEA) : convPanel();
+  try { z.review = (await api("conv_review", { moves: z.moves, start: z.start })).mistakes; }
+  catch { z.review = []; z.reviewFail = true; }
+  if (convLive(z) && !sol) convPanel();
+  else if (convLive(z) && sol && sol.done) { sol = null; convPanel(); }
+}
+function convHelp(z) {
+  const idea = z.plan ? `<h2>Die Idee</h2><p>${esc(z.plan)}</p>` : z.line === undefined ? '<p class="dim">Stockfish sucht die Idee ...</p>' : "";
+  let errs;
+  if (!z.review) errs = '<p class="dim">Stockfish sucht deine Fehler ...</p>';
+  else if (z.reviewFail) errs = `<p>${OFFLINE}</p>`;
+  else if (!z.review.length) errs = "<p>Keine klaren Fehler gefunden. Der Gewinn ging in kleinen Schritten verloren: Spiel aktiver, bring mehr Figuren zum König.</p>";
+  else errs = `<p class="dim">Rot dein Zug, grün der bessere. Klick auf einen Fehler zeigt die Stellung.</p><ol class="cv-errs">${z.review.map((e, i) =>
+    `<li data-err="${i}" class="${e.cls}${i === z.pick ? " on" : ""}${e.turn ? " turn" : ""}" tabindex="0">
+      <div class="head">${badge(e.cls)}<span class="bad-text">${Math.floor(e.ply / 2) + 1}${e.ply % 2 ? "..." : "."} ${esc(e.san)}</span>
+      <span class="dim">statt</span> <span class="good-text">${esc(e.best_san)}</span>${e.turn ? '<span class="turnpt">Hier ging der Sieg verloren</span>' : ""}</div>
+      <div><b>${esc(e.tag)}.</b> ${esc(e.text)}</div>
+      <div class="dim">Besser: ${esc(e.idea)}. Gewinnchance ${e.before} % → ${e.after} %.</div></li>`).join("")}</ol>
+      ${z.pick != null ? '<div class="actions"><button type="button" id="err-back">Zurück zum Partieende</button></div>' : ""}`;
+  return `${idea}${z.line && z.line.length ? '<div class="actions"><button type="button" id="cv-idea">Idee zeigen</button></div>' : ""}
+    <h2>Deine Fehler</h2>${errs}`;
+}
+async function pickError(z, i) {
+  const e = z.review[i];
+  stopSolution(false);
+  if (!e.pos) try { e.pos = await api("position", { moves: z.moves.slice(0, e.ply) }); } catch { return; }
+  if (!convLive(z)) return;
+  z.pick = z.pick === i ? null : i;
+  convPanel();
+}
+function markErrors(z) {
+  z.review.forEach((e, i) => {
+    const b = document.querySelector(`.moves button[data-ply="${e.ply + 1}"]`);
+    if (!b) return;
+    b.classList.add("err", e.cls);
+    b.insertAdjacentHTML("afterbegin", badge(e.cls));
+    b.onclick = () => pickError(z, i);
+  });
 }
 async function convMove(u) {
   const z = cv;
@@ -977,20 +1035,23 @@ async function convMove(u) {
 // ---------- Konvertieren: nach Niederlage/Remis die beste Fortsetzung langsam vorspielen ----------
 const SOL_STEP = 2000;
 let sol = null;
-async function showSolution(z) {
+async function showSolution(z, n = 0) {
   stopSolution(false);
+  z.pick = null;
   const me = sol = { z }, base = z.moves.slice(0, z.start);
-  const live = () => sol === me && cv === z && view === "train" && trainMode === "conv" && z.over;
-  convPanel('<p>Stockfish rechnet die beste Fortsetzung ... (einige Sekunden)</p>');
+  const live = () => sol === me && cv === z && !z.dead && view === "train" && trainMode === "conv" && z.over;
+  if (!z.line) convPanel('<p>Stockfish rechnet die beste Fortsetzung ... (einige Sekunden)</p>');
   let steps, start;
   try {
-    if (!z.line) z.line = (await api("conv_line", { moves: base })).pv;
-    [start, ...steps] = await Promise.all([base, ...z.line.map((_, i) => [...base, ...z.line.slice(0, i + 1)])].map(m => api("position", { moves: m })));
+    if (!z.line) { const r = await api("conv_line", { moves: base }); z.line = r.pv; z.plan = r.plan; }
+    const line = n ? z.line.slice(0, n) : z.line;
+    [start, ...steps] = await Promise.all([base, ...line.map((_, i) => [...base, ...line.slice(0, i + 1)])].map(m => api("position", { moves: m })));
   } catch { if (sol === me) { sol = null; convPanel(`<p>${OFFLINE}</p>`); } return; }
   if (!live()) return;
   const sans = steps.length ? steps.at(-1).sans.slice(z.start) : [];
   const num = i => (z.start + i) % 2 === 0 ? `${(z.start + i) / 2 + 1}. ` : i === 0 ? `${(z.start + 1) / 2}... ` : "";
-  convPanel(`<p><b>So hättest du gewinnen können</b> (Stockfish spielt beide Seiten):</p>
+  convPanel(`<p><b>${n ? "Die Idee" : "So hättest du gewinnen können"}</b> (Stockfish spielt beide Seiten):</p>
+    ${n && z.plan ? `<p>${esc(z.plan)}</p>` : ""}
     <p class="sol-line">${sans.map((t, i) => `<span data-si="${i}">${num(i)}${esc(t)}</span>`).join(" ")}</p>
     <div class="actions"><button type="button" id="sol-stop">Stopp</button></div>`);
   $("#sol-stop").onclick = () => stopSolution();
@@ -1006,8 +1067,13 @@ async function showSolution(z) {
     document.querySelectorAll("[data-si]").forEach(e => e.classList.toggle("now", +e.dataset.si === i));
   }
   if (!live()) return;
+  if (n) {   // Idee: kurz stehen lassen, dann zurueck zu Idee + Fehlerliste
+    await sleep(2500);
+    if (live()) { sol = null; convPanel(); }
+    return;
+  }
   const b = $("#sol-stop");
-  if (b) { b.textContent = "Nochmal zeigen"; b.onclick = () => showSolution(z); }
+  if (b) { b.textContent = "Nochmal zeigen"; b.onclick = () => showSolution(z, n); }
   const back = document.createElement("button");
   back.type = "button"; back.textContent = "Zurück"; back.onclick = () => stopSolution();
   if (b) b.after(back);
