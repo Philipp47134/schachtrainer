@@ -55,6 +55,7 @@ function draw() {
       .forEach(t => add("dot" + (pcs[t] ? " cap" : ""), t));
   }
   if (board.check) for (const s in pcs) if (pcs[s] === board.check + "K") add("chk", s);
+  userSquares(el);
   for (const s in pcs) {
     const d = add("pc" + (pcs[s][0] === board.side ? " mine" : ""), s);
     d.dataset.sq = s;
@@ -65,7 +66,7 @@ function draw() {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (len - .38) / len;
     el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="ah" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="#5c8f2e"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="#5c8f2e" stroke-width=".16" opacity=".88" marker-end="url(#ah)"/></svg>`);
   }
-  drawUser(el);
+  userArrows(el);
   if (board.mark) {
     const [x, y] = xy(board.mark.sq), d = document.createElement("div");
     d.className = "mark badge " + board.mark.cls;
@@ -101,23 +102,50 @@ function showMaterial() {
     m.title = "Geschlagene Figuren";
   }
 }
-// ---------- Eigene Pfeile und Kreise (Rechtsklick wie auf lichess/chess.com) ----------
-// Rechtsklick ziehen = Pfeil, Rechtsklick auf ein Feld = Kreis, nochmal dasselbe = weg.
-// Farbe: normal grün, Shift = rot, Strg = blau, Alt = gelb. Linksklick aufs Brett löscht alles.
-const PEN = { g: "#15781b", r: "#d1322b", b: "#2463c2", y: "#e0a700" };
+// ---------- Eigene Pfeile und Felder (Rechtsklick wie auf chess.com) ----------
+// Rechtsklick ziehen + loslassen = Pfeil, Rechtsklick auf ein Feld = Feld einfärben, nochmal dasselbe = weg.
+// Farbe wie auf chess.com: normal Pfeil orange / Feld rot, Shift = grün, Alt = blau, Strg = Pfeil rot / Feld orange.
+// Linksklick aufs Brett löscht alles.
+// Felder: Farbschicht mit 80 % Deckkraft, daher wirkt dieselbe Farbe auf hellen und dunklen Feldern leicht anders.
+const PEN = { o: "255,170,0", r: "235,97,80", g: "172,206,89", b: "82,176,220" };
+const PEN_ARROW = { o: "255,170,0", r: "248,85,63", g: "159,207,63", b: "72,193,249" };
 let drawn = [], drawing = null, drawnFen = null;
-const penColor = e => e.shiftKey ? "r" : e.ctrlKey || e.metaKey ? "b" : e.altKey ? "y" : "g";
-function drawUser(el) {
+const penColor = (e, square) => e.shiftKey ? "g" : e.altKey ? "b" : e.ctrlKey || e.metaKey ? (square ? "o" : "r") : (square ? "r" : "o");
+function userSquares(el) {
   if (board.fen !== drawnFen) { drawn = []; drawnFen = board.fen; }   // neue Stellung: Zeichnungen weg
-  const all = drawing ? [...drawn, drawing] : drawn;
-  if (!all.length) return;
-  let svg = '<svg class="arrows user" viewBox="0 0 8 8"><defs>' + Object.entries(PEN).map(([k, c]) =>
-    `<marker id="uh-${k}" markerWidth="4" markerHeight="4" refX="2.05" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M0 0L4 2L0 4z" fill="${c}"/></marker>`).join("") + "</defs>";
-  for (const d of all) {
-    const c = PEN[d.color], [a, b] = [xy(d.from), xy(d.to)].map(p => p.map(v => v + .5));
-    if (d.from === d.to) { svg += `<circle cx="${a[0]}" cy="${a[1]}" r=".45" fill="none" stroke="${c}" stroke-width=".07" opacity=".8"/>`; continue; }
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (len - .3) / len;
-    svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="${c}" stroke-width=".15" stroke-linecap="round" opacity=".8" marker-end="url(#uh-${d.color})"/>`;
+  for (const d of drawn) if (d.from === d.to) {
+    const s = document.createElement("div");
+    s.className = "uhl";
+    s.style.background = `rgba(${PEN[d.color]},.8)`;
+    el.append(put(s, d.from));
+  }
+}
+// Pfeil als Linienzug: Springerzüge mit rechtem Winkel (erst die lange Seite, dann die kurze).
+function arrowShape(from, to) {
+  const [a, b] = [xy(from), xy(to)].map(p => p.map(v => v + .5));
+  const dx = b[0] - a[0], dy = b[1] - a[1], pts = [a];
+  if (Math.abs(dx) * Math.abs(dy) === 2) pts.push(Math.abs(dx) > Math.abs(dy) ? [b[0], a[1]] : [a[0], b[1]]);
+  pts.push(b);
+  // Anfang etwas vom Mittelpunkt weg Richtung Ziel, Spitze genau in der Mitte des Zielfelds
+  const W = .22, HW = .5, HL = .38, START = .36;
+  const dir = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+  const u0 = dir(pts[0], pts[1]);
+  pts[0] = [pts[0][0] + u0[0] * START, pts[0][1] + u0[1] * START];
+  const n = pts.length, u = dir(pts[n - 2], pts[n - 1]), tip = pts[n - 1];
+  const base = [tip[0] - u[0] * HL, tip[1] - u[1] * HL];
+  const line = [...pts.slice(0, -1), [base[0] + u[0] * .02, base[1] + u[1] * .02]];
+  const head = [[base[0] - u[1] * HW / 2, base[1] + u[0] * HW / 2], tip, [base[0] + u[1] * HW / 2, base[1] - u[0] * HW / 2]];
+  const f = p => p.map(v => +v.toFixed(3)).join(",");
+  return { line: line.map(f).join(" "), head: head.map(f).join(" "), W };
+}
+function userArrows(el) {
+  const arrows = drawn.filter(d => d.from !== d.to);
+  if (!arrows.length) return;
+  let svg = '<svg class="arrows user" viewBox="0 0 8 8">';
+  for (const d of arrows) {
+    const s = arrowShape(d.from, d.to), c = `rgb(${PEN_ARROW[d.color]})`;
+    // Gruppen-Deckkraft: Schaft und Spitze überlappen ohne dunkle Stelle
+    svg += `<g opacity=".72"><polyline points="${s.line}" fill="none" stroke="${c}" stroke-width="${s.W}" stroke-linejoin="miter" stroke-linecap="butt"/><polygon points="${s.head}" fill="${c}"/></g>`;
   }
   el.insertAdjacentHTML("beforeend", svg + "</svg>");
 }
@@ -130,27 +158,23 @@ $("#board").addEventListener("pointerdown", e => {
   if (board.premove) clearPremove();
   const from = squareAt(e);
   if (!from) return;
-  drawing = { from, to: from, color: penColor(e) };
-  const move = ev => {
-    const to = squareAt(ev);
-    if (to && to !== drawing.to) { drawing.to = to; draw(); }
-  };
+  drawing = { from };
+  // Der Pfeil erscheint erst beim Loslassen der Maustaste.
   const end = ev => {
-    removeEventListener("pointermove", move);
     removeEventListener("pointerup", end);
     removeEventListener("pointercancel", end);
-    const d = drawing;
+    const st = drawing;
     drawing = null;
-    if (ev.type === "pointerup") {
-      d.color = penColor(ev) !== "g" ? penColor(ev) : d.color;
-      const i = drawn.findIndex(x => x.from === d.from && x.to === d.to);
-      if (i < 0) drawn.push(d);
-      else if (drawn[i].color === d.color) drawn.splice(i, 1);
-      else drawn[i] = d;
-    }
+    if (ev.type !== "pointerup" || !st) return;
+    const to = squareAt(ev);
+    if (!to) return;
+    const d = { from: st.from, to, color: penColor(ev, st.from === to) };
+    const i = drawn.findIndex(x => x.from === d.from && x.to === d.to);
+    if (i < 0) drawn.push(d);
+    else if (drawn[i].color === d.color) drawn.splice(i, 1);
+    else drawn[i] = d;
     draw();
   };
-  addEventListener("pointermove", move);
   addEventListener("pointerup", end);
   addEventListener("pointercancel", end);
 });
