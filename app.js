@@ -285,10 +285,10 @@ function moveSound(fenBefore, pos) {
 
 
 // ---------- Einstellungen: Figuren, Brett (EINSTELLUNGEN-PATCH) ----------
-const PIECE_SETS = [["standard", "Lichess Standard"], ["cardinal", "Cardinal (ähnlich chess.com)"], ["maestro", "Maestro"],
+const PIECE_SETS = [["standard", "Lichess Standard"], ["cardinal", "Cardinal"], ["maestro", "Maestro"],
   ["merida", "Merida"], ["alpha", "Alpha"], ["california", "California"], ["staunty", "Staunty"], ["leipzig", "Leipzig"], ["gioco", "Gioco"]];
 const BOARDS = [["blue", "Blaugrau", "#e6e2d6", "#7593a1", "#3d515c"], ["brown", "Lichess Braun", "#f0d9b5", "#b58863", "#6e4f33"],
-  ["lblue", "Lichess Blau", "#dee3e6", "#8ca2ad", "#465a64"], ["green", "chess.com Grün", "#ebecd0", "#739552", "#4b6334"],
+  ["lblue", "Lichess Blau", "#dee3e6", "#8ca2ad", "#465a64"], ["green", "Grün", "#ebecd0", "#739552", "#4b6334"],
   ["wood", "Holz", "#e3c597", "#a26d3d", "#5e3b1d"], ["grey", "Grau", "#dcdcdc", "#a0a0a0", "#555"], ["purple", "Lila", "#efefef", "#8877b7", "#4e4475"]];
 let pieceSet = localStorage.getItem("pieceSet") || "standard";
 if (window.CUSTOM_PIECES) PIECE_SETS.unshift(["custom", "Eigener Satz"]);
