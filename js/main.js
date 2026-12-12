@@ -1,7 +1,8 @@
 // Startet den Trainer im Browser: Speicher, Stockfish, Abgleich, danach die Oberflaeche (app.js).
 import { Backend, userName } from "./backend.js";
 import { Sync } from "./sync.js";
-import { Board } from "./pc.js";
+import { Board, Move } from "./pc.js";
+import { LESSONS, CATS } from "./lessons.js";
 
 // Stellungen nach jedem Halbzug (für Vor-/Zurückspulen während der Partie): [{fen, check, turn}]
 window.positionsOf = moves => {
@@ -21,7 +22,20 @@ window.legalAsIf = (placement, color) => {
   } catch { return null; }
 };
 
-const SETTING_KEYS = new Set(["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince"]);
+// Lektionen: Stellung nach einem Zug ab beliebiger FEN (fen, Schach, Seite am Zug, legale Züge, Matt/Patt)
+window.LESSONS = LESSONS;
+window.LESSON_CATS = CATS;
+window.lessonPos = (fen, uci) => {
+  const b = new Board(fen), n = fen.split(" ")[0].replace(/[^a-z]/gi, "").length;
+  let san = null;
+  if (uci) { san = b.san(Move.from_uci(uci)); b.push_uci(uci); }
+  const turn = b.turn ? "w" : "b";
+  return { fen: b.fen(), placement: b.board_fen(), turn, check: b.is_check() ? turn : null,
+    san, capture: b.board_fen().replace(/[^a-z]/gi, "").length < n,
+    legal: b.legal_moves().map(m => m.uci()), mate: b.is_checkmate(), stalemate: b.is_stalemate() };
+};
+
+const SETTING_KEYS = new Set(["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone"]);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // Fehler sichtbar machen (roter Kasten unten), damit man sie per Screenshot melden kann
