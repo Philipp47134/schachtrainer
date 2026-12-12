@@ -253,3 +253,13 @@ main.wide #panel { max-height: none; }
 .plan li.done .tick { color: #9ccc65; }
 
 #errbox { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 50; background: #5c1f1a; color: #fff; border: 1px solid #ff8a7d; border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+
+/* Warum verloren? */
+.why { background: var(--raised); border-left: 4px solid #c0392b; border-radius: 6px; padding: 10px 12px; margin: 12px 0; }
+.why h3 { margin: 0 0 6px; font-size: 1rem; }
+.why ul { margin: 0; padding-left: 18px; }
+.why li { margin: 4px 0; }
+.whyr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.whyr .dim { width: 100%; }
+.whyr .chip { background: var(--panel); padding: 4px 10px; font-size: .9rem; border-radius: 14px; }
+.whyr .chip[aria-pressed="true"] { background: #c0392b; color: #fff; border-color: #c0392b; }
