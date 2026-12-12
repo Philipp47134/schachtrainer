@@ -88,7 +88,7 @@ function syncPanel(el, sync, backend) {
     <div class="actions"><label class="filebtn"><input type="file" id="pc-files" accept=".zip,.svg,.png,application/zip,image/svg+xml,image/png" multiple hidden><span>Dateien wählen</span></label>
     ${window.CUSTOM_PIECES ? '<button type="button" id="pc-del" class="quiet">Eigenen Satz entfernen</button>' : ""}</div>
     <h2>chess.com</h2><div class="syncform"><label>Benutzername<input id="cc-user" value="${esc(userName())}" autocomplete="off"></label>
-    <button type="button" id="cc-save">Speichern</button></div>
+    <button type="button" id="cc-save">Speichern</button><p id="cc-msg" class="good-text" aria-live="polite"></p></div>
     <h2>Abgleich zwischen Geräten</h2>`;
   if (!c) {
     h += `<p class="dim">Damit Handy, PC und Laptop dieselben Analysen, Aufgaben und Fortschritte haben. Trag die Daten aus Supabase ein
@@ -109,7 +109,7 @@ function syncPanel(el, sync, backend) {
   }
   h += `<p id="sb-msg" class="dim" aria-live="polite"></p>`;
   el.innerHTML = h;
-  const $ = s => el.querySelector(s), msg = t => { $("#sb-msg").textContent = t; };
+  const $ = s => el.querySelector(s), msg = t => { const m = $("#sb-msg"); m.textContent = t; if (t) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   const again = () => syncPanel(el, sync, backend);
   $("#pc-files").onchange = async e => {
     const out = {};
@@ -137,7 +137,18 @@ function syncPanel(el, sync, backend) {
     localStorage.setItem("pieceSet", "cardinal");
     location.reload();
   };
-  $("#cc-save").onclick = () => { localStorage.setItem("chesscomUser", $("#cc-user").value.trim() || "MrPi314159265358"); msg("Gespeichert. Tippe auf Aktualisieren."); };
+  // Rückmeldung direkt unter dem Button (vorher ganz unten auf der Seite, dort nicht sichtbar), danach gleich Partien laden
+  const ccSave = () => {
+    const name = $("#cc-user").value.trim() || "MrPi314159265358";
+    localStorage.setItem("chesscomUser", name);
+    $("#cc-user").value = name;
+    $("#cc-save").textContent = "Gespeichert ✓";
+    $("#cc-msg").textContent = `Gespeichert: ${name}. Deine Partien werden jetzt geladen.`;
+    setTimeout(() => { if ($("#cc-save")) $("#cc-save").textContent = "Speichern"; }, 2500);
+    backend.call("sync", {}).catch(() => {});
+  };
+  $("#cc-save").onclick = ccSave;
+  $("#cc-user").onkeydown = e => { if (e.key === "Enter") ccSave(); };
   if ($("#sb-save")) $("#sb-save").onclick = () => { try { sync.setConfig($("#sb-url").value, $("#sb-key").value); again(); } catch (e) { msg(e.message); } };
   if ($("#sb-reset")) $("#sb-reset").onclick = () => { localStorage.removeItem("syncConfig"); again(); };
   const login = create => async () => {
