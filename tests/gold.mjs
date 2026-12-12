@@ -37,6 +37,64 @@ export function catOf(tag) {
 }
 const PAWNISH = new Set(["Bauer verloren", "Bauerngewinn übersehen"]);
 
+// ---------- Nebenursachen (Phase 3) ----------
+// Erwartete Nebenursachen aus dem Pruefer (expected.secondary). "Eröffnungsphase" ist nur Kontext und wird nicht gezaehlt.
+function expSides(E) {
+  const out = [];
+  for (const x of E.secondary || []) {
+    if (/^Außerdem Materialgewinn verpasst/.test(x)) out.push("GEWINN_VERPASST");
+    else if (/^Außerdem Material verloren/.test(x)) out.push("MATERIAL_VERLOREN");
+    else if (/Schachs an den König/.test(x)) out.push("KOENIGSANGRIFF");
+    else if (/^Mattdrohung bestand schon vorher/.test(x)) out.push("MATTDROHUNG");
+  }
+  return out;
+}
+// Kategorie einer Nebenursache der App; null = vom Pruefer nicht abgedeckt (nicht pruefbar)
+export function sideCat(tag) {
+  const c = catOf(tag);
+  if (c !== "POSITIONELL" && c !== "UNSICHER") return c;
+  if (tag === "Königsangriff zugelassen") return "KOENIGSANGRIFF";
+  return null;
+}
+// Kennzahlen Phase 3. Funktioniert auch mit gespeicherten Ergebnissen aelterer Staende (dort ohne Nebenursachen).
+export function metrics(res) {
+  const n = res.length, M = { n };
+  M.haupt = res.filter(r => r.verdict === "richtig").length;
+  // Nebenursachen-Trefferquote: erwartete Nebenursachen, die die App als Nebenursache (oder als Hauptursache) nennt
+  let expN = 0, expHit = 0, appN = 0, appOk = 0, appWrong = 0, appUnk = 0, sideWrongIds = [];
+  for (const r of res) {
+    const appCats = (r.side || []).map(sideCat);
+    const mainCats = [r.cat, r.tag === "Mattdrohung übersehen" || r.tag === "Grundreihenmatt" && /drohte schon vorher/.test(r.text) ? "MATTDROHUNG" : null];
+    for (const e of r.expSide || []) { expN++; if (appCats.includes(e) || mainCats.includes(e)) expHit++; }
+    for (const c of appCats) {
+      appN++;
+      if (c === null) { appUnk++; continue; }
+      if ((r.expSide || []).includes(c) || c === r.exp || (r.accept || []).includes(c)) appOk++;
+      else { appWrong++; sideWrongIds.push(r.id); }
+    }
+  }
+  Object.assign(M, { expN, expHit, appN, appOk, appWrong, appUnk, sideWrongIds });
+  const concrete = r => ["MATT_ZUGELASSEN", "MATT_VERPASST", "MATERIAL_VERLOREN", "GEWINN_VERPASST"].includes(r.cat);
+  const wrongMain = res.filter(r => r.verdict === "falsch" && concrete(r));
+  M.konkretFalsch = wrongMain.length + appWrong;
+  M.konkretFalschUnmarkiert = wrongMain.filter(r => r.sure !== false).length;
+  M.unmarkiertFalsch = res.filter(r => r.verdict === "falsch" && r.sure !== false).length;
+  M.unsicher = res.filter(r => r.sure === false).length;
+  return M;
+}
+function printMetrics(M, O) {
+  const p = (a, b) => b ? `${(100 * a / b).toFixed(0)} %` : "–";
+  const row = (name, f) => console.log(`  ${name.padEnd(52)} ${O ? f(O).padEnd(16) + " -> " : ""}${f(M)}`);
+  console.log(`\nKennzahlen Phase 3${O ? " (Vergleichsstand -> jetzt)" : ""}:`);
+  row("Hauptursache richtig", x => `${x.haupt} (${p(x.haupt, x.n)})`);
+  row("Nebenursachen gefunden (von erwarteten)", x => `${x.expHit}/${x.expN} (${p(x.expHit, x.expN)})`);
+  row("Nebenursachen der App: belegt / falsch / nicht prüfbar", x => `${x.appOk}/${x.appWrong}/${x.appUnk}`);
+  row("Falsche konkrete Behauptungen (Haupt + Neben)", x => `${x.konkretFalsch}`);
+  row("  davon Hauptursache ohne Unsicher-Hinweis", x => `${x.konkretFalschUnmarkiert}`);
+  row("Falsche Erklärungen ohne Unsicher-Hinweis", x => `${x.unmarkiertFalsch}`);
+  row("Als unsicher gekennzeichnet", x => `${x.unsicher} (${p(x.unsicher, x.n)})`);
+}
+
 const res = [];
 for (const g of gold) {
   if (g.unclear) continue;     // von Hand als "nicht eindeutig" markiert: wird nicht bewertet
@@ -45,6 +103,7 @@ for (const g of gold) {
   const deep = DEEP && isRel(g.cls) ? DEEP[g.id] : null;
   try { r = explainFull(b, m, g.p, g.q, g.cls, true, deep); } catch (e) { r = { tag: "FEHLER: " + e.message, why: "" }; }
   const text = r.why ? explainText(r) : "";
+  const mainText = r.why ? explainText({ ...r, side: [] }) : "";   // Feld-Treffer nur im Text der Hauptursache zaehlen
   const E = g.expected, cat = catOf(r.tag);
   // 1. Hauptursache
   const okCats = [E.main, ...(E.accept || [])];
@@ -57,12 +116,13 @@ for (const g of gold) {
   }
   // 3. Schluesselfeld im Text
   const keys = E.key_squares || [];
-  const keyHit = keys.length ? keys.some(s => text.includes(s)) : null;
+  const keyHit = keys.length ? keys.some(s => mainText.includes(s)) : null;
   // 4. Widerlegung bzw. bester Zug wie in der Tiefenanalyse
   const own = E.main === "GEWINN_VERPASST" || E.main === "MATT_VERPASST";
   const ref = own ? g.p.pv && g.p.pv[0] : g.q.pv && g.q.pv[0];
   const refHit = ref ? (own ? E.ok_best : E.ok_refutations).includes(ref) : null;
-  res.push({ id: g.id, exp: E.main, sub: E.sub || "", tag: r.tag, cat, verdict, subOk: sub, keyHit, refHit, sure: r.sure, text, checked: g.checked || "auto" });
+  res.push({ id: g.id, exp: E.main, sub: E.sub || "", tag: r.tag, cat, verdict, subOk: sub, keyHit, refHit, sure: r.sure, text, checked: g.checked || "auto",
+    side: (r.side || []).map(x => x.tag), expSide: expSides(E), accept: E.accept || [] });
 }
 
 // ---------- Auswertung ----------
@@ -96,6 +156,11 @@ if (hand.length) {
 const conf = res.filter(r => r.verdict === "falsch" && r.cat !== "POSITIONELL").length;
 console.log(`Falsche Material-/Matt-Behauptungen: ${conf} von ${res.length}`);
 
+const cmpRes = arg("--compare") ? JSON.parse(fs.readFileSync(arg("--compare"), "utf8")) : null;
+// Aeltere Baselines haben kein accept/expSide: aus dem Testsatz ergaenzen, damit beide gleich gezaehlt werden
+if (cmpRes) { const G = Object.fromEntries(gold.map(g => [g.id, g])); for (const r of cmpRes) if (G[r.id]) { r.expSide = expSides(G[r.id].expected); r.accept = G[r.id].expected.accept || []; } }
+printMetrics(metrics(res), cmpRes ? metrics(cmpRes.filter(r => res.some(x => x.id === r.id))) : null);
+if (process.argv.includes("--side-falsch")) console.log("Falsche Nebenursachen:", metrics(res).sideWrongIds.join(", "));
 const lst = arg("--list");
 if (lst) for (const r of res.filter(x => x.verdict === lst)) console.log(`\n#${r.id} erwartet ${r.exp}${r.sub ? "/" + r.sub : ""} | App: ${r.tag}\n  ${r.text}`);
 const save = arg("--save");

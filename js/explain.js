@@ -4,8 +4,9 @@
 // (Entwicklung, Dame zu frueh, Koenigssicherheit, Bauernstruktur, Abtausch, Tempo, Freibauer).
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, sqName, file, rank, square, attacksOn, attackersOn } from "./pc.js";
 import { VAL, see, material, san_de, line_de } from "./analysis.js";
+import { decide } from "./befund.js";
 
-export const EXPLAIN_VERSION = 5;
+export const EXPLAIN_VERSION = 6;
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 export const FALLBACK_TAG = "Bessere Fortsetzung verpasst";
@@ -267,22 +268,25 @@ export function motive(b, m, pv = [], opts = {}) {
   const lg = pv.length ? net(b, pv) : (b.is_capture(m) ? gainG(g, m) : 0);
   if (b.is_capture(m) && lg >= 1) {
     const t = b.piece_type_at(m.to_square) || PAWN;
-    if (lg >= 2 && gainG(g, m) >= 2) return { tag: "win", text: `gewinnt ${t === PAWN ? "einen Bauern" : at(t, m.to_square)}`, gain: lg };
-    if (lg === 1 && t === PAWN) return { tag: "pawn", text: "gewinnt einen Bauern", gain: 1 };
+    if (lg >= 2 && gainG(g, m) >= 2) return { tag: "win", text: `gewinnt ${t === PAWN ? "einen Bauern" : at(t, m.to_square)}`, gain: lg, sqs: [[t, m.to_square]] };
+    if (lg === 1 && t === PAWN) return { tag: "pawn", text: "gewinnt einen Bauern", gain: 1, sqs: [[PAWN, m.to_square]] };
   }
   const fk = forkG(g, m);
-  if (fk.length >= 2 && (lg >= 2 || !pv.length)) return { tag: "fork", text: `greift ${list(fk.map(t => NAME[t]))} gleichzeitig an (Gabel)`, gain: lg };
+  if (fk.length >= 2 && (lg >= 2 || !pv.length)) {
+    const n = gAfter(g, m), sqs = attacksOn(n, m.to_square).filter(x => n[x] && n[x].color !== me && fk.includes(n[x].type)).map(x => [n[x].type, x]);
+    return { tag: "fork", text: `greift ${list(fk.map(t => NAME[t]))} gleichzeitig an (Gabel)`, gain: lg, sqs };
+  }
   const lt = lineTactic(ag, m.to_square);
   if (lt && (lg >= 2 || !pv.length)) {
     const [x, xs] = lt.front, [y, ys] = lt.back;
     return lt.kind === "pin"
-      ? { tag: "pin", text: `fesselt ${at(x, xs)} an ${ACC[y]}`, gain: lg }
-      : { tag: "skewer", text: `greift ${at(x, xs)} an, dahinter steht ${y === QUEEN ? "die" : "der"} ${NAME[y]} auf ${sqName(ys)} (Spieß)`, gain: lg };
+      ? { tag: "pin", text: `fesselt ${at(x, xs)} an ${ACC[y]}`, gain: lg, sqs: [[x, xs], [y, ys]] }
+      : { tag: "skewer", text: `greift ${at(x, xs)} an, dahinter steht ${y === QUEEN ? "die" : "der"} ${NAME[y]} auf ${sqName(ys)} (Spieß)`, gain: lg, sqs: [[x, xs], [y, ys]] };
   }
   const dc = discovered(g, m);
   if (dc.length && (lg >= 2 || a.is_check()) && p.type !== KING) {
     const d = dc[0];
-    return { tag: "disc", text: `gibt die Linie ${d.by === QUEEN ? "der Dame" : d.by === ROOK ? "des Turms" : "des Läufers"} frei, die nun ${at(d.type, d.sq)} angreift (Abzug)`, gain: lg };
+    return { tag: "disc", text: `gibt die Linie ${d.by === QUEEN ? "der Dame" : d.by === ROOK ? "des Turms" : "des Läufers"} frei, die nun ${at(d.type, d.sq)} angreift (Abzug)`, gain: lg, sqs: dc.map(x => [x.type, x.sq]) };
   }
   if (lg >= 2 && (pv.length >= 6 || b.is_capture(m) || a.is_check())) return { tag: "combo", text: `gewinnt Material: ${line_de(b, pv, 5)}`, gain: lg };
   if (m.promotion || (p.type === PAWN && isPassed(b, m.from_square) && (me ? rank(m.to_square) >= 4 : rank(m.to_square) <= 3)))
@@ -344,12 +348,26 @@ function ledger(b, ucis, plies = PL) {
     if (!c.is_legal(mv)) break;
     if (c.is_capture(mv)) {
       const t = c.piece_type_at(mv.to_square) || PAWN, sq = c.is_en_passant(mv) ? mv.to_square + (c.turn ? -8 : 8) : mv.to_square;
-      (c.turn === me ? won : lost).push([t, sq]);
+      (c.turn === me ? won : lost).push([t, sq, i]);
     }
     c.push(mv);
   }
   const sum = won.reduce((x, [t]) => x + VAL[t], 0) - lost.reduce((x, [t]) => x + VAL[t], 0);
   return { lost, won, sum };
+}
+// Netto-Bilanz: gleichwertige Abtausche herausrechnen (wie ledgerText). -> { lost, won } mit [Typ, Feld, Halbzug]
+function netOf(L0) {
+  const lost = L0.lost.slice(), won = L0.won.slice();
+  for (const w of L0.won) { const i = lost.findIndex(([t]) => t === w[0]); if (i >= 0) { lost.splice(i, 1); won.splice(won.indexOf(w), 1); } }
+  return { lost, won };
+}
+// Beleg fuer eine konkrete Behauptung: Welche der genannten Steine [[Typ, Feld]] gehen in der Variante netto verloren
+// (bzw. werden gewonnen)? Gleiches Feld, oder gleicher Typ bei Figuren (eine angegriffene Figur kann vorher noch ausweichen).
+export function proofOf(pcs, net) {
+  if (pcs.some(([t]) => t === KING) && net.some(x => x[2] <= 3)) return { pieces: pcs, proof: true, mat: net.filter(x => x[2] <= 3).reduce((x, [t]) => x + VAL[t], 0), ply: Math.min(...net.map(x => x[2])) };
+  const hit = pcs.filter(([t, sq]) => net.some(([t2, sq2]) => t2 === t && (sq2 === sq || VAL[t] >= 3)));
+  const plies = net.filter(([t2, sq2]) => hit.some(([t, sq]) => t2 === t && (sq2 === sq || VAL[t] >= 3))).map(x => x[2]);
+  return { pieces: pcs, proof: hit.length > 0, mat: hit.reduce((x, [t]) => x + VAL[t], 0), ply: plies.length ? Math.min(...plies) : null };
 }
 // Steht nach dem Ende der Variante noch ein Rueckschlag aus? Dann ist die Bilanz nicht fertig.
 function ledgerText(L0, V) {
@@ -519,6 +537,10 @@ export function tipFor(tag, ctx, key) {
 }
 
 // ---------- Hauptfunktion ----------
+// Befunde sammeln und daraus Haupt- und Nebenursachen bestimmen (befund.js)
+function explainCore(b, m, p, q, cls, own, deep) {
+  return decide(collect(b, m, p, q, cls, own, deep));
+}
 // b: Stellung vor dem Zug, m: Partiezug, p/q: Bewertung vor/nach dem Zug (Sicht Weiss), own: Zug des Nutzers
 // -> { tag, why, refute, better, tip, text }
 export function explainFull(b, m, p, q, cls, own = true, deep = null) {
@@ -541,14 +563,14 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null) {
   return r;
 }
 // Art der Ursache eines Tags: Matt, Material verloren, Gewinn verpasst oder Stellung
-const KIND_MATE = /Matt|Doppelschach/, KIND_LOST = new Set(["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
+const KIND_MATE = /Matt|matt|Doppelschach/, KIND_LOST = new Set(["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
   "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen"]);
 const KIND_WON = new Set(["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen"]);
 export function kindOf(tag) {
   if (KIND_MATE.test(tag)) return /verpasst|übersehen$/.test(tag) && tag !== "Mattdrohung übersehen" ? "matev" : "matez";
   return KIND_LOST.has(tag) ? "lost" : KIND_WON.has(tag) ? "won" : "pos";
 }
-function explainCore(b, m, p, q, cls, own, deep) {
+function collect(b, m, p, q, cls, own, deep) {
   m = um(m);
   const me = b.turn, s = me ? 1 : -1, key = b.fen() + m.uci();
   const opp = own ? "der Gegner" : (me ? "Schwarz" : "Weiß"), Opp = Cap(opp);
@@ -568,23 +590,35 @@ function explainCore(b, m, p, q, cls, own, deep) {
   const ctx = { sq: "", piece: "", pieceAcc: "", mover: pcN(pt, m.from_square), phase: phase(b), cls, ahead: material(b, me) >= 2 };
   // Ergebnis: why = warum schlecht, refute = gegnerische Widerlegung, better = besserer Zug
   // sure: Ursache sicher erkannt? false beim Fallback und bei einer reinen Stellungs-Ursache fuer einen Patzer
-  const R = (tag, why, o = {}) => ({ tag, why, refute: o.refute === undefined ? refLine : o.refute, label: o.label || "Widerlegung", better: o.better === undefined ? betterTxt : o.better, tip: tipFor(tag, ctx, key), sure: o.sure === undefined ? tag !== FALLBACK_TAG : o.sure });
+  // Phase 3: Jede Regel liefert einen Befund (statt sofort die Erklaerung zu bestimmen); entschieden wird in befund.js.
+  const F = [];
+  let grp = 0;
+  let NX = null;                       // Beleg fuer den naechsten Befund (ev(...) direkt vor R/RL/RP)
+  const ev = x => { NX = x; };
+  const R = (tag, why, o = {}) => {
+    const f = { tag, why, refute: o.refute === undefined ? refLine : o.refute, label: o.label || "Widerlegung", better: o.better === undefined ? betterTxt : o.better,
+      tip: tipFor(tag, ctx, key), sure: o.sure === undefined ? tag !== FALLBACK_TAG : o.sure, kind: tag === FALLBACK_TAG ? "none" : kindOf(tag), rank: F.length, grp, ...(o.ev || NX || {}) };
+    NX = null;
+    F.push(f);
+    return f;
+  };
 
   // 1. Matt
   if (p.mate !== null && p.mate * s > 0 && !(q.mate !== null && q.mate * s > 0)) {
     const pat = matePattern(mateEnd(b, p.pv));
     const n = p.mate * s;
-    return R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt verpasst" : "Matt verpasst",
+    R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt verpasst" : "Matt verpasst",
       pick([`Hier gab es Matt in ${n}${pat ? ` (${pat.text})` : ""}.`, `${bestSan} hätte in ${n} ${n === 1 ? "Zug" : "Zügen"} matt gesetzt${pat ? ` (${pat.text})` : ""}.`], key),
       { refute: "", better: line_de(b, p.pv, 7) });
   }
+  grp = 1;
   if (q.mate !== null && q.mate * s < 0 && !(p.mate !== null && p.mate * s < 0)) {
     const n = -q.mate * s, pat = matePattern(mateEnd(after, q.pv)), thr = mateThreat(b);
     const stillThr = thr && after.is_legal(thr.m) && (() => { const c = after.copy(false); c.push(thr.m); return c.is_checkmate(); })();
     const mateLine = line_de(after, q.pv, 7);
     if (stillThr) {
       ctx.threat = thr.san;
-      return R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt" : "Mattdrohung übersehen",
+      R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt" : "Mattdrohung übersehen",
         pick([`${Opp} drohte schon vorher ${thr.san} matt. ${san} verhindert das nicht.`, `Die Mattdrohung ${thr.san} stand schon auf dem Brett und ${san} ändert nichts daran.`], key) + (pat ? ` Es ist ein ${pat.text}.` : ""),
         { refute: mateLine });
     }
@@ -592,11 +626,11 @@ function explainCore(b, m, p, q, cls, own, deep) {
     const nt = nullThreat(b, deep);
     if (nt && nt.mate && nt.mate <= 5 && q.pv && nt.first === q.pv[0] && !b.is_capture(m)) {
       ctx.threat = nt.san;
-      return R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt" : "Mattdrohung übersehen",
+      R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt" : "Mattdrohung übersehen",
         `${Opp} drohte schon vorher Matt mit ${nt.san} (${nt.line}). ${san} verhindert das nicht.` + (pat ? ` Es ist ein ${pat.text}.` : ""), { refute: mateLine });
     }
-    if (pat) return R(pat.tag, `${san} erlaubt Matt in ${n}: ${pat.text}.`, { refute: mateLine });
-    return R("Matt zugelassen", n === 1 ? `${san} erlaubt sofort ${rSan} matt.` : `${san} erlaubt ein erzwungenes Matt in ${n} Zügen.`, { refute: mateLine });
+    if (pat) R(pat.tag, `${san} erlaubt Matt in ${n}: ${pat.text}.`, { refute: mateLine });
+    R("Matt zugelassen", n === 1 ? `${san} erlaubt sofort ${rSan} matt.` : `${san} erlaubt ein erzwungenes Matt in ${n} Zügen.`, { refute: mateLine });
   }
 
   // 2. Material: Partiezug + Gegnerlinie gegen beste Variante (Sicht des Ziehenden)
@@ -612,6 +646,7 @@ function explainCore(b, m, p, q, cls, own, deep) {
   const diff = dBest - dPlayed;
   const Lp = ledger(b, [m.uci(), ...(q.pv || [])]);
   const story = Lp.sum === dPlayed ? ledgerText(Lp, V) : "";
+  const NL = netOf(Lp), EVL = pcs => proofOf(pcs, NL.lost);
   // Widerlegung so lang zeigen, dass alle genannten Schlagzuege drin sind
   const refLong = replyOk ? line_de(after, q.pv, 7) : "";
   const RL = (tag, why, o = {}) => altSafe
@@ -619,7 +654,11 @@ function explainCore(b, m, p, q, cls, own, deep) {
     : R(tag, why, { refute: refLong, ...o });
   // Hauptursache = der groessere Anteil: verpasster Gewinn wiegt schwerer als ein kleinerer eigener Verlust
   const lostFirst = -dPlayed >= Math.max(0, dBest);
-  if (replyOk && diff >= 1 && dPlayed <= -1 && lostFirst) {
+  // Gruppen (Rang der Ursachen-Art): Matt verpasst 0, Matt zugelassen 1, dann der groessere Materialanteil, dann Stellung.
+  // Der Verlust-Zweig laeuft jetzt auch, wenn der verpasste Gewinn groesser ist (fuer Nebenursachen).
+  const GL = lostFirst ? 2 : 3, GW = lostFirst ? 3 : 2;
+  grp = GL;
+  if (replyOk && diff >= 1 && dPlayed <= -1) {
     const lg = Math.min(lineGain(after, q.pv), diff);
     const capT = after.is_capture(reply) ? (after.piece_type_at(reply.to_square) || PAWN) : null;
     // Gefangene Figur: der gezogene Stein findet nach der Antwort kein sicheres Feld mehr
@@ -628,7 +667,8 @@ function explainCore(b, m, p, q, cls, own, deep) {
       const later = (q.pv || []).slice(1, 6).some((u, i) => i % 2 === 1 && u.slice(2, 4) === sqName(m.to_square)) && !(q.pv || []).slice(1, 6).some((u, i) => i % 2 === 0 && u.slice(0, 2) === sqName(m.to_square));
       if (!ar.is_check() && later && trapped(ar, m.to_square)) {
         Object.assign(ctx, { piece: pcN(pt, m.to_square), pieceAcc: at(pt, m.to_square) });
-        return RL("Figur gefangen", pick([`${Cap(pcN(pt, m.to_square))} hat nach ${rSan} kein sicheres Feld mehr und geht verloren.`,
+        ev(EVL([[pt, m.to_square]]));
+        RL("Figur gefangen", pick([`${Cap(pcN(pt, m.to_square))} hat nach ${rSan} kein sicheres Feld mehr und geht verloren.`,
           `Nach ${rSan} sitzt ${pcN(pt, m.to_square)} in der Falle: Jedes Feld, auf das ${pt === QUEEN ? "sie" : "er"} ziehen kann, ist angegriffen.`], key) + (story ? " " + story : ""));
       }
     }
@@ -636,7 +676,8 @@ function explainCore(b, m, p, q, cls, own, deep) {
     const old = thrBefore.find(x => x.sq !== m.from_square && after.piece_at(x.sq) && after.piece_at(x.sq).color === me && reply.to_square === x.sq);
     if (old && lg >= 2 && !b.is_capture(m)) {
       Object.assign(ctx, { piece: pcN(old.type, old.sq), pieceAcc: at(old.type, old.sq), sq: sqName(old.sq) });
-      return RL("Drohung übersehen", pick([`${Opp} drohte schon vorher, ${at(old.type, old.sq)} zu schlagen. ${san} ändert daran nichts.`,
+      ev(EVL([[old.type, old.sq]]));
+      RL("Drohung übersehen", pick([`${Opp} drohte schon vorher, ${at(old.type, old.sq)} zu schlagen. ${san} ändert daran nichts.`,
         `${Cap(pcN(old.type, old.sq))} war schon angegriffen. ${san} rettet ${old.type === QUEEN ? "sie" : "ihn"} nicht, und ${rSan} schlägt zu.`], key) + (story ? " " + story : ""));
     }
     // Nullzug: Die Drohung stand schon vorher (auch eine mehrzuegige), und genau diese Steine gehen verloren
@@ -644,13 +685,15 @@ function explainCore(b, m, p, q, cls, own, deep) {
     const hit = nt && nt.gain >= 2 && nt.targets.find(([t, sq]) => sq !== m.from_square && Lp.lost.some(([t2, sq2]) => t2 === t && sq2 === sq));
     if (hit) {
       Object.assign(ctx, { piece: pcN(hit[0], hit[1]), pieceAcc: at(hit[0], hit[1]), sq: sqName(hit[1]) });
-      return RL("Drohung übersehen", pick([`${Opp} drohte schon vorher ${nt.san} (${nt.line}). ${san} ändert daran nichts.`,
+      ev(EVL([hit]));
+      RL("Drohung übersehen", pick([`${Opp} drohte schon vorher ${nt.san} (${nt.line}). ${san} ändert daran nichts.`,
         `Schon vor ${san} stand die Drohung ${nt.san} auf dem Brett: ${Cap(pcN(hit[0], hit[1]))} war in Gefahr. ${san} wehrt das nicht ab.`], key) + (story ? " " + story : ""));
     }
     if (b.is_capture(m) && after.is_capture(reply) && reply.to_square === m.to_square && gainG(g0, m) < 0 && diff >= 2) {
       const gave = pt, got = b.piece_type_at(m.to_square) || PAWN;
       Object.assign(ctx, { piece: pcN(gave, m.to_square), pieceAcc: at(gave, m.to_square) });
-      return RL("Schlechter Tausch", pick([`${san} gibt ${ACC[gave]} für ${ACC[got]}: ${rSan} schlägt zurück.`,
+      ev(EVL([[gave, m.to_square]]));
+      RL("Schlechter Tausch", pick([`${san} gibt ${ACC[gave]} für ${ACC[got]}: ${rSan} schlägt zurück.`,
         `Das Feld ${sqName(m.to_square)} ist gedeckt. Nach ${san} ${rSan} ist ${nomL(gave)} weg, geholt wurde nur ${nomL(got)}.`], key) + (story ? " " + story : ""));
     }
     if (capT && gainG(g1, reply) >= 2 && diff >= 2) {
@@ -659,10 +702,11 @@ function explainCore(b, m, p, q, cls, own, deep) {
       const pin = pinnedDefender(gAfter(g1, reply), me, sq);
       if (pin && attackersOn(g1, me, sq).length) {
         ctx.pinned = pcN(pin.type, pin.sq);
-        return RL("Gefesselter Verteidiger", `${Cap(pcN(capT, sq))} scheint gedeckt, aber ${pcN(pin.type, pin.sq)} ist an den König gefesselt und darf nach ${rSan} nicht zurückschlagen.` + (story ? " " + story : ""));
+        ev(EVL([[capT, sq]]));
+        RL("Gefesselter Verteidiger", `${Cap(pcN(capT, sq))} scheint gedeckt, aber ${pcN(pin.type, pin.sq)} ist an den König gefesselt und darf nach ${rSan} nicht zurückschlagen.` + (story ? " " + story : ""));
       }
       const loose = after.attackers(me, sq).length === 0;
-      if (moved) return RL(loose ? "Figur ungedeckt" : "Figur hängen gelassen", loose
+      if (moved) ev(EVL([[capT, sq]])), RL(loose ? "Figur ungedeckt" : "Figur hängen gelassen", loose
         ? pick([`${Cap(pcN(capT, sq))} steht nach ${san} ungedeckt. ${rSan} schlägt ${capT === QUEEN ? "sie" : "ihn"} einfach.`,
             `Auf ${sqName(sq)} hat ${nomL(capT)} keinen Schutz: ${rSan} nimmt ${capT === QUEEN ? "sie" : "ihn"} kostenlos.`], key)
         : pick([`${Cap(pcN(capT, sq))} ist öfter angegriffen als gedeckt und geht mit ${rSan} verloren.`,
@@ -670,34 +714,40 @@ function explainCore(b, m, p, q, cls, own, deep) {
       // eigener Zug hat eine Deckung weggenommen?
       const defBefore = b.attackers(me, sq), defAfter = after.attackers(me, sq);
       if (defBefore.includes(m.from_square) && !defAfter.includes(m.to_square))
-        return RL("Deckung aufgegeben", pick([`${Cap(pcN(pt, m.from_square))} hat ${at(capT, sq)} gedeckt. Nach ${san} fehlt diese Deckung und ${rSan} schlägt zu.`,
+        ev(EVL([[capT, sq]])), RL("Deckung aufgegeben", pick([`${Cap(pcN(pt, m.from_square))} hat ${at(capT, sq)} gedeckt. Nach ${san} fehlt diese Deckung und ${rSan} schlägt zu.`,
           `Mit ${san} zieht ${nomL(pt)} weg und lässt ${at(capT, sq)} ohne Schutz zurück. ${rSan} nutzt das sofort.`], key) + (story ? " " + story : ""));
-      return RL("Figur eingestellt", `${Cap(pcN(capT, sq))} geht verloren: ${rSan}.` + (story ? " " + story : ""));
+      ev(EVL([[capT, sq]]));
+      RL("Figur eingestellt", `${Cap(pcN(capT, sq))} geht verloren: ${rSan}.` + (story ? " " + story : ""));
     }
     const fk = forkG(g1, reply);
     if (fk.length >= 2 && lg >= 2) {
       const n2 = gAfter(g1, reply), tg = attacksOn(n2, reply.to_square).filter(x => n2[x] && n2[x].color === me && fk.includes(n2[x].type));
       ctx.sq = sqName(reply.to_square);
       const nm = NAME[after.piece_type_at(reply.from_square)];
-      return RL("Gabel zugelassen", pick([`${rSan} ist eine Gabel: ${nm === "Dame" ? "Die" : "Der"} ${nm} auf ${sqName(reply.to_square)} greift ${list(tg.map(x => at(n2[x].type, x)))} gleichzeitig an.`,
+      ev(EVL(tg.map(x => [n2[x].type, x])));
+      RL("Gabel zugelassen", pick([`${rSan} ist eine Gabel: ${nm === "Dame" ? "Die" : "Der"} ${nm} auf ${sqName(reply.to_square)} greift ${list(tg.map(x => at(n2[x].type, x)))} gleichzeitig an.`,
         `Nach ${san} hat ${opp} die Gabel ${rSan}. Angegriffen sind ${list(tg.map(x => pcN(n2[x].type, x)))}, beide kann man nicht retten.`], key) + (story ? " " + story : ""));
     }
     const g2 = gAfter(g1, reply), lt = lineTactic(g2, reply.to_square);
     if (lt && lg >= 2) {
       const [x, xs] = lt.front, [y, ys] = lt.back;
       ctx.sq = sqName(xs);
-      return lt.kind === "pin"
+      ev({ ...EVL([[x, xs], [y, ys]]), restricted: lt.kind !== "pin" || y === KING || val(y) > val(x) });
+      lt.kind === "pin"
         ? RL("Fesselung zugelassen", `${rSan} fesselt ${at(x, xs)} an ${y === KING ? "den König" : at(y, ys)}. ${y === KING ? `${Cap(nomL(x))} kann die Linie zum König nicht verlassen` : `Zieht ${nomL(x)} weg, fällt ${nomL(y)}`}.` + (story ? " " + story : ""))
         : RL("Spieß zugelassen", `${rSan} greift ${at(x, xs)} an, dahinter steht ${nomL(y)} auf ${sqName(ys)}. Weicht die vordere Figur aus, fällt die hintere.` + (story ? " " + story : ""));
     }
     const dc = discovered(g1, reply);
     if (dc.length && lg >= 2 && after.piece_type_at(reply.from_square) !== KING)
-      return RL("Abzug zugelassen", `${rSan} gibt die Linie ${dc[0].by === QUEEN ? "der Dame" : dc[0].by === ROOK ? "des Turms" : "des Läufers"} auf ${sqName(dc[0].from)} frei. Jetzt ist ${pcN(dc[0].type, dc[0].sq)} angegriffen.` + (story ? " " + story : ""));
+      ev(EVL(dc.map(d => [d.type, d.sq]))), RL("Abzug zugelassen", `${rSan} gibt die Linie ${dc[0].by === QUEEN ? "der Dame" : dc[0].by === ROOK ? "des Turms" : "des Läufers"} auf ${sqName(dc[0].from)} frei. Jetzt ist ${pcN(dc[0].type, dc[0].sq)} angegriffen.` + (story ? " " + story : ""));
     if (lg >= 2) {
       const rm = motive(after, reply, q.pv, { noSave: true });
-      const how = rm && !["combo", "win", "capture", "trade"].includes(rm.tag) ? ` Der Schlüssel ist ${rSan}: ${rm.text.replace(/ \(.*\)$/, "")}.` : "";
+      // Den "Schluessel" nur nennen, wenn sein Motiv belegt ist (z. B. die gefesselte Figur geht wirklich verloren)
+      const rmOk = rm && (!rm.sqs || proofOf(rm.sqs, NL.lost).proof);
+      const how = rmOk && !["combo", "win", "capture", "trade"].includes(rm.tag) ? ` Der Schlüssel ist ${rSan}: ${rm.text.replace(/ \(.*\)$/, "")}.` : "";
       // "Dabei verlierst du ..." braucht hier einen Bezug: "Nach Sd4 verlierst du ..."
-      return RL("Taktik des Gegners übersehen", (story ? story.replace(/^Dabei (verlierst du|verliert \S+)/, (x, v) => `Nach ${san} ${v}`) : `${Opp} gewinnt ${matStr(lg)}.`) + how);
+      ev({ ...EVL(NL.lost.map(([t, sq]) => [t, sq])), generic: true, proof: true, mat: Math.max(lg, -Lp.sum) });
+      RL("Taktik des Gegners übersehen", (story ? story.replace(/^Dabei (verlierst du|verliert \S+)/, (x, v) => `Nach ${san} ${v}`) : `${Opp} gewinnt ${matStr(lg)}.`) + how);
     }
     // Bauernverlust nur, wenn der Gegner sofort (1. oder 2. Antwort) einen Bauern schlaegt und die Bilanz stimmt
     const early = earlyCapture(after, q.pv, me);
@@ -706,12 +756,25 @@ function explainCore(b, m, p, q, cls, own, deep) {
     // Bilanz ohne den geschaetzten Rueckschlag am Variantenende muss zur Schlagliste passen
     if (lg === 1 && Lp.sum === net(b, [m.uci(), ...(q.pv || [])], 8, false) && early && early[0] === PAWN && evOk) {
       Object.assign(ctx, { piece: pcN(PAWN, early[1]), pieceAcc: at(PAWN, early[1]) });
-      return RL("Bauer verloren", pick([`Nach ${san} geht der Bauer auf ${sqName(early[1])} verloren.`, `${san} lässt den Bauern auf ${sqName(early[1])} im Stich.`, `Der Bauer auf ${sqName(early[1])} ist nach ${san} nicht mehr zu halten.`], key));
+      ev(EVL([[PAWN, early[1]]]));
+      RL("Bauer verloren", pick([`Nach ${san} geht der Bauer auf ${sqName(early[1])} verloren.`, `${san} lässt den Bauern auf ${sqName(early[1])} im Stich.`, `Der Bauer auf ${sqName(early[1])} ist nach ${san} nicht mehr zu halten.`], key));
+    }
+    // Phase 3: Materialverlust ist in der Variante belegt, aber kein Mechanismus passt (bisher fiel das zur Stellungsregel durch).
+    // Kommt der Verlust erst nach dem zweiten Gegenzug, ist er womoeglich nur eine Folge -> Unsicher.
+    if (lg >= 1 && Lp.sum <= -1 && NL.lost.length && evOk) {
+      const first = Math.min(...NL.lost.map(x => x[2])), late = first > 4, pawns = NL.lost.every(([t]) => t === PAWN);
+      const fl = NL.lost.find(x => x[2] === first);
+      Object.assign(ctx, { piece: pcN(fl[0], fl[1]), pieceAcc: at(fl[0], fl[1]), sq: sqName(fl[1]) });
+      ev({ ...EVL(NL.lost.map(([t, sq]) => [t, sq])), generic: true, late });
+      const lostS = list(NL.lost.map(([t, sq]) => pcS(t, sq))), wonS = list(NL.won.map(([t, sq]) => pcS(t, sq)));
+      RL(pawns && !NL.won.length ? "Bauer verloren" : "Taktik des Gegners übersehen", (NL.won.length ? `Nach ${san} ${V.lose} in der Variante unterm Strich ${lostS} und ${V.get} nur ${wonS}.` : `Nach ${san} ${V.lose} in der Variante ${lostS}.`)
+        + (late ? " Unsicher: Der Verlust kommt erst spät in der Variante, der genaue Grund ist nicht sicher erkannt" : ""), late ? { sure: false } : {});
     }
   }
 
   // 3. Verpasste Chance (der beste Zug gewinnt Material oder setzt matt)
   // Materialgewinn aus einer Variante (nicht direkt geschlagen) nur, wenn die Bewertung ihn bestaetigt
+  grp = GW;
   const solid = p.mate !== null || p.cp * s >= (material(b, me) + Math.min(dBest, 3)) * 100 - 80;
   if (bm && diff >= 1 && (solid || bm.tag === "win" || bm.tag === "mate" || (bm.tag === "pawn" && b.is_capture(best) && gainG(g0, best) >= 1))) {
     const T = {
@@ -723,43 +786,46 @@ function explainCore(b, m, p, q, cls, own, deep) {
     for (const w of Lb.won.slice()) { const i = Lb.lost.findIndex(([t]) => t === w[0]); if (i >= 0) { Lb.lost.splice(i, 1); Lb.won.splice(Lb.won.indexOf(w), 1); } }
     const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
-    if (T[bm.tag]) return R(T[bm.tag], `${bestSan} ${bm.text.replace(/: .*$/, "")}.${bstory && !["win", "pawn"].includes(bm.tag) ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
+    if (T[bm.tag]) ev(bm.sqs ? proofOf(bm.sqs, Lb.won) : { generic: bm.tag === "combo", mat: Math.max(dBest, 0) }), R(T[bm.tag], `${bestSan} ${bm.text.replace(/: .*$/, "")}.${bstory && !["win", "pawn"].includes(bm.tag) ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
     // Die bedrohte Figur faellt trotzdem: entweder steht sie noch da, oder sie wurde auf ein ebenfalls unsicheres Feld gezogen
     const tsq = bm.tag === "save" ? (bm.sq === m.from_square ? m.to_square : bm.sq) : null;
     if (tsq !== null && after.piece_at(tsq) && after.piece_at(tsq).color === me && winningCaptures(g1, !me, 2).some(x => x.sq === tsq)) {
       Object.assign(ctx, { piece: pcN(bm.type, bm.sq), pieceAcc: at(bm.type, bm.sq) });
       if (tsq !== bm.sq)
-        return R("Drohung übersehen", `${Opp} drohte, ${at(bm.type, bm.sq)} zu schlagen. ${san} rettet ${bm.type === QUEEN ? "sie" : "ihn"} nicht: Auch auf ${sqName(tsq)} ist ${nomL(bm.type)} nicht sicher${rSan ? ` und ${rSan} schlägt zu` : ""}.`);
-      return R("Drohung übersehen", `${Opp} drohte, ${at(bm.type, bm.sq)} zu schlagen.`);
+        ev({ ...EVL([[bm.type, tsq]]), grp: GL }), R("Drohung übersehen", `${Opp} drohte, ${at(bm.type, bm.sq)} zu schlagen. ${san} rettet ${bm.type === QUEEN ? "sie" : "ihn"} nicht: Auch auf ${sqName(tsq)} ist ${nomL(bm.type)} nicht sicher${rSan ? ` und ${rSan} schlägt zu` : ""}.`);
+      ev({ ...EVL([[bm.type, tsq]]), grp: GL }), R("Drohung übersehen", `${Opp} drohte, ${at(bm.type, bm.sq)} zu schlagen.`);
     }
-    if (dPlayed >= 0 && diff >= 2 && bstory)
-      return R("Materialgewinn verpasst", `${bestSan} hätte Material gewonnen. ${bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt")}`, { better: "", refute: line_de(b, p.pv, 6), label: "Variante" });
+    // Phase 3: auch wenn der Partiezug selbst Material kostet (die Gruppe entscheidet, was Hauptursache ist)
+    if ((dPlayed >= 0 ? diff >= 2 : dBest >= 2) && bstory)
+      ev({ ...proofOf(Lb.won.map(([t, q2]) => [t, q2]), Lb.won), generic: true }), R("Materialgewinn verpasst", `${bestSan} hätte Material gewonnen. ${bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt")}`, { better: "", refute: line_de(b, p.pv, 6), label: "Variante" });
   }
-  if (bm && bm.tag === "mate") return R("Matt übersehen", `${bestSan} ${bm.text}.`, { better: "", refute: "" });
+  grp = lostFirst ? 3.5 : 2.5;
+  if (bm && bm.tag === "mate") R("Matt übersehen", `${bestSan} ${bm.text}.`, { better: "", refute: "" });
 
   // Stellungs-Ursache: bei einem Patzer (>= 20 %) nur unter Vorbehalt
   const big = cls === "blunder" || cls === "miss";
+  grp = 5;
   const RP = (tag, why, o = {}) => R(tag, big ? `${why.replace(/\.?$/, ".")} Unsicher: Für einen so großen Fehler erklärt das vermutlich nicht alles, die Engine-Antwort zeigt den Rest` : why, { label: "Antwort", sure: !big, ...o });
   // 4. Stellungsfehler
   const ph = phase(b);
   if (q.pv && q.pv.length) {
     const { list: l } = pvBoards(after, q.pv, 6);
     const checks = l.filter((x, i) => i % 2 === 0 && inCheckG(gAfter(x.g, x.m), !x.side)).length;
-    if (checks >= 2) return RP("Königsangriff zugelassen", `Nach ${san} kommt ${opp} mit Schachs an den König heran.`);
+    if (checks >= 2) RP("Königsangriff zugelassen", `Nach ${san} kommt ${opp} mit Schachs an den König heran.`);
   }
   const sh0 = shield(b, me), sh1 = shield(after, me);
   if (pt === PAWN && sh0 !== null && sh1 !== null && sh1 < sh0)
-    return RP("Königsstellung geschwächt", `Der Bauernzug ${san} reißt eine Lücke vor dem eigenen König auf der ${"abcdefgh"[file(m.from_square)]}-Linie.`);
+    RP("Königsstellung geschwächt", `Der Bauernzug ${san} reißt eine Lücke vor dem eigenen König auf der ${"abcdefgh"[file(m.from_square)]}-Linie.`);
   const cr = x => (me ? /[KQ]/ : /[kq]/).test(x.fen().split(" ")[2]);
   if (pt === KING && !b.is_castling(m) && ph !== "end" && cr(b) && !cr(after))
-    return RP("Rochade verschenkt", `${san} kostet das Rochaderecht. Der König bleibt in der Mitte stehen.`);
+    RP("Rochade verschenkt", `${san} kostet das Rochaderecht. Der König bleibt in der Mitte stehen.`);
   if (pt === QUEEN && ph === "open" && undeveloped(b, me) >= 2) {
     const hit = replyOk && after.attackers(!me, m.to_square).length === 0 && attackersOn(gAfter(g1, reply), !me, m.to_square).length > 0;
-    return RP("Dame zu früh", `Die Dame zieht nach ${sqName(m.to_square)}, während noch ${undeveloped(b, me)} Leichtfiguren zu Hause stehen.${hit ? ` ${Opp} entwickelt sich mit Tempo: ${rSan} greift die Dame an.` : " Sie kann leicht mit Tempo angegriffen werden."}`);
+    RP("Dame zu früh", `Die Dame zieht nach ${sqName(m.to_square)}, während noch ${undeveloped(b, me)} Leichtfiguren zu Hause stehen.${hit ? ` ${Opp} entwickelt sich mit Tempo: ${rSan} greift die Dame an.` : " Sie kann leicht mit Tempo angegriffen werden."}`);
   }
   if (ph === "open" && bestOk && (isDeveloping(b, best) || b.is_castling(best)) && !isDeveloping(b, m) && !b.is_capture(m)) {
     const again = pt !== PAWN && b.move_stack.length >= 2 && b.move_stack.some((x, i) => i % 2 === b.move_stack.length % 2 && x.to_square === m.from_square);
-    return RP(b.is_castling(best) ? "Rochade verpasst" : "Entwicklung vernachlässigt",
+    RP(b.is_castling(best) ? "Rochade verpasst" : "Entwicklung vernachlässigt",
       again ? `${Cap(pcN(pt, m.from_square))} zieht ein zweites Mal, während ${undeveloped(b, me)} Leichtfiguren noch nicht entwickelt sind.`
         : b.is_castling(best) ? "Der König steht noch in der Mitte, die Rochade war jetzt möglich." : `${san} entwickelt keine neue Figur, ${undeveloped(b, me)} Leichtfiguren stehen noch auf der Grundreihe.`);
   }
@@ -768,44 +834,49 @@ function explainCore(b, m, p, q, cls, own, deep) {
     const wasAttacked = na.length && b.attackers(!me, na[0].sq === m.to_square ? m.from_square : na[0].sq).length > 0;
     if (na.length && val(na[0].type) >= 3 && !wasAttacked) {
       Object.assign(ctx, { pieceAcc: at(na[0].type, na[0].sq) });
-      return RP("Tempo hergegeben", `${Opp} antwortet ${rSan} und greift ${at(na[0].type, na[0].sq)} an. ${Cap(nomL(na[0].type))} muss weichen und ${opp} gewinnt Zeit.`);
+      RP("Tempo hergegeben", `${Opp} antwortet ${rSan} und greift ${at(na[0].type, na[0].sq)} an. ${Cap(nomL(na[0].type))} muss weichen und ${opp} gewinnt Zeit.`);
     }
   }
   if (replyOk && after.piece_type_at(reply.from_square) === PAWN && isPassed(after, reply.from_square))
-    return RP("Freibauer unterschätzt", `${Opp} schiebt den Freibauern mit ${rSan} weiter. Er ist nicht mehr aufzuhalten, ohne Figuren zu binden.`);
+    RP("Freibauer unterschätzt", `${Opp} schiebt den Freibauern mit ${rSan} weiter. Er ist nicht mehr aufzuhalten, ohne Figuren zu binden.`);
   if (pt === PAWN || b.is_capture(m)) {
     const p0 = pawnInfo(b, me), p1 = pawnInfo(after, me);
-    if (p1.isolated > p0.isolated) return RP("Bauernschwäche", `${san} erzeugt einen isolierten Bauern, der leicht angegriffen werden kann.`);
-    if (p1.doubled > p0.doubled) return RP("Bauernschwäche", `${san} erzeugt einen Doppelbauern.`);
+    if (p1.isolated > p0.isolated) RP("Bauernschwäche", `${san} erzeugt einen isolierten Bauern, der leicht angegriffen werden kann.`);
+    if (p1.doubled > p0.doubled) RP("Bauernschwäche", `${san} erzeugt einen Doppelbauern.`);
   }
   if (bm && bm.tag === "trade") {
     const ahead = material(b, me) >= 2;
-    return RP("Abtausch verpasst", `${bestSan} ${bm.text}.${ahead ? " Mit Materialvorteil vereinfacht jeder Abtausch den Sieg." : " Damit verschwindet eine aktive Figur des Gegners."}`, { better: "" });
+    ev({ viaBest: true });
+    RP("Abtausch verpasst", `${bestSan} ${bm.text}.${ahead ? " Mit Materialvorteil vereinfacht jeder Abtausch den Sieg." : " Damit verschwindet eine aktive Figur des Gegners."}`, { better: "" });
   }
   if (pt === KNIGHT && [0, 7].includes(file(m.to_square)) && ![0, 7].includes(file(m.from_square)))
-    return RP("Figur ins Abseits", `Der Springer auf ${sqName(m.to_square)} steht am Rand und kontrolliert nur ${attacksOn(g1, m.to_square).length} Felder.`);
+    RP("Figur ins Abseits", `Der Springer auf ${sqName(m.to_square)} steht am Rand und kontrolliert nur ${attacksOn(g1, m.to_square).length} Felder.`);
   if (pt !== PAWN && pt !== KING && pt !== QUEEN && rank(m.to_square) === (me ? 0 : 7) && rank(m.from_square) !== rank(m.to_square) && !b.is_capture(m))
-    return RP("Figur zurückgezogen", `${Cap(nomL(pt))} geht zurück auf ${sqName(m.to_square)} und wird passiv.`);
+    RP("Figur zurückgezogen", `${Cap(nomL(pt))} geht zurück auf ${sqName(m.to_square)} und wird passiv.`);
   if (bm) {
     const T = { pawntrade: "Bauerntausch verpasst", attack: "Angriff verpasst", check: "Initiative verpasst", passer: "Freibauer vergessen", castle: "Rochade verpasst",
       develop: "Entwicklung vernachlässigt", file: "Offene Linie übersehen", king: "König nicht aktiviert", center: "Zentrum vernachlässigt", improve: "Figur nicht verbessert", capture: "Schlagzug übersehen" };
-    if (T[bm.tag]) return RP(T[bm.tag], `${bestSan} ${bm.text}. ${san} lässt das aus.`, { better: "" });
+    if (T[bm.tag]) RP(T[bm.tag], `${bestSan} ${bm.text}. ${san} lässt das aus.`, { better: "", ev: { viaBest: true } });
   }
   if (replyOk && !after.is_capture(reply)) {
     const rm = motive(after, reply, q.pv, { noSave: true });
     if (rm && ["attack", "check", "passer", "file", "center", "improve", "king", "trade"].includes(rm.tag))
-      return RP("Gegner wird aktiv", `${Opp} antwortet ${rSan} und ${rm.text}.`);
+      RP("Gegner wird aktiv", `${Opp} antwortet ${rSan} und ${rm.text}.`);
   }
   // Kein sicheres Motiv: allgemeine, aber korrekte Aussage mit der Engine-Variante
+  grp = 9;
   const ev0 = p.cp * s, ev1 = q.cp * s;
-  return R(FALLBACK_TAG, `Nach ${san} sinkt die Bewertung von ${evalStr(ev0)} auf ${evalStr(ev1)} (${own ? "aus deiner Sicht" : `aus Sicht von ${who}`}). Ein einzelnes Motiv ist nicht sicher zu erkennen, die Engine-Varianten zeigen den Unterschied.`,
+  R(FALLBACK_TAG, `Nach ${san} sinkt die Bewertung von ${evalStr(ev0)} auf ${evalStr(ev1)} (${own ? "aus deiner Sicht" : `aus Sicht von ${who}`}). Ein einzelnes Motiv ist nicht sicher zu erkennen, die Engine-Varianten zeigen den Unterschied.`,
     { label: "Engine-Antwort", refute: refLine, better: bestOk ? `${bestSan} mit der Idee ${line_de(b, p.pv, 5)}` : "" });
+  return F;
 }
 
 // Text aus den Teilen: Warum + Widerlegung/Variante + Besser war
 export function explainText(r, withBetter = true) {
   const dot = x => /[.!?]$/.test(x) ? x : x + ".";
-  return `${dot(r.why)}${r.refute ? ` ${r.label}: ${dot(r.refute)}` : ""}${withBetter && r.better ? ` Besser war ${dot(r.better)}` : ""}`;
+  // Nebenursachen (Phase 3, hoechstens zwei) stehen hinter der Hauptursache
+  const side = r.side && r.side.length ? ` Außerdem: ${r.side.map(x => dot(x.text)).join(" ")}` : "";
+  return `${dot(r.why)}${side}${r.refute ? ` ${r.label}: ${dot(r.refute)}` : ""}${withBetter && r.better ? ` Besser war ${dot(r.better)}` : ""}`;
 }
 // Kompatibel zu allen Aufrufern: [Tag, Text, Lerntipp]
 export function explain(b, m, p, q, cls, own = true, deep = null) {
