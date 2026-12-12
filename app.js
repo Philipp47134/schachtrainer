@@ -421,7 +421,8 @@ function reviewPanel() {
     <div class="dim">${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf chess.com ansehen</a>` : ""}</div>`;
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
-    h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong></div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong></div></div>${graph(a.pos)}`;
+    const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
+    h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>${graph(a.pos)}`;
   } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
   h += `<div id="explain" aria-live="polite"></div>`;
   h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
@@ -440,6 +441,23 @@ function reviewPanel() {
     $("#err-next").onclick = () => jumpError(1);
     $("#graph").onclick = e => { const r = $("#graph").getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * g.moves.length)); };
   }
+}
+// Game Rating (Schaetzung): Spielstaerke in dieser einen Partie, aus Genauigkeit + groben Fehlern.
+// Stuetzpunkte Genauigkeit -> Rating sind vorlaeufig; sobald ~20 Paare aus chess.com Game Review da sind, hier anpassen.
+const GR_POINTS = [[40, 100], [50, 250], [60, 500], [70, 850], [80, 1300], [85, 1600], [90, 1950], [95, 2400], [98, 2750], [100, 3000]];
+const GR_BLUNDER = 60; // Abzug je grobem Patzer ueber 1 pro 40 eigene Zuege
+function gameRating(acc, moves, white) {
+  if (acc == null || !moves) return null;
+  const mine = moves.filter((m, i) => (i % 2 === 0) === white);
+  if (mine.length < 5) return null;
+  let r = GR_POINTS[0][1];
+  for (let i = 1; i < GR_POINTS.length; i++) {
+    const [a0, r0] = GR_POINTS[i - 1], [a1, r1] = GR_POINTS[i];
+    if (acc >= a0) r = acc >= a1 ? r1 : r0 + (acc - a0) / (a1 - a0) * (r1 - r0);
+  }
+  const big = mine.filter(m => m.cls === "blunder" || m.cls === "miss").length;
+  r -= GR_BLUNDER * Math.max(0, big - mine.length / 40);
+  return Math.round(Math.max(100, Math.min(3000, r)) / 25) * 25;
 }
 function moveList(sans, info) {
   let h = '<div class="moves">';
