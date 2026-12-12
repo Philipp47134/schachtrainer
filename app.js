@@ -332,7 +332,7 @@ function evalBar(p) {
   if (!p) return;
   bar.classList.toggle("flip", board.flip);
   const w = winPct(p.cp), up = p.cp >= 0, n = $("#evalnum");
-  $("#evalfill").style.height = w + "%";
+  bar.style.setProperty("--w", w + "%");
   n.textContent = p.mate != null ? "M" + Math.abs(p.mate) : Math.abs(p.cp) >= 9999 ? "#" : (Math.abs(p.cp) / 100).toFixed(1).replace(".", ",");
   n.classList.toggle("top", up === board.flip);
   n.classList.toggle("onDark", !up);
