@@ -106,6 +106,77 @@ export async function evaluate(engine, b, nodes = NODES, multipv = 1) {
   };
 }
 
+// ---------- Nachanalyse (Phase 2): nur fuer relevante Fehler ----------
+// Mehr Rechenzeit, MultiPV 3, lange Varianten bis zu einer ruhigen Stellung und eine Nullzug-Suche
+// (Was droht der Gegner, wenn man selbst nicht zieht?). Ergebnis wird an der Zeile gespeichert (row.deep).
+export const DEEP_VERSION = 1;
+export const DEEP = { nodes: 300000, multipv: 3, nullNodes: 100000, extNodes: 40000, minPlies: 16, maxPlies: 20 };
+export const isRelevant = row => row && ["mistake", "blunder", "miss"].includes(row.cls) && !!row.best;
+// Ruhig = letzter Zug war kein Schlag/keine Umwandlung und es steht kein Schach
+function quietAfter(c, capOrPromo) { return !capOrPromo && !c.is_check(); }
+// Variante auf 16-20 Halbzuege verlaengern: fehlende Zuege mit kurzen Suchen am Variantenende anhaengen,
+// ab 16 Halbzuegen nur noch, solange die Stellung nicht ruhig ist.
+async function longLine(engine, b, pv, cfg) {
+  const c = b.copy(false), out = [];
+  let quiet = false;
+  const add = u => {
+    const mv = Move.from_uci(u);
+    if (!c.is_legal(mv)) return false;
+    const cp = c.is_capture(mv) || !!mv.promotion;
+    c.push(mv); out.push(u); quiet = quietAfter(c, cp);
+    return true;
+  };
+  for (const u of pv) { if (out.length >= cfg.maxPlies || !add(u)) break; }
+  for (let ext = 0; ext < 4 && out.length < cfg.maxPlies && (out.length < cfg.minPlies || !quiet); ext++) {
+    if (c.is_game_over()) break;
+    const info = await engine.analyse(c.fen(), [], { nodes: cfg.extNodes }, 1);
+    const more = info[0] ? info[0].pv : [];
+    if (!more.length) break;
+    let n = 0;
+    for (const u of more) {
+      if (out.length >= cfg.maxPlies || (out.length >= cfg.minPlies && quiet)) break;
+      if (!add(u)) break;
+      n++;
+    }
+    if (!n) break;
+  }
+  return out;
+}
+const pack = (l, s) => ({ cp: s * l.score, mate: l.mate === null ? null : s * l.mate, pv: l.pv });
+// b: Stellung vor dem Zug, m: Partiezug, p: Bewertung vor dem Zug (aus der Hauptanalyse, Sicht Weiss)
+// -> { v, p: {cp, mate, pv, alt}, q: {cp, mate, pv, alt}, nul: {cp, mate, pv} | null, ms }  (Sicht Weiss)
+export async function deepen(engine, b, m, p, cfg = DEEP) {
+  const t0 = Date.now();
+  m = typeof m === "string" ? Move.from_uci(m) : m;
+  const s = b.turn ? 1 : -1, out = { v: DEEP_VERSION, p: null, q: null, nul: null };
+  // 1. vor dem Zug: MultiPV 3. Bester Zug bleibt der aus der Hauptanalyse (Pfeil und Text passen zusammen).
+  const want = p && p.pv && p.pv[0];
+  let lines = await engine.analyse(b.fen(), [], { nodes: cfg.nodes }, cfg.multipv);
+  let top = lines.find(l => l.pv[0] === want);
+  if (!top && want) top = (await engine.analyse(b.fen(), [], { nodes: cfg.nodes }, 1, [want]))[0];
+  top = top || lines[0];
+  if (top) out.p = { ...pack(top, s), pv: await longLine(engine, b, top.pv, cfg), alt: lines.filter(l => l !== top).map(l => pack(l, s)) };
+  // 2. nach dem Zug: MultiPV 3 fuer die Widerlegung und gleichwertige Alternativen
+  const a = b.copy(false); a.push(m);
+  const t = terminal(a);
+  if (t) out.q = { cp: t.cp, mate: null, pv: [], alt: [] };
+  else {
+    const la = await engine.analyse(a.fen(), [], { nodes: cfg.nodes }, cfg.multipv);
+    if (la.length) out.q = { ...pack(la[0], -s), pv: await longLine(engine, a, la[0].pv, cfg), alt: la.slice(1).map(l => pack(l, -s)) };
+  }
+  // 3. Nullzug: Was droht der Gegner in der Stellung vor dem Zug?
+  if (!b.is_check()) {
+    const f = b.fen().split(" "); f[1] = f[1] === "w" ? "b" : "w"; f[3] = "-";
+    const n = new Board(f.join(" "));
+    if (!n.is_check() && !n.is_game_over()) {
+      const ln = await engine.analyse(n.fen(), [], { nodes: cfg.nullNodes }, 1);
+      if (ln[0]) out.nul = { ...pack(ln[0], -s), pv: await longLine(engine, n, ln[0].pv, { ...cfg, minPlies: 2, maxPlies: 12 }) };
+    }
+  }
+  out.ms = Date.now() - t0;
+  return out;
+}
+
 // Ist der Zug ein echtes Opfer (Figur kann mit Gewinn geschlagen werden)?
 function is_sac(b, m) {
   const pt = m.promotion || b.piece_type_at(m.from_square);
@@ -164,11 +235,13 @@ function accuracy(wins, white) {
 }
 
 // moves: UCI-Liste. progress(f): 0..1. -> {acc_white, acc_black, moves, pos}
-export async function analyze(engine, moves, progress = () => {}, nodes = NODES) {
+// deep: null = alle Seiten, true/false = nur Weiss/Schwarz (eigene Fehler), "off" = keine Nachanalyse
+export async function analyze(engine, moves, progress = () => {}, nodes = NODES, deep = null) {
+  const deepFor = side => deep !== "off" && (deep === null || deep === side);
   const b = new Board(), pos = [];
   for (let i = 0; i <= moves.length; i++) {
     pos.push(await evaluate(engine, b, nodes, 2));
-    progress((i + 1) / (moves.length + 1));
+    progress((i + 1) / (moves.length + 1) * (deep === "off" ? 1 : 0.9));
     if (i < moves.length) b.push_uci(moves[i]);
   }
   const out = [], c = new Board();
@@ -181,11 +254,23 @@ export async function analyze(engine, moves, progress = () => {}, nodes = NODES)
     if (row.cls === "best" || row.cls === "great") row.loss = 0;
     if (p.pv[0] && p.pv[0] !== moves[i]) {
       row.best = p.pv[0]; row.best_san = san_de(c, p.pv[0]); row.line = line_de(c, p.pv, 5);
-      if (loss >= INACCURACY) [row.tag, row.text, row.tip] = explain(c, m, p, q, row.cls);
+      if (loss >= INACCURACY && !(deepFor(c.turn) && isRelevant(row))) [row.tag, row.text, row.tip] = explain(c, m, p, q, row.cls);
     }
     out.push(row);
     c.push(m);
   }
+  // Nachanalyse nur fuer relevante Fehler (Fehler, Patzer, verpasst) der gewaehlten Seite(n)
+  const d = new Board(), todo = out.filter((r, i) => deepFor(i % 2 === 0) && isRelevant(r)).length;
+  let done = 0;
+  for (let i = 0; i < moves.length; i++) {
+    const row = out[i], m = Move.from_uci(moves[i]);
+    if (deepFor(d.turn) && isRelevant(row)) {
+      try { row.deep = await deepen(engine, d, m, pos[i]); } catch (e) { console.error("Nachanalyse", i, e); }
+      progress(0.9 + 0.1 * ++done / todo);
+      [row.tag, row.text, row.tip] = explain(d, m, pos[i], pos[i + 1], row.cls, true, row.deep);
+    }
+    d.push(m);
+  }
   const wins = pos.map(p => win(p.cp));
-  return { acc_white: accuracy(wins, true), acc_black: accuracy(wins, false), moves: out, pos };
+  return { acc_white: accuracy(wins, true), acc_black: accuracy(wins, false), moves: out, pos, dv: deep === "off" ? 0 : DEEP_VERSION };
 }

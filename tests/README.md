@@ -8,7 +8,18 @@ node tests/gold.mjs                                                 # Goldener T
 node tests/gold.mjs --compare tests/gold-baseline.json              # alt (Stand vor Phase 1) gegen neu
 node tests/gold.mjs --set kontrolle --compare tests/kontrolle-baseline.json   # Gegenprobe am Kontrollsatz
 node tests/gold.mjs --list falsch                                   # Einzelfälle anzeigen (richtig|unsicher|falsch)
+node tests/gold.mjs --deep --compare tests/gold-baseline.json       # mit Nachanalyse (Phase 2), wie die App sie bei Fehlern rechnet
+node tests/gold.mjs --set kontrolle --deep --compare tests/kontrolle-baseline.json
 ```
+
+## Nachanalyse (Phase 2)
+`gold-deep.json` und `kontrolle-deep.json` enthalten die Nachanalyse (`analysis.deepen`: MultiPV 3, lange Varianten, Nullzug) für jede Stellung,
+gerechnet mit derselben Engine wie die App (Stockfish 19 lite, WASM in Node). Neu erzeugen (dauert ca. 6 bzw. 2,5 Minuten):
+```
+node tests/werkzeuge/nachanalyse.mjs gold
+node tests/werkzeuge/nachanalyse.mjs kontrolle
+```
+Die Dateien enthalten auch die gemessene Laufzeit je Fehler (`meta`). Ergebnis: `ergebnis-phase2.md`.
 
 ## Goldener Testsatz (`gold.json`, 250 Stellungen)
 

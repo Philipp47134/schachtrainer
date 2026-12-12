@@ -3,7 +3,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { Board, Move } from "../js/pc.js";
-import { explainFull, explainText, TIPS, tipFor, FALLBACK_TAG } from "../js/explain.js";
+import { explainFull, explainText, TIPS, tipFor, FALLBACK_TAG, settle, kindOf } from "../js/explain.js";
+import { isRelevant } from "../js/analysis.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let fail = 0, ok = 0;
@@ -72,6 +73,43 @@ for (const ph of ["open", "mid"])
     { cp: -24, mate: null, pv: ["c4b5"] }, { cp: -364, mate: null, pv: ["c8g4"] }, "blunder");
   t("g4: Bauer verloren", r.tag === "Bauer verloren", r.tag);
   t("g4: kein Endspiel-Tipp", !/Endspiel/.test(r.tip), r.tip);
+}
+
+// 6. Phase 2: Nachanalyse
+{
+  const b = new Board();
+  // Ruhige Stellung: e4 d5 exd5 Dxd5 Sc3 -> nach Sc3 ruhig (5 Halbzuege); mit Grenze 4 nur bis d5 (2)
+  const pv = ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3"];
+  t("settle: bis zur ruhigen Stellung", settle(b, pv, 20).length === 5, settle(b, pv, 20).length);
+  t("settle: Grenze beachtet, Schlagfolge nicht halbiert", settle(b, pv, 4).length === 2, settle(b, pv, 4).length);
+  t("settle: offener Schlag am Ende zaehlt nicht", settle(b, ["e2e4", "d7d5", "e4d5"], 20).length === 2);
+  t("kindOf", kindOf("Figur ungedeckt") === "lost" && kindOf("Gabel übersehen") === "won" && kindOf("Tempo hergegeben") === "pos"
+    && kindOf("Matt verpasst") === "matev" && kindOf("Mattdrohung übersehen") === "matez", "");
+  t("Nachanalyse nur bei Fehler/Patzer/verpasst", isRelevant({ cls: "blunder", best: "e2e4" }) && isRelevant({ cls: "miss", best: "e2e4" })
+    && !isRelevant({ cls: "inaccuracy", best: "e2e4" }) && !isRelevant({ cls: "mistake" }), "");
+  // Ohne Nachanalyse bleibt alles wie bisher
+  const fen = "rnbqk2r/2p3pp/p2p1p2/1p2p3/n1P5/PB1P1N2/3Q1PPP/R1B2RK1 w kq - 0 12";
+  const P = { cp: -24, mate: null, pv: ["c4b5"] }, Q = { cp: -364, mate: null, pv: ["c8g4"] };
+  const r0 = explainFull(new Board(fen), Move.from_uci("g2g4"), P, Q, "blunder", true);
+  const r1 = explainFull(new Board(fen), Move.from_uci("g2g4"), P, Q, "blunder", true, null);
+  t("deep=null aendert nichts", r0.tag === r1.tag && r0.why === r1.why, r1.tag);
+  // Mit gespeicherter Nachanalyse (tests/gold-deep.json): Nullzug erkennt eine mehrzuegige Mattdrohung (#130)
+  const gold = JSON.parse(fs.readFileSync(path.join(here, "gold.json"), "utf8"));
+  const deep = JSON.parse(fs.readFileSync(path.join(here, "gold-deep.json"), "utf8")).deep;
+  const g = gold.find(x => x.id === 130);
+  const r = explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, deep[130]);
+  t("Nullzug: Mattdrohung schon vorher (#130)", /drohte schon vorher Matt mit/.test(r.why), r.why);
+  // Kurze und lange Pruefung uneinig -> als unsicher gekennzeichnet (#111)
+  const g2 = gold.find(x => x.id === 111);
+  const r2 = explainFull(new Board(g2.fen), Move.from_uci(g2.uci), g2.p, g2.q, g2.cls, true, deep[111]);
+  t("Uneinig -> sure=false und Hinweis (#111)", r2.sure === false && /Unsicher:/.test(r2.why), JSON.stringify([r2.tag, r2.sure]));
+  // Gleiche Abtausche werden in der Variante nicht aufgezaehlt
+  for (const x of gold) {
+    if (!deep[x.id]) continue;
+    const rr = explainFull(new Board(x.fen), Move.from_uci(x.uci), x.p, x.q, x.cls, true, deep[x.id]);
+    const m = rr.why.match(/holst du (.*) und gibst (.*)\./);
+    if (m) for (const n of ["Dame", "Turm"]) t(`#${x.id}: kein ${n} gegen ${n} in der Bilanz`, !(m[1].includes(n === "Dame" ? "die Dame" : "den Turm") && m[2].includes(n === "Dame" ? "die Dame" : "den Turm")), rr.why);
+  }
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
