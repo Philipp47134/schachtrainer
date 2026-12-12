@@ -153,7 +153,7 @@ export class Backend {
       g.moves.forEach((u, i) => {
         const r = a.moves[i], m = Move.from_uci(u);
         if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1])
-          [r.tag, r.text] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white);
+          [r.tag, r.text, r.tip] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white);
         b.push(m);
       });
     } catch (e) { console.error("Erklärung", g.id, e); }
