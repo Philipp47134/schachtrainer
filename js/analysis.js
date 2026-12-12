@@ -1,5 +1,5 @@
 // Partie-Analyse: Bewertung jeder Stellung, Zugklassen, Genauigkeit (Lichess-Formel), Erklaerungen.
-import { Board, Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
+import { Board, Move, STARTFEN, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
 import { explain, explainFull, explainText } from "./explain.js";
 export { explain, explainFull, explainText };
@@ -94,11 +94,13 @@ export function terminal(b) {
   if (b.is_stalemate() || b.is_insufficient_material()) return { cp: 0, mate: null, pv: [], second: null };
   return null;
 }
+const rootOf = b => b.root === STARTFEN ? "startpos" : b.root;
 export async function evaluate(engine, b, nodes = NODES, multipv = 1) {
   const t = terminal(b);
   if (t) return t;
   const s = b.turn ? 1 : -1;
-  const info = await engine.analyse(b.root === undefined ? b.fen() : b.fen(), [], { nodes }, multipv);
+  // Mit Ausgangsstellung + Zugfolge statt nur FEN, damit die Engine Stellungswiederholungen (Remis) kennt
+  const info = await engine.analyse(rootOf(b), b.move_stack.map(m => m.uci()), { nodes }, multipv);
   const top = info[0];
   return {
     cp: s * top.score, mate: top.mate === null ? null : s * top.mate, pv: top.pv.slice(0, 8),

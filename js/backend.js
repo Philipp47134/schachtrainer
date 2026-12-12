@@ -110,7 +110,8 @@ export class Backend {
       this.sync_text = `${n} neue Partien geladen ...`;
     }
     const count = Math.min(Math.max(AUTO, last ? n : 0), AUTO_NEW);
-    this.gamesAll().filter(g => g.source === "chess.com").sort((a, b) => b.end_time - a.end_time).slice(0, count)
+    // Bullet wird nirgends ausgewertet (Profil, Taktik, Fortschritt filtern es heraus) -> nicht automatisch analysieren
+    this.gamesAll().filter(g => g.source === "chess.com" && g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time).slice(0, count)
       .forEach(g => { if (!this.analysisOf(g.id)) this.enqueue(g.id); });
     this.sync_text = n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell";
     this.sync_state = "done";

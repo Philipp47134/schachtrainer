@@ -1,3 +1,7 @@
+# Tests
+
+Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-phase-a.md`.
+
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
 Alle Tests laufen mit Node (ab v18), ohne Installation und ohne Engine:
