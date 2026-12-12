@@ -364,6 +364,96 @@ export class Backend {
       tries: pz.reduce((s, r) => s + r.tries, 0), solved: pz.filter(r => r.streak > 0).length };
   }
 
+
+  // ---------- Elo-Ziel ----------
+  // Vergleicht deine Fehler pro Partie (letzte Partien) mit den Fehlern deiner Gegner auf Ziel-Niveau.
+  // Wo du deutlich mehr Fehler machst als Spieler mit dem Ziel-Rating, liegt der Weg nach oben.
+  goal(target, tc) {
+    target = Math.max(400, Math.min(3000, Math.round(+target || 1000)));
+    const tcs = tc === "all" ? ["rapid", "blitz", "daily"] : [tc || "rapid"];
+    const all = this.gamesAll().filter(g => g.source === "chess.com").sort((a, b) => a.end_time - b.end_time);
+    const mine = all.filter(g => tcs.includes(g.time_class));
+    const myElo = g => g.me_white ? g.white_elo : g.black_elo, oppElo = g => g.me_white ? g.black_elo : g.white_elo;
+    const rated = mine.filter(g => myElo(g));
+    const current = rated.length ? myElo(rated.at(-1)) : null;
+    const peak = rated.length ? Math.max(...rated.map(myElo)) : null;
+    const month = rated.filter(g => g.end_time <= now() - 30 * DAY).at(-1);
+    const ids = new Map(this.themed().map(([gid, t]) => [gid, t]));
+    const ana = g => ids.get(g.id) && this.analysisOf(g.id);
+    const count = (g, me) => {
+      const c = { all: 0, big: 0 };
+      for (const e of ids.get(g.id).errors) if (!!e.me === me) {
+        c.all++; if (e.loss >= 0.2) c.big++;
+        for (const t of e.themes) c[t] = (c[t] || 0) + 1;
+      }
+      const a = this.analysisOf(g.id);
+      c.acc = (!!g.me_white === me ? a.acc_white : a.acc_black) ?? null;
+      return c;
+    };
+    // Du: letzte 30 ausgewertete Partien im gewählten Format (bei weniger als 10: alle Formate ohne Bullet)
+    let myGames = mine.filter(ana);
+    if (myGames.length < 10) myGames = all.filter(g => g.time_class !== "bullet" && ana(g));
+    const recent = myGames.slice(-30), me = recent.map(g => count(g, true));
+    // Ziel-Niveau: Fehler deiner Gegner mit Rating um das Ziel herum (alle Formate ohne Bullet)
+    const opp = all.filter(g => g.time_class !== "bullet" && ana(g) && oppElo(g)).map(g => [oppElo(g), count(g, false)]);
+    const keys = ["all", "big", "acc", ...Object.keys(weakness.THEMES)];
+    const avg = (rows, k) => {
+      if (k === "acc") rows = rows.filter(r => r.acc != null);
+      return rows.length ? rows.reduce((s, r) => s + (r[k] || 0), 0) / rows.length : null;
+    };
+    let bench = null;
+    for (const w of [75, 125, 200]) {
+      const near = opp.filter(([e]) => Math.abs(e - target) <= w);
+      if (near.length >= 12) { bench = { n: near.length, lo: target - w, hi: target + w, how: "near", v: Object.fromEntries(keys.map(k => [k, avg(near.map(x => x[1]), k)])) }; break; }
+    }
+    if (!bench && opp.length >= 25) {
+      // Trend über alle Gegner: Wert = a + b * Elo, am Ziel ausgewertet (geschätzt)
+      const xs = opp.map(x => x[0]), mx = xs.reduce((s, x) => s + x, 0) / xs.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const v = {};
+        for (const k of keys) {
+          const pts = opp.filter(x => k !== "acc" || x[1].acc != null);
+          if (pts.length < 10) { v[k] = null; continue; }
+          const xk = pts.map(x => x[0]), mk = xk.reduce((s, x) => s + x, 0) / xk.length, sk = xk.reduce((s, x) => s + (x - mk) ** 2, 0) || 1;
+          const ys = pts.map(x => x[1][k] || 0), my = ys.reduce((s, y) => s + y, 0) / ys.length;
+          const b = xk.reduce((s, x, i) => s + (x - mk) * (ys[i] - my), 0) / sk;
+          v[k] = Math.max(0, my + b * (target - mk));
+          if (k === "acc") v[k] = Math.min(100, v[k]);
+        }
+        bench = { n: opp.length, lo: Math.min(...xs), hi: Math.max(...xs), how: "trend", v };
+      }
+    }
+    const half = Math.floor(recent.length / 2), last10 = me.slice(-10);
+    const themes = Object.entries(weakness.THEMES).map(([id, [name, tip]]) => {
+      const m = avg(me, id) || 0, b = bench ? bench.v[id] : null, l = avg(last10, id) || 0;
+      return { id, name, tip, me: m, bench: b, last10: l, gap: b == null ? m : m - b, older: half >= 5 ? avg(me.slice(0, half), id) : null,
+        newer: half >= 5 ? avg(me.slice(half), id) : null, context: weakness.CONTEXT.has(id) };
+    }).sort((a, b) => b.gap - a.gap);
+    const focus = themes.filter(t => t.me >= 0.15 && t.gap >= 0.08).slice(0, 3).map(t => t.id);
+    // Heute erledigt (Tagesbeginn in lokaler Zeit)
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const today = d0.getTime() / 1000, pidThemes = pid => {
+      const k = pid.lastIndexOf(":"), t = ids.get(pid.slice(0, k));
+      const e = t && t.errors.find(x => x.ply === +pid.slice(k + 1));
+      return e ? e.themes : [];
+    };
+    const done = { puzzles: 0, by: {}, bot: 0, conv: 0 };
+    for (const r of this.store.all("puzzle_log")) if (r.ts >= today && r.pid) {
+      done.puzzles++;
+      for (const t of pidThemes(r.pid)) done.by[t] = (done.by[t] || 0) + 1;
+    }
+    done.bot = this.gamesAll().filter(g => g.source === "bot" && g.end_time >= today && (g.me_white ? g.black_elo : g.white_elo) >= target - 100).length;
+    done.conv = this.store.all("conv_log").filter(r => r.ts >= today).length;
+    const col = collapse.summarize(this.collapse_games());
+    return { target, tc: tcs.length > 1 ? "all" : tcs[0], current, peak, month: month ? myElo(month) : null,
+      ratings: rated.map(g => [g.end_time, myElo(g)]), games: recent.length, open: this.openCount(),
+      me: { all: avg(me, "all"), big: avg(me, "big"), acc: avg(me, "acc"), last10: avg(last10, "all") },
+      bench: bench && { n: bench.n, lo: Math.round(bench.lo), hi: Math.round(bench.hi), how: bench.how, all: bench.v.all, big: bench.v.big, acc: bench.v.acc },
+      themes, focus, done, thrown: col.winning >= 10 ? col.thrown / col.winning : null, opp_thrown: col.opp_winning >= 10 ? col.opp_thrown / col.opp_winning : null,
+      levels: bots.LEVELS.map(l => l.id) };
+  }
+
   // ---------- Allgemein ----------
   status() { return { rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100 }; }
   games() {
@@ -411,6 +501,7 @@ export class Backend {
       case "tactics": return this.tactic_stats(q.tc || "");
       case "collapse": return this.collapse();
       case "progress": return this.history();
+      case "goal": return this.goal(q.target, q.tc || "rapid");
       case "puzzle": return (q.id ? this.puzzle(q.id) : this.next_puzzle(q.theme || "", q.skip || "")) || { none: true };
       case "levels": return bots.LEVELS.map(l => ({ id: l.id, name: l.name }));
       case "game": { const g = this.game(q.id || ""); if (!g) throw new Error("Partie nicht gefunden"); return g; }

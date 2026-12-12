@@ -1,7 +1,7 @@
 // Abgleich zwischen Geraeten ueber Supabase (REST, ohne Bibliothek).
 // URL und Schluessel stehen nur im Browser (localStorage), nie im Code.
 const LS = localStorage;
-const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser"];
+const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince"];
 
 export class Sync {
   constructor(backend) {

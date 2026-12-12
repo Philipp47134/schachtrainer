@@ -225,3 +225,24 @@ main.wide #panel { max-height: none; }
 .cv-errs .turnpt { margin-left: auto; font-size: .8em; padding: 1px 6px; border-radius: 4px; background: #d1322b; color: #fff; }
 .moves button.err.blunder, .moves button.err.mistake { color: #ff8a7d; font-weight: 600; }
 .moves button.err.inaccuracy { color: #f0c060; }
+
+/* Elo-Ziel */
+.goalset label { display: flex; align-items: center; gap: 8px; }
+.goalset input { width: 90px; font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+.goalbar { position: relative; height: 12px; background: var(--raised); border-radius: 6px; margin: 10px 0 22px; }
+.goalbar div { height: 100%; background: #5c8f2e; border-radius: 6px; }
+.goalbar span { position: absolute; top: 15px; font-size: 12px; color: var(--dim); }
+.goalbar span:last-child { right: 0; }
+.goaltab { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+.goaltab th { text-align: left; color: var(--dim); font-weight: 400; padding: 4px 6px; }
+.goaltab td { padding: 5px 6px; border-top: 1px solid var(--line); }
+.goaltab td:nth-child(n+2):nth-child(-n+4), .goaltab th:nth-child(n+2):nth-child(-n+4) { text-align: right; white-space: nowrap; }
+.goaltab tr.focus td:first-child { font-weight: 600; border-left: 3px solid var(--accent); }
+.goaltab button { padding: 3px 10px; }
+.goalfocus { margin: 10px 0; }
+.goalfocus p { margin: 3px 0 0; }
+.plan { list-style: none; padding: 0; margin: 6px 0; }
+.plan li { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.plan li.done span:nth-child(2) { color: var(--dim); text-decoration: line-through; }
+.plan .tick { text-align: center; font-weight: 600; color: var(--dim); }
+.plan li.done .tick { color: #9ccc65; }

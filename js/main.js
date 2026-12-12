@@ -1,8 +1,27 @@
 // Startet den Trainer im Browser: Speicher, Stockfish, Abgleich, danach die Oberflaeche (app.js).
 import { Backend, userName } from "./backend.js";
 import { Sync } from "./sync.js";
+import { Board } from "./pc.js";
 
-const SETTING_KEYS = new Set(["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser"]);
+// Stellungen nach jedem Halbzug (für Vor-/Zurückspulen während der Partie): [{fen, check, turn}]
+window.positionsOf = moves => {
+  const b = new Board(), out = [{ fen: b.board_fen(), check: false, turn: "w" }];
+  for (const u of moves) { b.push_uci(u); out.push({ fen: b.board_fen(), check: b.is_check(), turn: b.turn ? "w" : "b" }); }
+  return out;
+};
+// Legale Züge von color in dieser Stellung, so als ob color am Zug wäre (für die Punkte beim Vormerken)
+window.legalAsIf = (placement, color) => {
+  try {
+    const at = (sq, p) => { let f = 0, r = 8; for (const c of placement) { if (c === "/") { r--; f = 0; } else if (+c) f += +c; else { if ("abcdefgh"[f] + r === sq) return c === p; f++; } } return false; };
+    let cr = "";
+    if (color === "w" && at("e1", "K")) cr += (at("h1", "R") ? "K" : "") + (at("a1", "R") ? "Q" : "");
+    if (color === "b" && at("e8", "k")) cr += (at("h8", "r") ? "k" : "") + (at("a8", "r") ? "q" : "");
+    const b = new Board(`${placement} ${color} ${cr || "-"} - 0 1`);
+    return b.legal_moves().map(m => m.uci());
+  } catch { return null; }
+};
+
+const SETTING_KEYS = new Set(["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince"]);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 async function start() {

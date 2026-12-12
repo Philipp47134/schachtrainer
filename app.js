@@ -21,6 +21,7 @@ async function api(path, body) {
 }
 
 // ---------- Brett ----------
+let held = null;   // gehaltene Figur, siehe keepHeld()
 const board = { fen: START, flip: false, last: null, check: null, arrow: null, bad: null, mark: null, legal: [], side: null, sel: null };
 const xy = sq => {
   const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
@@ -42,6 +43,7 @@ function draw() {
   const el = $("#board"), pcs = parseFen(board.fen);
   el.innerHTML = "";
   el.classList.toggle("live", !!board.side);
+  if (held && board.side && (pcs[held.sq] || "")[0] === board.side) board.sel = held.sq;   // gehaltene Figur bleibt ausgewählt
   const add = (cls, sq) => { const d = document.createElement("div"); d.className = cls; el.append(put(d, sq)); return d; };
   for (let i = 0; i < 8; i++) {
     add("coord", (board.flip ? "h" : "a") + (i + 1)).textContent = i + 1;
@@ -51,7 +53,7 @@ function draw() {
   if (board.premove) { add("pre", board.premove.slice(0, 2)); add("pre", board.premove.slice(2, 4)); }
   if (board.sel) {
     add("hl", board.sel);
-    new Set(board.legal.filter(m => m.startsWith(board.sel)).map(m => m.slice(2, 4)))
+    new Set((board.dots || board.legal).filter(m => m.startsWith(board.sel)).map(m => m.slice(2, 4)))
       .forEach(t => add("dot" + (pcs[t] ? " cap" : ""), t));
   }
   if (board.check) for (const s in pcs) if (pcs[s] === board.check + "K") add("chk", s);
@@ -69,6 +71,7 @@ function draw() {
     el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${id}" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="${col}"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="${col}" stroke-width=".16" opacity=".88" marker-end="url(#${id})"/></svg>`);
   }
   userArrows(el);
+  keepHeld(el, pcs);
   if (board.mark) {
     const [x, y] = xy(board.mark.sq), d = document.createElement("div");
     d.className = "mark badge " + board.mark.cls;
@@ -205,6 +208,16 @@ async function tryMove(from, to) {
   $("#board").append(p);
   return true;
 }
+// Gehaltene Figur (linke Maustaste gedrückt). Bleibt gehalten, auch wenn der Bot inzwischen zieht
+// und das Brett neu gezeichnet wird: draw() setzt sie wieder an die Mausposition.
+function keepHeld(el, pcs) {
+  if (!held) return;
+  if (!board.side || (pcs[held.sq] || "")[0] !== board.side) { held.lost = true; return; }   // Figur geschlagen o. Ä.
+  held.lost = false;
+  if (!held.moved) return;
+  const pc = el.querySelector(`.pc[data-sq="${held.sq}"]`);
+  if (pc) { pc.classList.add("drag"); pc.style.left = held.x + "px"; pc.style.top = held.y + "px"; }
+}
 $("#board").addEventListener("pointerdown", e => {
   if (e.target.closest("#promo") || !board.side || !board.legal.length || e.button) return;
   e.preventDefault();
@@ -213,23 +226,30 @@ $("#board").addEventListener("pointerdown", e => {
   if (!mine) { board.sel = null; if (board.premove) clearPremove(); return draw(); }
   const again = board.sel === sq;
   board.sel = sq;
+  held = { sq, moved: false, x: 0, y: 0, t0: performance.now() };
   draw();
-  const pc = $(`.pc[data-sq="${sq}"]`);
-  let moved = false;
   const move = ev => {
-    if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
-    moved = true;
+    if (!held) return;
+    if (!held.moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
+    held.moved = true;
     const r = $("#board").getBoundingClientRect(), s = r.width / 8;
+    held.x = ev.clientX - r.left - s / 2;
+    held.y = ev.clientY - r.top - s / 2;
+    const pc = $(`#board .pc[data-sq="${sq}"]`);
+    if (!pc || held.lost) return;
     pc.classList.add("drag");
-    pc.style.left = ev.clientX - r.left - s / 2 + "px";
-    pc.style.top = ev.clientY - r.top - s / 2 + "px";
+    pc.style.left = held.x + "px";
+    pc.style.top = held.y + "px";
   };
   const end = ev => {
     removeEventListener("pointermove", move);
     removeEventListener("pointerup", end);
     removeEventListener("pointercancel", end);
-    if (!pc.isConnected) return;
-    if (!moved) { if (again) { board.sel = null; draw(); } return; }
+    const h = held;
+    held = null;
+    if (!h || h.lost || !board.side || (parseFen(board.fen)[sq] || "")[0] !== board.side) return draw();
+    // kurzer Klick: Figur bleibt ausgewählt (Punkte sichtbar); gedrückt gehalten und losgelassen: Punkte weg
+    if (!h.moved) { if (again || performance.now() - h.t0 >= 350) { board.sel = null; draw(); } return; }
     const to = ev.type === "pointerup" && squareAt(ev);
     if (!to || !board.legal.some(m => m.startsWith(sq + to))) { board.sel = null; return draw(); }
     tryMove(sq, to);
@@ -342,18 +362,19 @@ const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") ==
 
 function setView(v) {
   view = v; idea = null;
-  for (const t of ["games", "play", "weak", "train", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
-  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], side: null, sel: null });
+  for (const t of ["games", "play", "goal", "weak", "train", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
+  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
   if (v === "games") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); listPanel(); }
   if (v === "play") showPlay();
   if (v === "weak") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadProfile(); }
   if (v === "train") { names(); evalBar(null); draw(); }
-  $("main").classList.toggle("wide", v === "prog");
-  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set");
+  $("main").classList.toggle("wide", v === "prog" || v === "goal");
+  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal");
   if (v === "prog") loadProgress();
+  if (v === "goal") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadGoal(); }
   if (v === "set") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); settingsPanel(); }
-  $("#controls").classList.toggle("play", v !== "review");
-  $("#controls").style.visibility = v === "games" || v === "weak" || v === "prog" || v === "set" ? "hidden" : "visible";
+  $("#controls").classList.toggle("play", v !== "review" && v !== "play");
+  $("#controls").style.visibility = v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -510,16 +531,25 @@ function showPlay() {
   (play.color === "b") === board.flip ? names(bot, me) : names(me, bot);
   const pre = !o && play.busy && setup.premove && play.turn !== play.color && !play.error;
   if (!pre) play.premove = null;
+  if (play.at != null && play.at >= play.moves.length) play.at = null;
+  const past = play.at != null;
   Object.assign(board, { fen: play.fen, last: play.moves.at(-1), check: play.check ? play.turn : null, sel: null,
     side: o || (play.busy && !pre) ? null : play.color, legal: o ? [] : pre ? pseudoMoves(play.fen, play.color) : play.busy ? [] : play.legal,
-    pre, premove: play.premove || null });
+    dots: pre ? window.legalAsIf(play.fen, play.color) : null, pre, premove: play.premove || null });
+  if (past) {   // alte Stellung ansehen: nur schauen, nicht ziehen
+    const P = window.positionsOf(play.moves.slice(0, play.at)).at(-1);
+    Object.assign(board, { fen: P.fen, last: play.moves[play.at - 1] || null, check: P.check ? P.turn : null, side: null, legal: [], dots: null, premove: null });
+  }
   draw();
   showClock();
   const text = o ? (o.result === "1/2-1/2" ? "Remis" : (o.result === "1-0") === (play.color === "w") ? "Gewonnen!" : "Verloren") : play.busy ? (pre ? "Der Bot überlegt ... (du kannst vormerken)" : "Der Bot überlegt ...") : "Du bist am Zug";
-  $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${o ? `<div class="dim">${o.reason}</div>${testReport()}` : ""}${play.error ? `<p>${play.error}</p>` : ""}
+  const back = past && !o ? `<p class="dim">Du siehst gerade Zug ${Math.ceil(play.at / 2)}${play.at % 2 ? "" : " (Schwarz)"}. <button type="button" class="quiet" id="live">Zur aktuellen Stellung</button></p>` : "";
+  $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${back}${o ? `<div class="dim">${o.reason}</div>${testReport()}` : ""}${play.error ? `<p>${play.error}</p>` : ""}
     <div class="actions">${o ? `${play.saved ? '<button type="button" class="primary" id="ana">Partie analysieren</button>' : ""}<button type="button" id="new">Neue Partie</button>`
       : `<button type="button" id="snd" title="Töne">Töne: ${SOUNDS.find(x => x[0] === sound.level)[1]}</button><button type="button" id="undo"${play.busy || play.clock || play.moves.length < 2 ? " disabled" : ""}>Zug zurücknehmen</button><button type="button" id="resign"${play.busy ? " disabled" : ""}>${play.moves.length < 2 ? "Abbrechen" : "Aufgeben"}</button>`}</div>${moveList(play.sans, null)}`;
-  markMove(play.moves.length);
+  markMove(past ? play.at : play.moves.length);
+  bindMoves(n => { play.at = n >= play.moves.length ? null : n; showPlay(); });
+  if ($("#live")) $("#live").onclick = () => { play.at = null; showPlay(); };
   if ($("#ana")) $("#ana").onclick = () => openGame(play.saved);
   if ($("#new")) $("#new").onclick = () => { play = null; setView("play"); };
   if ($("#undo")) $("#undo").onclick = undo;
@@ -1154,6 +1184,7 @@ function ideaButton() {
   b.textContent = idea ? "Stopp" : "Idee nochmal zeigen";
   b.onclick = () => idea ? stopIdea() : showIdea(puzzle);
 }
+$("#board").addEventListener("pointerdown", e => { if (view === "play" && play && play.at != null && !e.button) { play.at = null; showPlay(); } }, true);   // Klick beim Zurückspulen: zurück zur Partie
 $("#board").addEventListener("pointerdown", () => { if (idea) stopIdea(); if (sol && !sol.done) stopSolution(); }, true);   // Klick aufs Brett bricht ab
 
 // ---------- Fortschritt ----------
@@ -1274,15 +1305,132 @@ function progPanel() {
   if ($("#pg-more")) $("#pg-more").onclick = async () => { $("#pg-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
 }
 
+// ---------- Elo-Ziel ----------
+// Ziel-Rating + Format. Zeigt, welche Fehler dich vom Ziel trennen (Vergleich mit Gegnern auf Ziel-Niveau),
+// und einen Tagesplan mit Aufgaben genau zu diesen Fehlern.
+const goalOpt = { target: +localStorage.getItem("eloGoal") || 0, tc: localStorage.getItem("eloGoalTc") || "rapid",
+  start: +localStorage.getItem("eloGoalStart") || 0, since: +localStorage.getItem("eloGoalSince") || 0, edit: false };
+let goalData = null;
+const PLAN = [8, 5, 3];   // Aufgaben pro Tag für die 3 wichtigsten Fehler
+async function loadGoal() {
+  if (!goalData) $("#panel").innerHTML = "<h2>Elo-Ziel</h2><p>Wird geladen ...</p>";
+  const o = goalOpt;
+  if (!o.edit && localStorage.getItem("eloGoal")) Object.assign(o, { target: +localStorage.getItem("eloGoal"), tc: localStorage.getItem("eloGoalTc") || "rapid",
+    start: +localStorage.getItem("eloGoalStart") || 0 });   // kann von einem anderen Gerät kommen
+  try { goalData = await api(`goal?target=${o.target || 1000}&tc=${o.tc}`); } catch { if (view === "goal") $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
+  if (!o.target) {   // erstes Öffnen: nächster sinnvoller Schritt, z. B. 800 -> 1000
+    o.target = goalData.current ? Math.ceil((goalData.current + 150) / 100) * 100 : 1000;
+    o.edit = true;
+    goalData = await api(`goal?target=${o.target}&tc=${o.tc}`).catch(() => goalData);
+  }
+  if (view === "goal") goalPanel();
+}
+function saveGoal(target, tc) {
+  const o = goalOpt, changed = target !== +localStorage.getItem("eloGoal") || tc !== localStorage.getItem("eloGoalTc");
+  Object.assign(o, { target, tc, edit: false });
+  localStorage.setItem("eloGoal", target); localStorage.setItem("eloGoalTc", tc);
+  if (changed) { o.start = 0; o.since = Math.floor(Date.now() / 1000); localStorage.setItem("eloGoalSince", o.since); localStorage.removeItem("eloGoalStart"); }
+  goalData = null;
+  loadGoal();
+}
+function goalPanel() {
+  const G = goalData, o = goalOpt, top = $("#panel").scrollTop, cur = G.current;
+  if (cur && !o.start && localStorage.getItem("eloGoal")) { o.start = cur; localStorage.setItem("eloGoalStart", cur); }
+  const opt = (v, t, c) => `<option value="${v}"${v === c ? " selected" : ""}>${t}</option>`;
+  const tcName = { rapid: "Rapid", blitz: "Blitz", daily: "Täglich", all: "alle Formate" }[G.tc];
+  let h = `<h2>Dein Weg zu ${G.target}</h2>`;
+  if (o.edit) h += `<div class="actions goalset"><label>Ziel <input type="number" id="g-target" min="400" max="3000" step="50" value="${G.target}"></label>
+    <select id="g-tc" aria-label="Format">${opt("rapid", "Rapid", o.tc)}${opt("blitz", "Blitz", o.tc)}${opt("daily", "Täglich", o.tc)}</select>
+    <button type="button" class="primary" id="g-save">Ziel speichern</button></div>`;
+  if (!o.edit) h += `<div class="actions"><button type="button" class="quiet" id="g-edit">Ziel ändern (${G.target}, ${tcName})</button></div>`;
+  // Fortschritt Richtung Ziel
+  let ratingChart = "";
+  if (cur) {
+    const start = Math.min(o.start || cur, cur, G.target - 1), pct = Math.max(0, Math.min(100, (cur - start) / (G.target - start) * 100));
+    const left = G.target - cur;
+    h += `<div class="tiles"><div class="tile"><span>${tcName}-Rating jetzt</span><b>${cur}</b><span>${G.month != null ? `${cur - G.month >= 0 ? "+" : "−"}${Math.abs(cur - G.month)} in 30 Tagen` : ""}</span></div>
+      <div class="tile"><span>Ziel</span><b>${G.target}</b><span>${left > 0 ? `noch ${left} Punkte` : "erreicht!"}</span></div>
+      ${G.me.all != null ? `<div class="tile"><span>Fehler pro Partie</span><b>${num(G.me.all, 1)}</b><span>${G.bench ? `Ziel-Niveau: ${num(G.bench.all, 1)}` : ""}</span></div>` : ""}</div>
+      <div class="goalbar" role="img" aria-label="Fortschritt ${Math.round(pct)} %"><div style="width:${pct}%"></div><span>${start}</span><span>${G.target}</span></div>`;
+    if (left <= 0) h += `<p class="good-text">Ziel erreicht. Setz dir das nächste: ${Math.ceil((cur + 150) / 100) * 100}?</p>`;
+    const since = G.ratings.filter(r => r[0] >= Date.now() / 1000 - 90 * DAY_S), pts = (since.length >= 2 ? since : G.ratings.slice(-30));
+    if (pts.length >= 2) ratingChart = `<div class="weak"><h3>Rating, letzte Zeit</h3>${chart([{ name: tcName, color: "#338ced", pts }, { name: "Ziel " + G.target, color: "#5c8f2e", pts: [[pts[0][0], G.target], [pts.at(-1)[0], G.target]] }], { label: "Rating und Ziel" })}</div>`;
+  } else h += `<p class="dim">Noch keine gewertete ${tcName}-Partie gefunden. Drück oben auf Aktualisieren.</p>`;
+  // Was trennt dich vom Ziel?
+  const head = h;
+  h = "";
+  const T = Object.fromEntries(G.themes.map(t => [t.id, t]));
+  if (G.games < 5) {
+    h += `<div class="weak"><h3>Zu wenig ausgewertete Partien</h3><p>Für den Vergleich brauche ich mindestens 5 ausgewertete Partien, besser 20.</p><div class="actions"><button type="button" id="g-more">50 Partien auswerten</button></div></div>`;
+  } else {
+    const B = G.bench;
+    h += `<div class="weak"><h3>Was dich von ${G.target} trennt</h3>
+      <p class="dim">Deine letzten ${G.games} ausgewerteten Partien im Vergleich mit ${B ? (B.how === "near" ? `${B.n} Gegnern mit Rating ${B.lo}–${B.hi}` : `einer Schätzung aus ${B.n} Gegnern (Rating ${B.lo}–${B.hi})`) : "deinen Gegnern"}. Das sind die Fehler, die Spieler auf ${G.target} schon seltener machen.</p>`;
+    if (B) h += `<p>Fehler pro Partie: du <b>${num(G.me.all, 1)}</b>, Ziel-Niveau <b>${num(B.all, 1)}</b>. Grobe Patzer (−20 % und mehr): du <b>${num(G.me.big, 1)}</b>, Ziel-Niveau <b>${num(B.big, 1)}</b>.${G.me.acc != null && B.acc != null ? ` Genauigkeit: du ${num(G.me.acc, 1)} %, Ziel-Niveau ${num(B.acc, 1)} %.` : ""}</p>`;
+    if (!G.focus.length) h += `<p class="good-text">Bei keinem Thema machst du deutlich mehr Fehler als Spieler auf ${G.target}. Jetzt zählt vor allem: mehr Partien spielen und auswerten.</p>`;
+    const rows = G.themes.filter(t => t.me >= 0.05 || G.focus.includes(t.id)).slice(0, 9);
+    h += `<table class="goaltab"><tr><th>Fehler</th><th>Du</th><th>Ziel</th><th>Letzte 10</th><th></th></tr>${rows.map(t => {
+      const f = G.focus.includes(t.id), ok = t.bench != null && t.last10 <= t.bench;
+      return `<tr class="${f ? "focus" : ""}"><td>${esc(t.name)}</td><td>${num(t.me, 2)}</td><td>${t.bench == null ? "–" : num(t.bench, 2)}</td>
+        <td class="${ok ? "good-text" : t.bench != null && t.last10 > t.me ? "bad-text" : ""}">${num(t.last10, 2)}${ok ? " ✓" : ""}</td>
+        <td><button type="button" class="${f ? "" : "quiet"}" data-train="${t.id}">Üben</button></td></tr>`;
+    }).join("")}</table><p class="dim">Fehler pro Partie. „Ziel“ = so oft machen Spieler auf ${G.target} diesen Fehler. ✓ = in deinen letzten 10 Partien schon auf Ziel-Niveau.</p></div>`;
+    // Die 3 wichtigsten Fehler mit Tipp
+    if (G.focus.length) {
+      const save = G.focus.reduce((s, id) => s + Math.max(0, T[id].gap), 0);
+      h += `<div class="weak"><h3>Deine ${G.focus.length === 1 ? "wichtigste Baustelle" : `${G.focus.length} wichtigsten Baustellen`}</h3>
+        <p>Wenn du diese Fehler auf Ziel-Niveau senkst, sind das etwa <b>${num(save, 1)} Fehler weniger pro Partie</b>. Genau das bringt die Punkte.</p>
+        ${G.focus.map((id, i) => {
+          const t = T[id], trend = t.older != null && t.newer != null && Math.abs(t.newer - t.older) > .15 * Math.max(t.older, .1)
+            ? `<span class="${t.newer < t.older ? "good-text" : "bad-text"}">${t.newer < t.older ? "Wird besser" : "Zuletzt öfter"}: ${num(t.older, 2)} → ${num(t.newer, 2)}</span>` : "";
+          return `<div class="goalfocus"><b>${i + 1}. ${esc(t.name)}</b> <span class="dim">${num(t.me, 2)} statt ${num(t.bench ?? 0, 2)} pro Partie</span> ${trend}<p class="dim">${esc(t.tip)}</p></div>`;
+        }).join("")}</div>`;
+    }
+  }
+  // Tagesplan
+  const gap = h;
+  h = "";
+  const plan = [], D = G.done;
+  G.focus.forEach((id, i) => plan.push({ text: `${PLAN[i]} Aufgaben: ${T[id].name}`, n: Math.min(D.by[id] || 0, PLAN[i]), of: PLAN[i], btn: `<button type="button" data-train="${id}">Üben</button>` }));
+  if (!G.focus.length) plan.push({ text: "10 Aufgaben aus deinen Partien", n: Math.min(D.puzzles, 10), of: 10, btn: '<button type="button" data-train="">Üben</button>' });
+  const lv = G.levels.filter(l => l <= 1200).reduce((a, b) => Math.abs(b - G.target) < Math.abs(a - G.target) ? b : a, 800);
+  plan.push({ text: `1 Partie gegen Bot ${lv} mit „Meine Schwächen testen“`, n: Math.min(D.bot, 1), of: 1, btn: `<button type="button" id="g-play" data-lv="${lv}">Spielen</button>` });
+  if (G.thrown != null && (G.thrown >= .25 || (G.opp_thrown != null && G.thrown > G.opp_thrown)))
+    plan.push({ text: `3 Gewinnstellungen verwerten (du verspielst ${Math.round(G.thrown * 100)} % deiner Gewinnstellungen)`, n: Math.min(D.conv, 3), of: 3, btn: '<button type="button" id="g-conv">Konvertieren</button>' });
+  const all = plan.every(p => p.n >= p.of);
+  h += `<div class="weak"><h3>Heute${all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${plan.map(p =>
+    `<li class="${p.n >= p.of ? "done" : ""}"><span class="tick">${p.n >= p.of ? "✓" : `${p.n}/${p.of}`}</span><span>${esc(p.text)}</span>${p.btn}</li>`).join("")}</ul>
+    <p class="dim">Die Aufgaben kommen aus deinen eigenen Partien, genau zu diesen Fehlern. Nach jeder neuen Partie rechnet die App neu.${G.open ? ` ${G.open} Partien sind noch nicht ausgewertet.` : ""}</p>
+    ${G.open && !lastStatus.queue ? '<div class="actions"><button type="button" id="g-more">50 weitere Partien auswerten</button></div>' : ""}</div>`;
+  $("#panel").innerHTML = head + h + gap + ratingChart;   // Tagesplan oben, dann Vergleich, dann Verlauf
+  $("#panel").scrollTop = top;
+  if ($("#g-edit")) $("#g-edit").onclick = () => { o.edit = true; goalPanel(); };
+  if ($("#g-save")) $("#g-save").onclick = () => {
+    const t = Math.round(+$("#g-target").value / 50) * 50;
+    if (!(t >= 400 && t <= 3000)) { $("#g-target").focus(); return; }
+    saveGoal(t, $("#g-tc").value);
+  };
+  if ($("#g-tc")) $("#g-tc").onchange = e => { o.tc = e.target.value; goalData = null; loadGoal(); };
+  document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
+  if ($("#g-play")) $("#g-play").onclick = () => { setup.level = +$("#g-play").dataset.lv; setup.trainer = true; if (play && play.over) play = null; setView("play"); };
+  if ($("#g-conv")) $("#g-conv").onclick = () => openConv();
+  document.querySelectorAll("#g-more").forEach(b => b.onclick = async () => { b.disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); });
+}
+
 // ---------- Bedienung ----------
 function nav(k) {
+  if (view === "play" && play && play.moves.length) {
+    const n = play.at ?? play.moves.length, to = Math.max(0, Math.min(play.moves.length, { first: 0, prev: n - 1, next: n + 1, last: play.moves.length }[k]));
+    play.at = to >= play.moves.length ? null : to;
+    return showPlay();
+  }
   if (view !== "review") return;
   go({ first: 0, prev: ply - 1, next: ply + 1, last: review.moves.length }[k]);
 }
 document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => nav(b.dataset.nav));
 addEventListener("keydown", e => {
   const k = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last" }[e.key];
-  if (k && view === "review" && e.target.tagName !== "SELECT") { e.preventDefault(); nav(k); }
+  if (k && (view === "review" || view === "play") && !["SELECT", "INPUT"].includes(e.target.tagName)) { e.preventDefault(); nav(k); }
 });
 $("#flip").onclick = () => {
   if (view === "review") { board.flip = !board.flip; go(ply); }
@@ -1294,6 +1442,7 @@ $("#tab-play").onclick = () => setView("play");
 $("#tab-weak").onclick = () => { weakSub = ""; setView("weak"); };
 $("#tab-train").onclick = () => { trainTheme = ""; if (trainMode !== "conv") return openPuzzle(); if (cv && !cv.over) { setView("train"); convPanel(); } else openConv(); };
 $("#tab-prog").onclick = () => setView("prog");
+$("#tab-goal").onclick = () => setView("goal");
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
 function settingsPanel() {
@@ -1328,7 +1477,7 @@ async function poll() {
     const left = s.queue + (s.current ? 1 : 0);
     $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "");
     $("#sync").disabled = s.sync === "running";
-    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "prog") loadProgress(); }
+    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); }
     if (view === "review" && !review.analysis) {
       if ($("#prog")) $("#prog").value = s.current === review.id ? s.progress : 0;
       if (games.some(g => g.id === review.id && g.done)) {
