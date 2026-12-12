@@ -20,7 +20,7 @@ nav button { background: none; border-color: transparent; color: var(--dim); }
 nav button.on { background: var(--raised); color: var(--text); }
 #status { margin-left: auto; color: var(--dim); font-size: 14px; }
 main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28px; justify-content: center; padding: 16px 24px; align-items: start; }
-#left { --size: min(calc(100vh - 210px), calc(100vw - 640px), 760px); --sq: calc(max(320px, var(--size)) / 8); }
+#left { --size: min(calc(100vh - 190px), calc(100vw - 480px), 960px); --sq: calc(max(320px, var(--size)) / 8); }
 #boardrow { display: flex; gap: 10px; }
 .player { display: flex; gap: 8px; align-items: baseline; height: 32px; padding: 4px 0 4px 38px; }
 .player b { font-weight: 600; }
@@ -28,7 +28,7 @@ main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28p
 
 #evalbar { position: relative; width: 28px; background: #11161a; border-radius: 4px; overflow: hidden; }
 #evalbar.off { visibility: hidden; }
-#evalfill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: var(--light); transition: height .25s; }
+#evalfill { position: absolute; left: 0; right: 0; bottom: 0; height: var(--w, 50%); background: var(--light); transition: height .25s, width .25s; }
 #evalbar.flip #evalfill { bottom: auto; top: 0; }
 #evalnum { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 600; bottom: 4px; color: #222; }
 #evalnum.top { bottom: auto; top: 4px; }
@@ -44,7 +44,7 @@ main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28p
 #board .chk { background: radial-gradient(circle, rgba(220, 50, 40, .9), transparent 72%); }
 #board .dot::after { content: ""; position: absolute; inset: 35%; border-radius: 50%; background: rgba(20, 30, 36, .38); }
 #board .dot.cap::after { inset: 4%; background: none; border: calc(var(--sq) * .08) solid rgba(20, 30, 36, .38); }
-#board .coord { font-size: 11px; font-weight: 600; padding: 2px 4px; pointer-events: none; z-index: 1; color: var(--coord, #3d515c); }
+#board .coord { font-size: clamp(10px, calc(var(--sq) * .2), 15px); font-weight: 600; padding: 2px 4px; pointer-events: none; z-index: 1; color: var(--coord, #3d515c); }
 #board .coord.file { display: flex; align-items: flex-end; justify-content: flex-end; }
 #board svg.arrows { width: 100%; height: 100%; inset: 0; z-index: 4; pointer-events: none; }
 #board .mark { z-index: 5; width: calc(var(--sq) * .42); height: calc(var(--sq) * .42); font-size: calc(var(--sq) * .22); pointer-events: none; }
@@ -121,7 +121,7 @@ progress { width: 100%; accent-color: var(--accent); }
 
 @media (max-width: 960px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
-  #left { --sq: calc(min(100vw - 62px, 640px) / 8); margin: auto; }
+  #left { margin: auto; }
   #panel { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { #evalfill { transition: none; } }
@@ -192,10 +192,18 @@ main.wide #panel { max-height: none; }
   nav button { padding: 6px 10px; white-space: nowrap; }
   #status { font-size: 13px; }
   main { gap: 12px; padding: 8px 8px max(12px, env(safe-area-inset-bottom)); }
-  #left { --sq: calc(min(100vw - 46px, 640px) / 8); }
-  #evalbar { width: 18px; }
-  #boardrow { gap: 6px; }
-  .player { padding-left: 24px; height: 28px; }
+  /* Brett nutzt die volle Breite (4px Rand), Bewertung als schmaler Balken darunter */
+  main { padding-left: 4px; padding-right: 4px; }
+  #left { --sq: calc(min(100vw - 8px, 100vh - 190px, 720px) / 8); width: calc(var(--sq) * 8); }
+  #boardrow { flex-direction: column-reverse; gap: 4px; }
+  #evalbar { width: 100%; height: 14px; }
+  #evalfill { top: 0; bottom: 0; left: 0; right: auto; height: auto; width: var(--w, 50%); }
+  #evalbar.flip #evalfill { left: auto; right: 0; }
+  #evalnum { top: 0; bottom: 0; left: 6px; right: auto; font-size: 10px; line-height: 14px; }
+  #evalnum.top { top: 0; bottom: 0; left: auto; right: 6px; }
+  .player { padding-left: 4px; height: 28px; }
+  #controls { padding: 6px 4px 0; }
+  #panel { margin: 0 4px; }
   #panel { padding: 14px; min-height: 0; }
   #controls button { padding: 9px 14px; }
 }
