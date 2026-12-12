@@ -24,6 +24,15 @@ window.legalAsIf = (placement, color) => {
 const SETTING_KEYS = new Set(["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince"]);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+// Fehler sichtbar machen (roter Kasten unten), damit man sie per Screenshot melden kann
+function showError(msg, where) {
+  let el = document.querySelector("#errbox");
+  if (!el) { el = document.createElement("div"); el.id = "errbox"; el.title = "Klicken zum Schließen"; el.onclick = () => el.remove(); document.body.append(el); }
+  el.textContent = "Fehler: " + msg + (where ? " (" + where + ")" : "");
+}
+addEventListener("error", e => showError(e.message || String(e.error), e.filename ? e.filename.split("/").pop() + ":" + e.lineno : ""));
+addEventListener("unhandledrejection", e => showError(e.reason && e.reason.message || String(e.reason), ""));
+
 async function start() {
   Sync.takeLink();
   const backend = await new Backend().init(new URL("../", import.meta.url).href);
