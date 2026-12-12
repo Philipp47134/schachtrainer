@@ -102,7 +102,8 @@ export class Board {
       this.c = new Chess(f.join(" "), { skipValidation: true }); this.root = this.c.fen(); this.move_stack = []; this._dirty();
       return;
     }
-    this.c.move({ from: sqName(m.from_square), to: sqName(m.to_square), promotion: m.promotion ? L[m.promotion] : undefined });
+    const r = this.c.move({ from: sqName(m.from_square), to: sqName(m.to_square), promotion: m.promotion ? L[m.promotion] : undefined });
+    this.last_san = r ? r.san : null;
     this.move_stack.push(m); this._dirty();
   }
   push_uci(u) { this.push(Move.from_uci(u)); }
@@ -126,7 +127,7 @@ export class Board {
   is_repetition() { return this.c.isThreefoldRepetition(); }
   is_fifty_moves() { return this.c.isDrawByFiftyMoves(); }
   is_game_over() { return this.c.isGameOver(); }
-  san(m) { m = asMove(m); this.push(m); const h = this.c.history(); const s = h[h.length - 1]; this.pop(); return s; }
+  san(m) { m = asMove(m); this.push(m); const s = this.last_san; this.pop(); return s; }
 }
 
 export const NULL = { null: true };

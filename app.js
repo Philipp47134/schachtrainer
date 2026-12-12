@@ -304,7 +304,7 @@ function applyBoard() {
 applyBoard();
 
 // ---------- Zustand ----------
-let view = "games", games = [], levels = [], review = null, ply = 0;
+let view = "games", games = [], levels = [], review = null, ply = 0, showBest = false;
 let filter = { tc: "", res: "" }, shown = 60;
 let play = null, setup = { level: 800, color: "w", time: "", trainer: true };
 // Versteckte Fehler: etwa jede n-te Partie baut der Bot einmal einen Fehler mit Taktik-Haken ein (0 = aus)
@@ -386,7 +386,7 @@ async function openGame(id, at = 0) {
   review = await api("game?id=" + encodeURIComponent(id));
   setView("review");
   board.flip = !review.me_white;
-  ply = 0;
+  ply = 0; showBest = false; review.bestAt = {};
   reviewPanel();
   go(at);
   poll();
@@ -403,7 +403,7 @@ function reviewPanel() {
     h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong></div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong></div></div>${graph(a.pos)}`;
   } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
   h += `<div id="explain" aria-live="polite"></div>`;
-  if (a) h += `<div class="jump"><button type="button" id="err-prev">Voriger Fehler</button><button type="button" id="err-next" class="primary">Mein nächster Fehler</button></div>`;
+  h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
   h += moveList(g.sans, a && a.moves);
   if (a) {
     const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
@@ -412,6 +412,7 @@ function reviewPanel() {
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = 0;
   $("#back").onclick = () => setView("games");
+  $("#best").onclick = toggleBest;
   bindMoves(go);
   if (a) {
     $("#err-prev").onclick = () => jumpError(-1);
@@ -455,7 +456,7 @@ function go(n) {
   board.fen = g.fens[ply];
   board.last = ply ? g.moves[ply - 1] : null;
   board.mark = m ? { sq: m.uci.slice(2, 4), cls: m.cls } : null;
-  board.arrow = m && m.best && m.loss >= .02 ? m.best : null;
+  board.arrow = showBest ? null : m && m.best && m.loss >= .02 ? m.best : null;
   draw();
   const W = [g.white, g.white_elo], B = [g.black, g.black_elo];
   board.flip ? names(W, B) : names(B, W);
@@ -466,16 +467,44 @@ function go(n) {
   if (m) {
     const own = (ply % 2 === 1) === !!g.me_white;
     h = `<div class="head">${badge(m.cls)}${m.san}: ${CLS[m.cls][1]}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
-    if (m.text) h += `<p><b>${m.tag}.</b> ${own ? m.text : m.text.replace("Du gibst mehr her, als du bekommst", "Gibt mehr her, als es bringt").replace("deine Stellung", "die Stellung")}</p>`;
+    if (m.text) h += `<p><b>${esc(m.tag)}.</b> ${esc(m.text)}</p>`;
     else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
     else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
     else if (m.best && m.loss >= .02) h += `<p>Noch besser: ${m.line}</p>`;
-  } else if (a) h = "<p>Geh mit den Pfeiltasten durch die Partie oder spring direkt zu deinem nächsten Fehler. Der grüne Pfeil zeigt den besten Zug.</p>";
+  } else if (a && !showBest) h = "<p>Geh mit den Pfeiltasten durch die Partie oder spring direkt zu deinem nächsten Fehler. Der grüne Pfeil zeigt, was besser gewesen wäre. „Bester Zug“ zeigt den besten Zug in der aktuellen Stellung.</p>";
   const own = (ply % 2 === 1) === !!g.me_white;
   if (m && own && m.best && BAD.includes(m.cls)) h += `<div class="actions" style="margin-bottom:0"><button type="button" id="retry">Besseren Zug selbst finden</button></div>`;
+  if (showBest) h += '<div id="bestbox" class="bestbox"><p class="dim">Suche den besten Zug ...</p></div>';
   $("#explain").innerHTML = h;
   $("#explain").hidden = !h;
   if ($("#retry")) $("#retry").onclick = () => openPuzzle("id=" + encodeURIComponent(g.id + ":" + ply));
+  if ($("#best")) { $("#best").classList.toggle("on", showBest); $("#best").setAttribute("aria-pressed", showBest); }
+  if (showBest) loadBest(ply);
+}
+// ---------- Bester Zug in der aktuellen Stellung ----------
+function toggleBest() {
+  if (view !== "review" || !review) return;
+  showBest = !showBest;
+  go(ply);
+}
+const evalText = (cp, mate) => mate != null ? (mate > 0 ? "Weiß setzt matt in " : "Schwarz setzt matt in ") + Math.abs(mate)
+  : Math.abs(cp) >= 9999 ? "Matt" : (cp > 0 ? "+" : cp < 0 ? "−" : "") + (Math.abs(cp) / 100).toFixed(1).replace(".", ",");
+async function loadBest(at) {
+  const g = review;
+  let r = g.bestAt[at];
+  if (!r) {
+    try { r = await api(`best?id=${encodeURIComponent(g.id)}&ply=${at}`); }
+    catch (e) { r = { none: true, text: "Bester Zug konnte nicht berechnet werden." }; }
+    g.bestAt[at] = r;
+  }
+  if (review !== g || ply !== at || !showBest || !$("#bestbox")) return;
+  if (r.none) { $("#bestbox").innerHTML = `<p class="dim">${esc(r.text)}</p>`; return; }
+  board.arrow = r.uci;
+  draw();
+  const side = r.white ? "Weiß" : "Schwarz";
+  $("#bestbox").innerHTML = `<div class="head">${badge("best")}Bester Zug für ${side}: ${esc(r.san)}</div>
+    <p>${r.motive ? `Der Zug ${esc(r.motive)}. ` : ""}Bewertung: ${evalText(r.cp, r.mate)}${r.mate != null ? "" : Math.abs(r.cp) < 50 ? " (ausgeglichen)" : r.cp > 0 ? " (Weiß steht besser)" : " (Schwarz steht besser)"}.</p>
+    <p class="dim">Idee: ${esc(r.line)}</p>`;
 }
 
 // ---------- Spielen ----------
@@ -1283,6 +1312,7 @@ document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => nav(b.dat
 addEventListener("keydown", e => {
   const k = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last" }[e.key];
   if (k && view === "review" && e.target.tagName !== "SELECT") { e.preventDefault(); nav(k); }
+  if ((e.key === "b" || e.key === "B") && view === "review" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) toggleBest();
 });
 $("#flip").onclick = () => {
   if (view === "review") { board.flip = !board.flip; go(ply); }
