@@ -251,3 +251,5 @@ main.wide #panel { max-height: none; }
 .plan li.done span:nth-child(2) { color: var(--dim); text-decoration: line-through; }
 .plan .tick { text-align: center; font-weight: 600; color: var(--dim); }
 .plan li.done .tick { color: #9ccc65; }
+
+#errbox { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 50; background: #5c1f1a; color: #fff; border: 1px solid #ff8a7d; border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
