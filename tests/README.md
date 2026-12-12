@@ -21,6 +21,17 @@ node tests/werkzeuge/nachanalyse.mjs kontrolle
 ```
 Die Dateien enthalten auch die gemessene Laufzeit je Fehler (`meta`). Ergebnis: `ergebnis-phase2.md`.
 
+## Befund-System (Phase 3)
+`gold.mjs` gibt zusätzlich „Kennzahlen Phase 3“ aus: Hauptursache richtig, Nebenursachen gefunden (gegen `expected.secondary` des Prüfers),
+Nebenursachen der App belegt/falsch/nicht prüfbar, falsche konkrete Behauptungen (Material/Matt, Haupt + Neben), falsche Erklärungen ohne
+„Unsicher“, Anteil „Unsicher“. Vergleichsstand Phase 2: `gold-phase2.json`, `kontrolle-phase2.json`.
+```
+node tests/gold.mjs --deep --compare tests/gold-phase2.json
+node tests/gold.mjs --set kontrolle --deep --compare tests/kontrolle-phase2.json
+node tests/gold.mjs --deep --side-falsch          # Stellungen mit nicht bestätigter Nebenursache
+```
+Ergebnis: `ergebnis-phase3.md`.
+
 ## Goldener Testsatz (`gold.json`, 250 Stellungen)
 
 **Herkunft.** Fehler und Patzer (Verlust ≥ 10 %) aus 365 echten Partien (`schach-v4/data/import_analysis*.json`).

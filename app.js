@@ -511,7 +511,7 @@ function jumpError(dir) {
 }
 // Erklaerung gegliedert: Warum / Widerlegung (bzw. Variante, Antwort) / Besser war
 function fmtExplain(t) {
-  return esc(t).replace(/ (Widerlegung|Variante|Antwort|Engine-Antwort): /g, '<br><span class="lbl">$1:</span> ').replace(/ Besser war /, '<br><span class="lbl">Besser war</span> ');
+  return esc(t).replace(/ (Außerdem|Widerlegung|Variante|Antwort|Engine-Antwort): /g, '<br><span class="lbl">$1:</span> ').replace(/ Besser war /, '<br><span class="lbl">Besser war</span> ');
 }
 function go(n) {
   const g = review, a = g.analysis;

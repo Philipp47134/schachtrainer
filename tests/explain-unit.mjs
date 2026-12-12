@@ -99,10 +99,14 @@ for (const ph of ["open", "mid"])
   const g = gold.find(x => x.id === 130);
   const r = explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, deep[130]);
   t("Nullzug: Mattdrohung schon vorher (#130)", /drohte schon vorher Matt mit/.test(r.why), r.why);
-  // Kurze und lange Pruefung uneinig -> als unsicher gekennzeichnet (#111)
-  const g2 = gold.find(x => x.id === 111);
-  const r2 = explainFull(new Board(g2.fen), Move.from_uci(g2.uci), g2.p, g2.q, g2.cls, true, deep[111]);
-  t("Uneinig -> sure=false und Hinweis (#111)", r2.sure === false && /Unsicher:/.test(r2.why), JSON.stringify([r2.tag, r2.sure]));
+  // Kurze und lange Pruefung uneinig -> als unsicher gekennzeichnet (#11; bis Phase 2 war es #111: dort sind sich seit
+  // Phase 3 beide einig, dass der Springer d4 ungedeckt ist, weil der Verlust-Zweig jetzt auch bei groesserem verpassten Gewinn laeuft)
+  const g2 = gold.find(x => x.id === 11);
+  const r2 = explainFull(new Board(g2.fen), Move.from_uci(g2.uci), g2.p, g2.q, g2.cls, true, deep[11]);
+  t("Uneinig -> sure=false und Hinweis (#11)", r2.sure === false && /Unsicher:/.test(r2.why), JSON.stringify([r2.tag, r2.sure]));
+  const g3 = gold.find(x => x.id === 111);
+  const r3 = explainFull(new Board(g3.fen), Move.from_uci(g3.uci), g3.p, g3.q, g3.cls, true, deep[111]);
+  t("Sd4 haengt: Figur ungedeckt (#111)", r3.tag === "Figur ungedeckt" && /Dxd4/.test(r3.why), r3.tag);
   // Gleiche Abtausche werden in der Variante nicht aufgezaehlt
   for (const x of gold) {
     if (!deep[x.id]) continue;
@@ -110,6 +114,36 @@ for (const ph of ["open", "mid"])
     const m = rr.why.match(/holst du (.*) und gibst (.*)\./);
     if (m) for (const n of ["Dame", "Turm"]) t(`#${x.id}: kein ${n} gegen ${n} in der Bilanz`, !(m[1].includes(n === "Dame" ? "die Dame" : "den Turm") && m[2].includes(n === "Dame" ? "die Dame" : "den Turm")), rr.why);
   }
+}
+
+// 7. Befund-System (Phase 3): Belege, Haupt- und Nebenursachen
+{
+  const gold = JSON.parse(fs.readFileSync(path.join(here, "gold.json"), "utf8"));
+  const deep = JSON.parse(fs.readFileSync(path.join(here, "gold-deep.json"), "utf8")).deep;
+  const MECH = /Gabel|Fesselung|Spieß|Abzug/;
+  let checked = 0;
+  for (const g of gold) {
+    const d = ["mistake", "blunder", "miss"].includes(g.cls) ? deep[g.id] : null;
+    const r = explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, d);
+    // jede Erklaerung: hoechstens 2 Nebenursachen, keine doppelt, keine bei Matt
+    t(`#${g.id} hoechstens 2 Nebenursachen`, r.side.length <= 2, r.side.length);
+    t(`#${g.id} Nebenursache nicht gleich Hauptursache`, !r.side.some(x => x.tag === r.tag), r.tag);
+    if (/Matt|matt/.test(r.tag)) t(`#${g.id} keine Nebenursache bei Matt`, r.side.length === 0, JSON.stringify(r.side));
+    // Gabel/Fesselung/Spiess/Abzug als Hauptursache nur mit Beleg (Ziel geht in der Variante wirklich verloren bzw. wird gewonnen)
+    if (MECH.test(r.tag)) { checked++; t(`#${g.id} ${r.tag} belegt`, r.proof === true, JSON.stringify(r.pieces)); }
+    // verworfene Behauptungen tauchen nicht im Text auf
+    for (const f of r.dropped || []) if (MECH.test(f.tag)) t(`#${g.id} verworfene ${f.tag} nicht im Text`, !explainText(r).includes(f.why.slice(0, 40)), f.why);
+  }
+  t("Motiv-Hauptursachen geprueft", checked >= 10, checked);
+  // #59: De6 "fesselt" den Turm f7, er geht aber nicht verloren -> weder als Ursache noch als "Schluessel" nennen
+  const g = gold.find(x => x.id === 59);
+  const r = explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, deep[59]);
+  t("#59 keine unbelegte Fesselung", !/fesselt/.test(explainText(r)), explainText(r));
+  // #18: Bauernverlust erst spaet in der Variante -> Unsicher, der Angriffszug Sd4 als Nebenursache
+  const g18 = gold.find(x => x.id === 18);
+  const r18 = explainFull(new Board(g18.fen), Move.from_uci(g18.uci), g18.p, g18.q, g18.cls, true, deep[18]);
+  t("#18 spaeter Verlust unsicher", r18.sure === false && /erst spät/.test(r18.why), r18.why);
+  t("#18 Sd4 als Nebenursache", r18.side.some(x => /Sd4/.test(x.text)), JSON.stringify(r18.side));
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
