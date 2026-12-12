@@ -1,8 +1,8 @@
 // Partie-Analyse: Bewertung jeder Stellung, Zugklassen, Genauigkeit (Lichess-Formel), Erklaerungen.
 import { Board, Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
-import { explain } from "./explain.js";
-export { explain };
+import { explain, explainFull, explainText } from "./explain.js";
+export { explain, explainFull, explainText };
 export { MATE };
 
 export const VAL = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9, [KING]: 0 };
@@ -181,7 +181,7 @@ export async function analyze(engine, moves, progress = () => {}, nodes = NODES)
     if (row.cls === "best" || row.cls === "great") row.loss = 0;
     if (p.pv[0] && p.pv[0] !== moves[i]) {
       row.best = p.pv[0]; row.best_san = san_de(c, p.pv[0]); row.line = line_de(c, p.pv, 5);
-      if (loss >= INACCURACY) [row.tag, row.text] = explain(c, m, p, q, row.cls);
+      if (loss >= INACCURACY) [row.tag, row.text, row.tip] = explain(c, m, p, q, row.cls);
     }
     out.push(row);
     c.push(m);

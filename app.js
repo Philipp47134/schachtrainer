@@ -509,6 +509,10 @@ function jumpError(dir) {
     if (i % 2 === mine && BAD.includes(m[i].cls)) return go(i + 1);
   $("#explain").innerHTML = `<p>${dir > 0 ? "Keine weiteren Fehler von dir bis zum Ende der Partie." : "Davor gibt es keinen Fehler von dir."}</p>`;
 }
+// Erklaerung gegliedert: Warum / Widerlegung (bzw. Variante, Antwort) / Besser war
+function fmtExplain(t) {
+  return esc(t).replace(/ (Widerlegung|Variante|Antwort|Engine-Antwort): /g, '<br><span class="lbl">$1:</span> ').replace(/ Besser war /, '<br><span class="lbl">Besser war</span> ');
+}
 function go(n) {
   const g = review, a = g.analysis;
   ply = Math.max(0, Math.min(g.moves.length, n));
@@ -527,7 +531,7 @@ function go(n) {
   if (m) {
     const own = (ply % 2 === 1) === !!g.me_white;
     h = `<div class="head">${badge(m.cls)}${m.san}: ${CLS[m.cls][1]}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
-    if (m.text) h += `<p><b>${esc(m.tag)}.</b> ${esc(m.text)}</p>`;
+    if (m.text) h += `<p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}`;
     else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
     else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
     else if (m.best && m.loss >= .02) h += `<p>Noch besser: ${m.line}</p>`;
@@ -915,7 +919,7 @@ function collapsePanel() {
   h += `<h2 style="margin-top:18px">Die Partien</h2>${c.list.map(g => {
     const d = new Date(g.t * 1000).toLocaleDateString("de-AT", { day: "numeric", month: "short", year: "2-digit" });
     return `<button type="button" class="row" data-ex="${esc(g.id)}" data-at="${g.ply || 0}"><i class="${g.res ? "draw" : "loss"}"></i>
-      <span>${esc(g.opp)} <span class="dim">${TC[g.tc] || ""}, ${d}</span><small>${g.ply ? `Zug ${Math.ceil(g.ply / 2)}: ${esc(g.san)}, ${pc(g.before, 1)} → ${pc(g.after, 1)}, ${esc(g.tag || "Stellung verschlechtert")}, ${g.phase}, Restzeit ${clock(g.clock)}${g.low ? " (knapp)" : ""}` : "Kein einzelner Wendepunkt"} · ${esc(g.reason)}</small></span>
+      <span>${esc(g.opp)} <span class="dim">${TC[g.tc] || ""}, ${d}</span><small>${g.ply ? `Zug ${Math.ceil(g.ply / 2)}: ${esc(g.san)}, ${pc(g.before, 1)} → ${pc(g.after, 1)}, ${esc(g.tag || "Bessere Fortsetzung verpasst")}, ${g.phase}, Restzeit ${clock(g.clock)}${g.low ? " (knapp)" : ""}` : "Kein einzelner Wendepunkt"} · ${esc(g.reason)}</small></span>
       <span class="acc">${pc(g.peak, 1)}</span></button>`;
   }).join("")}`;
   $("#panel").innerHTML = h;
@@ -1205,7 +1209,7 @@ function convHelp(z) {
     `<li data-err="${i}" class="${e.cls}${i === z.pick ? " on" : ""}${e.turn ? " turn" : ""}" tabindex="0">
       <div class="head">${badge(e.cls)}<span class="bad-text">${Math.floor(e.ply / 2) + 1}${e.ply % 2 ? "..." : "."} ${esc(e.san)}</span>
       <span class="dim">statt</span> <span class="good-text">${esc(e.best_san)}</span>${e.turn ? '<span class="turnpt">Hier ging der Sieg verloren</span>' : ""}</div>
-      <div><b>${esc(e.tag)}.</b> ${esc(e.text)}</div>
+      <div><b>${esc(e.tag)}.</b> ${fmtExplain(e.text)}</div>${e.tip ? `<div class="tip"><b>Lerntipp:</b> ${esc(e.tip)}</div>` : ""}
       <div class="dim">Besser: ${esc(e.idea)}. Gewinnchance ${e.before} % → ${e.after} %.</div></li>`).join("")}</ol>
       ${z.pick != null ? '<div class="actions"><button type="button" id="err-back">Zurück zum Partieende</button></div>' : ""}`;
   return `${idea}${z.line && z.line.length ? '<div class="actions"><button type="button" id="cv-idea">Idee zeigen</button></div>' : ""}

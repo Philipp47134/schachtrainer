@@ -92,7 +92,7 @@ export function summarize(games) {
     opp_winning90: games.filter(g => g.opp_peak >= 0.9).length, opp_thrown90: games.filter(g => g.opp_peak >= 0.9 && g.res > 0).length,
     lead_moves: lost.filter(g => g.turn).map(g => g.lead_moves).sort((a, b) => a - b),
     by_tc, reasons: count(lost.map(g => g.reason)), no_turn: lost.filter(g => !g.turn).length,
-    phase: count(tps.map(m => PHASE[m.phase])), tag: count(tps.map(m => m.tag || "Stellung verschlechtert")),
+    phase: count(tps.map(m => PHASE[m.phase])), tag: count(tps.map(m => m.tag || "Bessere Fortsetzung verpasst")),
     themes: Object.fromEntries(Object.entries(themes).map(([k, v]) => [THEMES[k][0], v])),
     low_time: lost.filter(g => g.turn && low(g.turn, g.base)).length,
     with_clock: tps.filter(m => m.clock !== null).length, attack: tps.filter(m => m.attack).length,

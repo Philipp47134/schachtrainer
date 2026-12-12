@@ -1,6 +1,7 @@
 // Konvertieren ueben: Angriffsstellungen (Port von conv.py)
 import { Board, Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, WHITE, file, rank, square, NULL } from "./pc.js";
-import { VAL, best_capture_gain, win, see, gain, san_de, line_de, explain, MISTAKE, BLUNDER, INACCURACY } from "./analysis.js";
+import { VAL, best_capture_gain, win, see, gain, san_de, line_de, explainFull, explainText, MISTAKE, BLUNDER, INACCURACY } from "./analysis.js";
+import { FALLBACK_TAG } from "./explain.js";
 
 const CP_MIN = 500, CP_MAX = 1000, MAT_MIN = -3, MAT_MAX = 1, MATE_MIN = 5, ATTACK_MIN = 9, SANE = 60;
 const FAST = { nodes: 3000 }, PRE = { nodes: 150000 }, CHECK = { nodes: 600000 };
@@ -162,7 +163,7 @@ export function plan(b0, pv) {
 }
 
 // Konvertieren-Gruende, wenn kein Materialverlust die Ursache ist
-const SPECIFIC = /Matt|Gabel|Figur (eingestellt|hängen|ungedeckt)|Material|Taktik|Bauer verloren|Schlechter Tausch|Fesselung|Spieß|Abzug|Drohung|Deckung/;
+const SPECIFIC = /Matt|Gabel|Figur (eingestellt|hängen|ungedeckt|gefangen)|Material|Taktik|Bauer verloren|Schlechter Tausch|Fessel|Spieß|Abzug|Drohung|Deckung|Verteidiger/;
 function convReason(b, m, p, q) {
   const me = b.turn, after = b.copy(false); after.push(m);
   const pt = b.piece_type_at(m.from_square);
@@ -179,13 +180,14 @@ function convReason(b, m, p, q) {
     return ["Gegenspiel erlaubt", `Der Gegner bekommt mit ${san_de(after, reply)} Zeit für Gegenspiel.`];
   return ["Zu langsam", `Der Gegner hat Zeit sich zu verteidigen: ${line_de(after, q.pv, 4)}.`];
 }
+// -> [Tag, Text ohne "Besser war", Lerntipp]
 export function convExplain(b, m, p, q, cls) {
-  const [tag, text] = explain(b, m, p, q, cls);
-  if (SPECIFIC.test(tag)) return [tag, text];          // Material/Matt: allgemeine Erklaerung reicht
+  const r = explainFull(b, m, p, q, cls), tag = r.tag, text = explainText(r, false);
+  if (SPECIFIC.test(tag)) return [tag, text, r.tip];          // Material/Matt: allgemeine Erklaerung reicht
   const [t2, x2] = convReason(b, m, p, q);
-  if (["Damentausch erlaubt", "Abtausch nimmt Druck raus", "Angriff abgeschwächt"].includes(t2)) return [t2, x2];
-  if (tag !== "Stellung verschlechtert") return [tag, text];   // eigene Erklaerung der Partieanalyse
-  return [t2, x2];
+  if (["Damentausch erlaubt", "Abtausch nimmt Druck raus", "Angriff abgeschwächt"].includes(t2)) return [t2, x2, ""];
+  if (tag !== FALLBACK_TAG) return [tag, text, r.tip];   // eigene Erklaerung der Partieanalyse
+  return [t2, x2, ""];
 }
 // Eigene Zuege ab start bewerten. ev(board) -> {cp (Sicht Weiss), mate, pv}
 export async function review(moves, start, ev, progress = () => {}) {
@@ -205,10 +207,10 @@ export async function review(moves, start, ev, progress = () => {}) {
       if (best === m.uci()) loss = 0;
       if (best && best !== m.uci() && (loss >= INACCURACY || lostMate)) {
         const cls = loss >= BLUNDER ? "blunder" : loss >= MISTAKE || lostMate ? "mistake" : "inaccuracy";
-        const [tag, text] = convExplain(pb, m, p, q, cls);
+        const [tag, text, tip] = convExplain(pb, m, p, q, cls);
         const bm = Move.from_uci(best);
         out.push({ ply: start + i, uci: m.uci(), san: san_de(pb, m), best, best_san: san_de(pb, bm), idea: moveIdea(pb, bm),
-          cls, tag, text: text.replace(/ Besser war [^.]*\./, ""), loss: Math.round(loss * 1000) / 1000,
+          cls, tag, text, tip, loss: Math.round(loss * 1000) / 1000,
           before: Math.round(before * 100), after: Math.round(aft * 100) });
       }
     }

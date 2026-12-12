@@ -268,3 +268,7 @@ main.wide #panel { max-height: none; }
 h3.sub { font-size: 15px; margin: 16px 0 4px; }
 .row small b.tip { color: #e0b252; font-weight: 600; }
 .lesson-text { background: var(--raised); border-radius: 6px; padding: 10px 12px; line-height: 1.45; }
+
+/* Erklaerungen: Teile und Lerntipp */
+#explain .lbl, .cv-errs .lbl { font-weight: 600; }
+.tip { margin-top: .4em; padding: .35em .6em; border-left: 3px solid #e0a94a; background: rgba(224, 169, 74, .1); border-radius: 3px; }
