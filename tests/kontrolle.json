@@ -1,0 +1,7484 @@
+[
+ {
+  "id": 1001,
+  "game": "9a43a512-8f3c-11f1-b3fd-ff142601000f",
+  "ply": 58,
+  "fen": "5b2/1p1k4/3p4/p4rpr/P6p/4B2P/1PP2PP1/2R1R1K1 w - - 0 30",
+  "uci": "g2g4",
+  "san": "g4",
+  "cls": "mistake",
+  "p": {
+   "cp": 236,
+   "mate": null,
+   "pv": [
+    "e1d1",
+    "f8g7",
+    "b2b3",
+    "g7b2",
+    "c1b1",
+    "b2a3",
+    "d1d3",
+    "d7c6"
+   ],
+   "second": 226
+  },
+  "q": {
+   "cp": 10,
+   "mate": null,
+   "pv": [
+    "h4g3",
+    "f2g3",
+    "h5h3",
+    "g1g2",
+    "g5g4",
+    "e1f1",
+    "h3h5",
+    "e3d4"
+   ],
+   "second": 585
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.189,
+   "deep_eval_before": 232,
+   "deep_eval_after": 14,
+   "refutation_uci": "h4g3",
+   "refutation": "hxg3 fxg3 Txh3 Kg2 g4 Tf1 Thh5 Ld4",
+   "best_line": "c4 Th6 Ted1 Tg6 b3 g4 hxg4 Txg4",
+   "best_uci": "c2c4",
+   "ok_refutations": [
+    "h4g3"
+   ],
+   "ok_best": [
+    "c2c4",
+    "c1a1",
+    "g1f1"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer g4"
+   ],
+   "key_squares": [
+    "g4"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1002,
+  "game": "b2f3bfca-a49f-11f1-a51b-ebd42201000f",
+  "ply": 6,
+  "fen": "rnbqk1nr/pppp2pp/8/2b1pP2/2B5/8/PPPP1PPP/RNBQK1NR w KQkq - 1 4",
+  "uci": "c2c3",
+  "san": "c3",
+  "cls": "blunder",
+  "p": {
+   "cp": 616,
+   "mate": null,
+   "pv": [
+    "d1h5",
+    "e8e7",
+    "h5f7",
+    "e7d6",
+    "f7d5",
+    "d6e7",
+    "d5e5",
+    "e7f8"
+   ],
+   "second": 164
+  },
+  "q": {
+   "cp": -59,
+   "mate": null,
+   "pv": [
+    "c5f2",
+    "e1f1",
+    "d7d5",
+    "c4b5",
+    "c7c6",
+    "d1h5",
+    "e8f8",
+    "f1f2"
+   ],
+   "second": 8
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.474,
+   "deep_eval_before": 606,
+   "deep_eval_after": -78,
+   "refutation_uci": "c5f2",
+   "refutation": "Lxf2+ Kf1 d5 Lb5+ c6 Kxf2 cxb5 Dh5+",
+   "best_line": "Dh5+ Ke7 Df7+ Kd6 Dd5+ Ke7 Dxe5+ Kf8",
+   "best_uci": "d1h5",
+   "ok_refutations": [
+    "c5f2"
+   ],
+   "ok_best": [
+    "d1h5"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 3,
+    "diff": 4
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Läufer c5"
+   ],
+   "key_squares": [
+    "c5"
+   ],
+   "hints": [
+    "Bauer auf f2 geschlagen (gedeckt)",
+    "Doppelangriff/Gabel auf König e1, Springer g1"
+   ],
+   "secondary": [
+    "Außerdem Material verloren: Bauer f2"
+   ]
+  }
+ },
+ {
+  "id": 1003,
+  "game": "0ad33b8c-a32c-11f1-b4a6-d9079701000f",
+  "ply": 29,
+  "fen": "rn1qk2r/6pp/p1pp1p2/1p2p3/n1P4N/PB1P1P1b/3Q1R1P/R1B3K1 b kq - 2 15",
+  "uci": "e5e4",
+  "san": "e4",
+  "cls": "mistake",
+  "p": {
+   "cp": -294,
+   "mate": null,
+   "pv": [
+    "a4c5",
+    "b3c2"
+   ],
+   "second": -289
+  },
+  "q": {
+   "cp": -59,
+   "mate": null,
+   "pv": [
+    "f3e4",
+    "a4c5",
+    "b3a2",
+    "d8d7",
+    "h4f5",
+    "h3f5",
+    "e4f5",
+    "e8d8"
+   ],
+   "second": -72
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.208,
+   "deep_eval_before": 307,
+   "deep_eval_after": 52,
+   "refutation_uci": "f3e4",
+   "refutation": "fxe4 Sc5 Lc2 bxc4 d4 Sb3 Lxb3 cxb3",
+   "best_line": "Sc5 Lc2 Sbd7 d4 exd4 cxb5 axb5 Dxd4",
+   "best_uci": "a4c5",
+   "ok_refutations": [
+    "f3e4",
+    "d3d4",
+    "d2e3"
+   ],
+   "ok_best": [
+    "a4c5",
+    "b8d7",
+    "g7g5"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 2,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm e6"
+   ],
+   "key_squares": [
+    "e6"
+   ],
+   "hints": [
+    "Bauer auf e4 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1004,
+  "game": "107b31a6-ebd0-11f1-9286-75b54501000f",
+  "ply": 30,
+  "fen": "r6r/ppp1kppp/3b4/8/4P3/8/PPP1KPq1/R1BQR3 w - - 0 16",
+  "uci": "e1g1",
+  "san": "Tg1",
+  "cls": "mistake",
+  "p": {
+   "cp": -191,
+   "mate": null,
+   "pv": [
+    "d1d4",
+    "g2g4",
+    "f2f3",
+    "g4g2",
+    "d4f2",
+    "g2f2",
+    "e2f2",
+    "f7f6"
+   ],
+   "second": -200
+  },
+  "q": {
+   "cp": -370,
+   "mate": null,
+   "pv": [
+    "g2e4",
+    "c1e3",
+    "e7f8",
+    "a1c1",
+    "e4c4",
+    "e2f3",
+    "a8e8",
+    "d1d4"
+   ],
+   "second": -73
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.155,
+   "deep_eval_before": -163,
+   "deep_eval_after": -377,
+   "refutation_uci": "g2e4",
+   "refutation": "Dxe4+ Le3 Kf8 Kf1 Dc4+ Kg2 Te8 Df3",
+   "best_line": "Dd4 f6",
+   "best_uci": "d1d4",
+   "ok_refutations": [
+    "g2e4"
+   ],
+   "ok_best": [
+    "d1d4"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer e4"
+   ],
+   "key_squares": [
+    "e4"
+   ],
+   "hints": [
+    "Bauer auf e4 ungedeckt",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1005,
+  "game": "7d8d3000-8e87-11f1-ab78-9c3c7501000f",
+  "ply": 4,
+  "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+  "uci": "b1c3",
+  "san": "Sc3",
+  "cls": "mistake",
+  "p": {
+   "cp": 125,
+   "mate": null,
+   "pv": [
+    "f1b5",
+    "c7c6",
+    "d5c6",
+    "b8c6",
+    "g1f3",
+    "g8f6",
+    "e1g1",
+    "a7a6"
+   ],
+   "second": 117
+  },
+  "q": {
+   "cp": 10,
+   "mate": null,
+   "pv": [
+    "e6d5"
+   ],
+   "second": 106
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.102,
+   "deep_eval_before": 112,
+   "deep_eval_after": 0,
+   "refutation_uci": "e6d5",
+   "refutation": "exd5 d4 Sf6 Sf3 Ld6 Sb5 O-O Sxd6",
+   "best_line": "dxe6 Lxe6 Sf3 Sf6 d4 c5 Lb5+ Sc6",
+   "best_uci": "d5e6",
+   "ok_refutations": [
+    "e6d5"
+   ],
+   "ok_best": [
+    "d5e6",
+    "f1b5"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer d5"
+   ],
+   "key_squares": [
+    "d5"
+   ],
+   "hints": [
+    "Bauer auf d5 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1006,
+  "game": "e93c19f5-e4cb-11f1-8c1f-bbcb5f01000f",
+  "ply": 107,
+  "fen": "4k3/7R/6rp/7K/5P1P/8/8/8 b - - 2 54",
+  "uci": "g6c6",
+  "san": "Tc6",
+  "cls": "blunder",
+  "p": {
+   "cp": 6,
+   "mate": null,
+   "pv": [
+    "g6f6",
+    "h5g4",
+    "e8f8",
+    "h7b7",
+    "f8g8",
+    "h4h5",
+    "f6f8",
+    "b7d7"
+   ],
+   "second": 23
+  },
+  "q": {
+   "cp": 375,
+   "mate": null,
+   "pv": [
+    "h7h6",
+    "c6c4",
+    "h5g5",
+    "e8f7",
+    "f4f5",
+    "c4c2",
+    "h6h7",
+    "f7g8"
+   ],
+   "second": 23
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.311,
+   "deep_eval_before": -3,
+   "deep_eval_after": -401,
+   "refutation_uci": "h7h6",
+   "refutation": "Txh6 Tc4 Kg5 Kf7 Th7+ Kg8 Te7 Tc1",
+   "best_line": "Tf6 Kg4 Ta6 Kf5 Kf8 Td7 Ke8 Tc7",
+   "best_uci": "g6f6",
+   "ok_refutations": [
+    "h7h6"
+   ],
+   "ok_best": [
+    "g6f6"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer h6"
+   ],
+   "key_squares": [
+    "h6"
+   ],
+   "hints": [
+    "Bauer auf h6 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1007,
+  "game": "da1c71e4-d142-11f1-99a2-8f738e01000f",
+  "ply": 15,
+  "fen": "r2qkbnr/pp3ppp/2n5/1Q1Np3/8/8/PPPP1PPP/R1B1K1NR b KQkq - 1 8",
+  "uci": "g8f6",
+  "san": "Sf6",
+  "cls": "mistake",
+  "p": {
+   "cp": 27,
+   "mate": null,
+   "pv": [
+    "d8d7",
+    "d5c3",
+    "a7a6",
+    "b5d5",
+    "d7c7",
+    "g1f3",
+    "g8f6",
+    "d5c4"
+   ],
+   "second": 40
+  },
+  "q": {
+   "cp": 144,
+   "mate": null,
+   "pv": [
+    "b5b7",
+    "a8c8",
+    "d5f6",
+    "g7f6",
+    "c2c3",
+    "h8g8",
+    "g2g3",
+    "f6f5"
+   ],
+   "second": 40
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.114,
+   "deep_eval_before": -25,
+   "deep_eval_after": -153,
+   "refutation_uci": "b5b7",
+   "refutation": "Dxb7 Tc8 Sxf6+ gxf6 c3 Lg7 Sf3 O-O",
+   "best_line": "Dd7 Sc3 f5 d3 a6 Da4 Ld6 Sf3",
+   "best_uci": "d8d7",
+   "ok_refutations": [
+    "b5b7"
+   ],
+   "ok_best": [
+    "d8d7",
+    "g8e7"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer b7"
+   ],
+   "key_squares": [
+    "b7"
+   ],
+   "hints": [
+    "Bauer auf b7 ungedeckt",
+    "Doppelangriff/Gabel auf Springer c6, Turm a8",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1008,
+  "game": "0f7a9fad-a707-11f1-bbdf-8eeeee01000f",
+  "ply": 13,
+  "fen": "rn1qk1nr/pp3ppp/2pb4/3pp3/4P3/3P1BP1/PPP2P1P/RNBQ1RK1 b kq - 0 7",
+  "uci": "b8d7",
+  "san": "Sd7",
+  "cls": "mistake",
+  "p": {
+   "cp": 70,
+   "mate": null,
+   "pv": [
+    "g8f6",
+    "e4d5",
+    "f6d5",
+    "d3d4",
+    "e8g8",
+    "d4e5",
+    "d6e5",
+    "a2a4"
+   ],
+   "second": 76
+  },
+  "q": {
+   "cp": 232,
+   "mate": null,
+   "pv": [
+    "e4d5",
+    "g8e7",
+    "d5c6",
+    "e7c6",
+    "b1d2",
+    "e8g8",
+    "c2c3",
+    "d7c5"
+   ],
+   "second": 77
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.129,
+   "deep_eval_before": -66,
+   "deep_eval_after": -216,
+   "refutation_uci": "e4d5",
+   "refutation": "exd5 Se7 dxc6 Sxc6 Sd2 O-O Lg2 f5",
+   "best_line": "Sf6 exd5 Sxd5 Sd2 O-O Sc4 Te8 Lg2",
+   "best_uci": "g8f6",
+   "ok_refutations": [
+    "e4d5"
+   ],
+   "ok_best": [
+    "g8f6",
+    "g8e7",
+    "d5e4"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer d5"
+   ],
+   "key_squares": [
+    "d5"
+   ],
+   "hints": [
+    "Bauer auf d5 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1009,
+  "game": "0ad33b8c-a32c-11f1-b4a6-d9079701000f",
+  "ply": 11,
+  "fen": "rnbqk2r/pppp1ppp/8/4p3/2B1n3/P1P2N2/2PP1PPP/R1BQK2R b KQkq - 1 6",
+  "uci": "f7f6",
+  "san": "f6",
+  "cls": "blunder",
+  "p": {
+   "cp": -165,
+   "mate": null,
+   "pv": [
+    "e8g8"
+   ],
+   "second": -153
+  },
+  "q": {
+   "cp": 297,
+   "mate": null,
+   "pv": [
+    "f3e5",
+    "e4d6",
+    "d1h5",
+    "e8e7",
+    "e5f7",
+    "d8e8",
+    "h5e2",
+    "e7f8"
+   ],
+   "second": 125
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.392,
+   "deep_eval_before": 148,
+   "deep_eval_after": -311,
+   "refutation_uci": "f3e5",
+   "refutation": "Sxe5 Sd6 Dh5+ Ke7 Sf7 De8 De2+ Kf8",
+   "best_line": "d5 Lb3 O-O O-O Sc6 h3 Lf5 Te1",
+   "best_uci": "d7d5",
+   "ok_refutations": [
+    "f3e5"
+   ],
+   "ok_best": [
+    "d7d5",
+    "e8g8"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer e5"
+   ],
+   "key_squares": [
+    "e5"
+   ],
+   "hints": [
+    "Bauer auf e5 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1010,
+  "game": "8ed663bc-d5f3-11f1-9b77-03eb4701000f",
+  "ply": 37,
+  "fen": "b3k3/p2p1pp1/1p6/1Bp3np/1PP5/P7/5PPP/R5K1 b - - 0 19",
+  "uci": "h5h4",
+  "san": "h4",
+  "cls": "mistake",
+  "p": {
+   "cp": 203,
+   "mate": null,
+   "pv": [
+    "g5e6",
+    "a1d1",
+    "e6d4",
+    "b4c5",
+    "b6c5",
+    "d1e1",
+    "d4e6",
+    "h2h4"
+   ],
+   "second": 248
+  },
+  "q": {
+   "cp": 435,
+   "mate": null,
+   "pv": [
+    "a1d1",
+    "c5b4",
+    "b5d7",
+    "e8e7",
+    "a3b4",
+    "a7a5",
+    "b4a5",
+    "b6a5"
+   ],
+   "second": 371
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.136,
+   "deep_eval_before": -229,
+   "deep_eval_after": -440,
+   "refutation_uci": "a1d1",
+   "refutation": "Td1 Lc6 Lxc6 dxc6 bxc5 bxc5 Tb1 a5",
+   "best_line": "Se6 Td1 Sd4 Te1+ Se6 h4 Kd8 f3",
+   "best_uci": "g5e6",
+   "ok_refutations": [
+    "a1d1"
+   ],
+   "ok_best": [
+    "g5e6",
+    "g5e4",
+    "e8e7"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer c5"
+   ],
+   "key_squares": [
+    "c5"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1011,
+  "game": "1622e374-d2b3-11f1-9627-e74fba01000f",
+  "ply": 20,
+  "fen": "q3k2r/2p2ppp/2nbbn2/1p1pp3/1P6/3PP1PP/2P2P2/1NBQKBNR w Kk - 0 11",
+  "uci": "b1d2",
+  "san": "Sd2",
+  "cls": "mistake",
+  "p": {
+   "cp": -186,
+   "mate": null,
+   "pv": [
+    "f1g2"
+   ],
+   "second": -207
+  },
+  "q": {
+   "cp": -374,
+   "mate": null,
+   "pv": [
+    "c6b4",
+    "c1b2",
+    "a8a4",
+    "d2b3",
+    "d5d4",
+    "e3d4",
+    "b4c2",
+    "d1c2"
+   ],
+   "second": -311
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.146,
+   "deep_eval_before": -180,
+   "deep_eval_after": -386,
+   "refutation_uci": "c6b4",
+   "refutation": "Sxb4 Lb2 Da4 Sgf3 Sxc2+ Ke2 e4 dxe4",
+   "best_line": "Lg2 Da1 Ld2 Sxb4 Sf3 Db2 Lc3 Da2",
+   "best_uci": "f1g2",
+   "ok_refutations": [
+    "c6b4"
+   ],
+   "ok_best": [
+    "f1g2",
+    "g1e2",
+    "d3d4"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": -1,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm h1",
+    "Bauer b4",
+    "Bauer c2"
+   ],
+   "key_squares": [
+    "b4",
+    "h1"
+   ],
+   "hints": [
+    "Bauer auf b4 ungedeckt",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1012,
+  "game": "34b216c2-d512-11f1-b662-f50b4301000f",
+  "ply": 33,
+  "fen": "B2q1k1r/p4p2/4p2p/3p2p1/3P4/2P1P3/PP2KP1P/R2Q3b b - - 1 17",
+  "uci": "d8f6",
+  "san": "Df6",
+  "cls": "blunder",
+  "p": {
+   "cp": -232,
+   "mate": null,
+   "pv": [
+    "h1e4"
+   ],
+   "second": -221
+  },
+  "q": {
+   "cp": 263,
+   "mate": null,
+   "pv": [
+    "d1h1",
+    "f6d8",
+    "a8d5",
+    "e6d5",
+    "h1f3",
+    "d8b6",
+    "b2b3",
+    "b6a6"
+   ],
+   "second": 109
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.415,
+   "deep_eval_before": 262,
+   "deep_eval_after": -218,
+   "refutation_uci": "d1h1",
+   "refutation": "Dxh1 Dd8 Lxd5 exd5 b3 Kg7 Tc1 Te8",
+   "best_line": "Le4 Lc6",
+   "best_uci": "h1e4",
+   "ok_refutations": [
+    "d1h1"
+   ],
+   "ok_best": [
+    "h1e4",
+    "h1g2"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer d5"
+   ],
+   "key_squares": [
+    "d5"
+   ],
+   "hints": [
+    "Läufer auf h1 ungedeckt",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1013,
+  "game": "f04fa7f7-8f6f-11f1-b3fd-ff142601000f",
+  "ply": 9,
+  "fen": "rnb1kb1r/ppQp1ppp/5n2/8/4q3/8/PPPPNPPP/RNB1KB1R b KQkq - 1 5",
+  "uci": "f6g4",
+  "san": "Sg4",
+  "cls": "blunder",
+  "p": {
+   "cp": 69,
+   "mate": null,
+   "pv": [
+    "b8c6",
+    "e1d1",
+    "e4b4",
+    "a2a3",
+    "b4c5",
+    "c7f4",
+    "d7d5",
+    "b2b4"
+   ],
+   "second": 70
+  },
+  "q": {
+   "cp": 706,
+   "mate": null,
+   "pv": [
+    "c7c8",
+    "e8e7",
+    "f2f3",
+    "e4c6",
+    "c8c6",
+    "b8c6",
+    "f3g4",
+    "a8e8"
+   ],
+   "second": 441
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.393,
+   "deep_eval_before": -43,
+   "deep_eval_after": -711,
+   "refutation_uci": "c7c8",
+   "refutation": "Dxc8+ Ke7 f3 Dc6 Dxc6 Sxc6 fxg4 h5",
+   "best_line": "Sc6 d3",
+   "best_uci": "b8c6",
+   "ok_refutations": [
+    "c7c8"
+   ],
+   "ok_best": [
+    "b8c6",
+    "b8a6"
+   ],
+   "material": {
+    "played_line": -7,
+    "best_line": 0,
+    "diff": 7
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Läufer c8",
+    "Springer g4",
+    "Bauer f7"
+   ],
+   "key_squares": [
+    "c8",
+    "g4"
+   ],
+   "hints": [
+    "Läufer auf c8 ungedeckt",
+    "Doppelangriff/Gabel auf Springer b8, König e8",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1014,
+  "game": "0388970f-a84c-11f1-bbdf-8eeeee01000f",
+  "ply": 33,
+  "fen": "1k1r1b1r/Rp3ppp/5n2/3pn3/Q4NP1/2P2P1P/3BK1B1/1q5R b - - 4 17",
+  "uci": "b8c7",
+  "san": "Kc7",
+  "cls": "blunder",
+  "p": {
+   "cp": 127,
+   "mate": null,
+   "pv": [
+    "b1b6",
+    "a7a8",
+    "b8c7",
+    "a8d8",
+    "c7d8",
+    "g4g5",
+    "f6h5",
+    "f4h5"
+   ],
+   "second": 439
+  },
+  "q": {
+   "cp": 1120,
+   "mate": null,
+   "pv": [
+    "h1b1",
+    "d8b8",
+    "a4a6",
+    "f8b4",
+    "b1b4",
+    "c7d8",
+    "a7b7",
+    "b8b7"
+   ],
+   "second": 753
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.33,
+   "deep_eval_before": -192,
+   "deep_eval_after": "M-10",
+   "refutation_uci": "h1b1",
+   "refutation": "Txb1 Tb8 Taxb7+ Txb7 Da5+ Tb6 Dxb6+ Kd7",
+   "best_line": "Db6 Ta8+ Kc7 Txd8 Kxd8 g5 Se8 Sxd5",
+   "best_uci": "b1b6",
+   "ok_refutations": [
+    "h1b1"
+   ],
+   "ok_best": [
+    "b1b6"
+   ],
+   "material": {
+    "played_line": -13,
+    "best_line": -2,
+    "diff": 11
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame b1",
+    "Springer e5",
+    "Bauer b7"
+   ],
+   "key_squares": [
+    "b1",
+    "e5"
+   ],
+   "hints": [
+    "Dame auf b1 ungedeckt",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1015,
+  "game": "45c47574-f170-11f1-87cf-51212801000f",
+  "ply": 30,
+  "fen": "r1b2knr/ppp2B1p/8/q5B1/3np3/1Q6/P2N1PPP/2R1K2R w K - 4 16",
+  "uci": "b3h3",
+  "san": "Dh3",
+  "cls": "blunder",
+  "p": {
+   "cp": 156,
+   "mate": null,
+   "pv": [
+    "b3d5",
+    "a5d5"
+   ],
+   "second": 156
+  },
+  "q": {
+   "cp": -770,
+   "mate": null,
+   "pv": [
+    "c8h3",
+    "g5e3",
+    "a8d8",
+    "e3d4",
+    "d8d4",
+    "c1c2",
+    "h3g2",
+    "h1g1"
+   ],
+   "second": -683
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.697,
+   "deep_eval_before": 300,
+   "deep_eval_after": -778,
+   "refutation_uci": "c8h3",
+   "refutation": "Lxh3 Le3 Td8 Tc4 Sf3+ gxf3 Kxf7 Tg1",
+   "best_line": "De3 Sf5 Df4 Kxf7 Txc7+ Ke8 O-O h6",
+   "best_uci": "b3e3",
+   "ok_refutations": [
+    "c8h3"
+   ],
+   "ok_best": [
+    "b3e3"
+   ],
+   "material": {
+    "played_line": -9,
+    "best_line": -1,
+    "diff": 8
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame h3"
+   ],
+   "key_squares": [
+    "h3"
+   ],
+   "hints": [
+    "Dame auf h3 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1016,
+  "game": "44898a57-ca68-11f1-a94c-956e4001000f",
+  "ply": 34,
+  "fen": "2kr3r/pp3ppp/2n3q1/2p5/3p1b2/1P1PNBPP/PBP1Q3/R3R1K1 w - - 0 18",
+  "uci": "e2g2",
+  "san": "Dg2",
+  "cls": "blunder",
+  "p": {
+   "cp": 415,
+   "mate": null,
+   "pv": [
+    "e3f1",
+    "f4c7",
+    "e2g2",
+    "d8d6",
+    "b2c1",
+    "d6f6",
+    "f3c6",
+    "f6c6"
+   ],
+   "second": 378
+  },
+  "q": {
+   "cp": -114,
+   "mate": null,
+   "pv": [
+    "f4e3",
+    "g1h2",
+    "h8e8",
+    "b2c1",
+    "c8d7",
+    "e1f1",
+    "f7f5",
+    "c1e3"
+   ],
+   "second": 310
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.442,
+   "deep_eval_before": 429,
+   "deep_eval_after": -125,
+   "refutation_uci": "f4e3",
+   "refutation": "Lxe3+ Kh2 The8 Lc1 Lxc1 Taxc1 Kc7 Tf1",
+   "best_line": "Lg4+ Td7 Lxd7+ Kxd7 Sf1 Lxg3 Sxg3 Dxg3+",
+   "best_uci": "f3g4",
+   "ok_refutations": [
+    "f4e3"
+   ],
+   "ok_best": [
+    "f3g4",
+    "e3f1",
+    "e3f5"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": 1,
+    "diff": 4
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Springer e3"
+   ],
+   "key_squares": [
+    "e3"
+   ],
+   "hints": [
+    "Springer auf e3 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)"
+   ]
+  }
+ },
+ {
+  "id": 1017,
+  "game": "201724d6-9ce4-11f1-8158-7dddcf01000f",
+  "ply": 81,
+  "fen": "8/p3k3/1p4BK/4B2P/1P4r1/P7/7r/8 b - - 1 41",
+  "uci": "e7e6",
+  "san": "Ke6",
+  "cls": "blunder",
+  "p": {
+   "cp": -416,
+   "mate": null,
+   "pv": [
+    "h2a2",
+    "h6h7",
+    "a2a3",
+    "b4b5",
+    "a3e3",
+    "e5g7",
+    "e3g3",
+    "g7e5"
+   ],
+   "second": -357
+  },
+  "q": {
+   "cp": 431,
+   "mate": null,
+   "pv": [
+    "e5h2",
+    "e6f6",
+    "h2c7",
+    "g4d4",
+    "c7g3",
+    "d4c4",
+    "g3f2",
+    "c4f4"
+   ],
+   "second": -258
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.713,
+   "deep_eval_before": 492,
+   "deep_eval_after": -478,
+   "refutation_uci": "e5h2",
+   "refutation": "Lxh2 Kf6 Lc7 Td4 Lg3 Ke6 Lf2 Td1",
+   "best_line": "Ta2 a4 Ke6 Lc3 Txa4 Kh7 Ta3 Lg7",
+   "best_uci": "h2a2",
+   "ok_refutations": [
+    "e5h2"
+   ],
+   "ok_best": [
+    "h2a2",
+    "h2e2",
+    "h2h1"
+   ],
+   "material": {
+    "played_line": -5,
+    "best_line": 1,
+    "diff": 6
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm h2"
+   ],
+   "key_squares": [
+    "h2"
+   ],
+   "hints": [
+    "Turm auf h2 ungedeckt",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)"
+   ]
+  }
+ },
+ {
+  "id": 1018,
+  "game": "e09869c0-a76b-11f1-bb1f-e68c2101000f",
+  "ply": 17,
+  "fen": "r3kbnr/ppp2ppp/8/4N1q1/3P4/5Q1b/PPP2PPP/RNB2RK1 b kq - 2 9",
+  "uci": "f7f6",
+  "san": "f6",
+  "cls": "mistake",
+  "p": {
+   "cp": 479,
+   "mate": null,
+   "pv": [
+    "g5g2",
+    "f3g2",
+    "h3g2",
+    "g1g2",
+    "f7f6",
+    "e5c4",
+    "e8c8",
+    "c2c3"
+   ],
+   "second": 631
+  },
+  "q": {
+   "cp": 907,
+   "mate": null,
+   "pv": [
+    "c1g5",
+    "f8e7",
+    "f3h3",
+    "f6e5",
+    "h3e6",
+    "h7h6",
+    "g5e3",
+    "e8f8"
+   ],
+   "second": 848
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.12,
+   "deep_eval_before": -445,
+   "deep_eval_after": -847,
+   "refutation_uci": "c1g5",
+   "refutation": "Lxg5 Ld7 Sxd7 Ld6 Sc5 fxg5 Sxb7 Le7",
+   "best_line": "Dxg2+ Dxg2 Lxg2 Kxg2 Se7 Td1 Sf5 d5",
+   "best_uci": "g5g2",
+   "ok_refutations": [
+    "c1g5"
+   ],
+   "ok_best": [
+    "g5g2"
+   ],
+   "material": {
+    "played_line": -12,
+    "best_line": -2,
+    "diff": 10
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame g5",
+    "Turm a8",
+    "Bauer b7"
+   ],
+   "key_squares": [
+    "a8",
+    "g5"
+   ],
+   "hints": [
+    "Dame auf g5 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1019,
+  "game": "bf53b26f-d217-11f1-8570-362a3801000f",
+  "ply": 44,
+  "fen": "Q1q2rk1/3p2b1/2pPnp2/2P1p1pp/1P2P3/2N2NP1/5P1P/R5K1 w - - 4 23",
+  "uci": "a1a7",
+  "san": "Ta7",
+  "cls": "blunder",
+  "p": {
+   "cp": 275,
+   "mate": null,
+   "pv": [
+    "a8c8",
+    "f8c8",
+    "a1a7",
+    "c8b8",
+    "c3a2",
+    "b8d8",
+    "g1f1",
+    "g5g4"
+   ],
+   "second": 216
+  },
+  "q": {
+   "cp": -435,
+   "mate": null,
+   "pv": [
+    "c8a8",
+    "a7a8",
+    "f8a8",
+    "f3d2",
+    "a8a3",
+    "c3d5",
+    "c6d5",
+    "e4d5"
+   ],
+   "second": 258
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.614,
+   "deep_eval_before": 295,
+   "deep_eval_after": -507,
+   "refutation_uci": "c8a8",
+   "refutation": "Dxa8 Txa8 Txa8 Sd2 Ta1+ Kg2 g4 h4",
+   "best_line": "Dxc8 Txc8 Ta7 g4 Sd2 Tb8 Sd5 cxd5",
+   "best_uci": "a8c8",
+   "ok_refutations": [
+    "c8a8"
+   ],
+   "ok_best": [
+    "a8c8"
+   ],
+   "material": {
+    "played_line": -7,
+    "best_line": -2,
+    "diff": 5
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm a8",
+    "Springer d5"
+   ],
+   "key_squares": [
+    "a8",
+    "d5"
+   ],
+   "hints": [
+    "Dame auf a8 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1020,
+  "game": "1a1c16b7-f172-11f1-9e43-40d72e01000f",
+  "ply": 109,
+  "fen": "8/8/8/2P4R/1k6/p1n5/8/K7 b - - 1 55",
+  "uci": "a3a2",
+  "san": "a2",
+  "cls": "blunder",
+  "p": {
+   "cp": 6,
+   "mate": null,
+   "pv": [
+    "b4b5",
+    "h5h3",
+    "c3d5",
+    "h3a3",
+    "b5c5",
+    "a3c3",
+    "c5d4",
+    "c3b3"
+   ],
+   "second": 509
+  },
+  "q": {
+   "cp": 527,
+   "mate": null,
+   "pv": [
+    "c5c6",
+    "c3a4",
+    "h5h4",
+    "b4c5",
+    "h4a4",
+    "c5c6",
+    "a1a2",
+    "c6b6"
+   ],
+   "second": 32
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.468,
+   "deep_eval_before": -8,
+   "deep_eval_after": -3512,
+   "refutation_uci": "c5c6",
+   "refutation": "c6 Sa4 c7 Sb6 Kxa2 Kc4 Th6 Sc8",
+   "best_line": "Kb5 Th3 Sd5 Txa3 Kxc5 Ta4 Kd6 Td4",
+   "best_uci": "b4b5",
+   "ok_refutations": [
+    "c5c6"
+   ],
+   "ok_best": [
+    "b4b5"
+   ],
+   "material": {
+    "played_line": -7,
+    "best_line": 0,
+    "diff": 7
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [
+    "Springer d6",
+    "Bauer a2"
+   ],
+   "key_squares": [
+    "a2",
+    "c8",
+    "d6"
+   ],
+   "hints": [
+    "Gegner wandelt um auf c8"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1021,
+  "game": "1f651379-e77a-11f1-90fa-d9e74401000f",
+  "ply": 21,
+  "fen": "r2q1rk1/ppp1ppbp/2n5/4Np2/3PpB2/2P1P3/PP3PPP/R2Q1RK1 b - - 1 11",
+  "uci": "f7f6",
+  "san": "f6",
+  "cls": "blunder",
+  "p": {
+   "cp": 2,
+   "mate": null,
+   "pv": [
+    "g7e5",
+    "f4e5",
+    "c6e5",
+    "d4e5",
+    "d8d1",
+    "a1d1",
+    "a8d8",
+    "f2f3"
+   ],
+   "second": 28
+  },
+  "q": {
+   "cp": 375,
+   "mate": null,
+   "pv": [
+    "d1b3",
+    "g8h8",
+    "e5f7",
+    "f8f7",
+    "b3f7",
+    "e7e5",
+    "d4e5",
+    "f6e5"
+   ],
+   "second": 137
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.297,
+   "deep_eval_before": -3,
+   "deep_eval_after": -376,
+   "refutation_uci": "d1b3",
+   "refutation": "Db3+ Kh8 Sf7+ Txf7 Dxf7 Dd7 f3 Tf8",
+   "best_line": "Lxe5 Lxe5 Sxe5 dxe5 Dxd1 Taxd1 Tad8 f3",
+   "best_uci": "g7e5",
+   "ok_refutations": [
+    "d1b3"
+   ],
+   "ok_best": [
+    "g7e5",
+    "c6e5"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm f7"
+   ],
+   "key_squares": [
+    "f7"
+   ],
+   "hints": [],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1022,
+  "game": "05826d7b-e5de-11f1-90fa-d9e74401000f",
+  "ply": 34,
+  "fen": "1k1n4/ppr2p1p/1q6/2b2B2/5P2/1PP1P2P/P5P1/RNB1K2R w KQ - 0 18",
+  "uci": "b1d2",
+  "san": "Sd2",
+  "cls": "blunder",
+  "p": {
+   "cp": -123,
+   "mate": null,
+   "pv": [
+    "e1g1"
+   ],
+   "second": -240
+  },
+  "q": {
+   "cp": -425,
+   "mate": null,
+   "pv": [
+    "b6f6",
+    "d2e4",
+    "f6f5",
+    "e4c5",
+    "f5c5",
+    "e1g1",
+    "c5c3",
+    "c1a3"
+   ],
+   "second": -245
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.219,
+   "deep_eval_before": -121,
+   "deep_eval_after": -428,
+   "refutation_uci": "b6f6",
+   "refutation": "Df6 O-O Lxe3+ Kh2 Dxf5 Sc4 Lxc1 Taxc1",
+   "best_line": "O-O Lxe3+ Lxe3 Dxe3+ Kh1 Dc5 Lxh7 Td7",
+   "best_uci": "e1g1",
+   "ok_refutations": [
+    "b6f6"
+   ],
+   "ok_best": [
+    "e1g1"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": -3,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Läufer f5",
+    "Bauer e3"
+   ],
+   "key_squares": [
+    "e3",
+    "f5"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1023,
+  "game": "f5f27c1b-e821-11f1-9085-ab301801000f",
+  "ply": 95,
+  "fen": "8/8/2k1R3/1p3R2/5P2/5KP1/3q4/2n5 b - - 1 48",
+  "uci": "c6b7",
+  "san": "Kb7",
+  "cls": "blunder",
+  "p": {
+   "cp": -109,
+   "mate": null,
+   "pv": [
+    "c6d7",
+    "e6e5",
+    "d7c7",
+    "f5f6",
+    "d2d1",
+    "f3g2",
+    "c1e2",
+    "e5c5"
+   ],
+   "second": -7
+  },
+  "q": {
+   "cp": 602,
+   "mate": null,
+   "pv": [
+    "f5f7",
+    "b7c8",
+    "e6e8",
+    "d2d8",
+    "e8d8",
+    "c8d8",
+    "f7b7",
+    "b5b4"
+   ],
+   "second": 0
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.504,
+   "deep_eval_before": 89,
+   "deep_eval_after": -673,
+   "refutation_uci": "f5f7",
+   "refutation": "Tf7+ Kc8 Te8+ Dd8 Txd8+ Kxd8 Tb7 b4",
+   "best_line": "Kd7 Tee5 Dd1+ Kg2 Sd3 Txb5 De2+ Kh1",
+   "best_uci": "c6d7",
+   "ok_refutations": [
+    "f5f7"
+   ],
+   "ok_best": [
+    "c6d7"
+   ],
+   "material": {
+    "played_line": -5,
+    "best_line": -1,
+    "diff": 4
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame d8",
+    "Bauer b4"
+   ],
+   "key_squares": [
+    "b4",
+    "d8"
+   ],
+   "hints": [],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1024,
+  "game": "209443a9-b1f4-11f1-93e5-8500da01000f",
+  "ply": 35,
+  "fen": "3rkb1r/pqp2ppp/2p1p3/4P3/2P2P2/4BQPb/PP2NK1P/R6R b k - 8 18",
+  "uci": "b7b2",
+  "san": "Dxb2",
+  "cls": "blunder",
+  "p": {
+   "cp": -3,
+   "mate": null,
+   "pv": [
+    "h7h5",
+    "b2b3"
+   ],
+   "second": 0
+  },
+  "q": {
+   "cp": 688,
+   "mate": null,
+   "pv": [
+    "f3c6",
+    "d8d7",
+    "a1b1",
+    "b2b1",
+    "h1b1",
+    "f8e7",
+    "e3a7",
+    "e8g8"
+   ],
+   "second": 623
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.462,
+   "deep_eval_before": 0,
+   "deep_eval_after": -879,
+   "refutation_uci": "f3c6",
+   "refutation": "Dxc6+ Td7 Tab1 Lg2 Dxg2 Db6 Lxb6 cxb6",
+   "best_line": "h5 Tad1 Lg4 Dg2 Lxe2 Kxe2 Dxb2+ Kf3",
+   "best_uci": "h7h5",
+   "ok_refutations": [
+    "f3c6"
+   ],
+   "ok_best": [
+    "h7h5"
+   ],
+   "material": {
+    "played_line": -14,
+    "best_line": 1,
+    "diff": 15
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame b6",
+    "Turm d7"
+   ],
+   "key_squares": [
+    "b6",
+    "d7"
+   ],
+   "hints": [
+    "Bauer auf c6 ungedeckt",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1025,
+  "game": "c5c4c2c8-d7a8-11f1-8a5c-4cb05c01000f",
+  "ply": 35,
+  "fen": "3r1rk1/2pn1ppp/pp1b4/6q1/1PPBP1B1/P6P/3N1P2/R2Q1RK1 b - - 2 18",
+  "uci": "d7f6",
+  "san": "Sf6",
+  "cls": "mistake",
+  "p": {
+   "cp": 55,
+   "mate": null,
+   "pv": [
+    "h7h5",
+    "f2f4",
+    "d6f4",
+    "d2f3",
+    "g5g6",
+    "f3h4",
+    "g6g5",
+    "h4f5"
+   ],
+   "second": 215
+  },
+  "q": {
+   "cp": 259,
+   "mate": null,
+   "pv": [
+    "d2f3",
+    "g5g6",
+    "d4f6",
+    "d6h2",
+    "g1h2",
+    "d8d1",
+    "a1d1",
+    "h7h5"
+   ],
+   "second": 238
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.279,
+   "deep_eval_before": -23,
+   "deep_eval_after": -377,
+   "refutation_uci": "e4e5",
+   "refutation": "e5 Lxe5 Sf3 Lh2+ Sxh2 Dg6 Te1 Sxg4",
+   "best_line": "h5 e5 hxg4 Se4 Df4 exd6 Dxe4 Te1",
+   "best_uci": "h7h5",
+   "ok_refutations": [
+    "e4e5"
+   ],
+   "ok_best": [
+    "h7h5"
+   ],
+   "material": {
+    "played_line": 2,
+    "best_line": 3,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Läufer g4"
+   ],
+   "key_squares": [
+    "g4"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Läufer d6, Springer f6"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1026,
+  "game": "9ec2a531-a3f4-11f1-9f37-3022bd01000f",
+  "ply": 47,
+  "fen": "3r4/p4k1p/b1pp4/P1b3p1/8/2P3B1/1PK2P1P/4R3 b - - 5 24",
+  "uci": "f7g6",
+  "san": "Kg6",
+  "cls": "blunder",
+  "p": {
+   "cp": -436,
+   "mate": null,
+   "pv": [
+    "d6d5",
+    "b2b4",
+    "c5f8",
+    "e1e3",
+    "d8e8",
+    "e3f3",
+    "f7g8",
+    "f3f6"
+   ],
+   "second": -393
+  },
+  "q": {
+   "cp": -19,
+   "mate": null,
+   "pv": [
+    "b2b4",
+    "c5b4",
+    "c3b4",
+    "a6c8",
+    "e1d1",
+    "d6d5",
+    "c2c3",
+    "h7h5"
+   ],
+   "second": -347
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.336,
+   "deep_eval_before": 469,
+   "deep_eval_after": 14,
+   "refutation_uci": "b2b4",
+   "refutation": "b4 Lxf2 Lxf2 Td7 Te6+ Kf5 Th6 Lb5",
+   "best_line": "d5 b4 Lf8 f4 gxf4 Lxf4 Te8 Te3",
+   "best_uci": "d6d5",
+   "ok_refutations": [
+    "b2b4"
+   ],
+   "ok_best": [
+    "d6d5"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 1,
+    "diff": 3
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Läufer f2"
+   ],
+   "key_squares": [
+    "f2"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1027,
+  "game": "38c33cbd-f25f-11f1-b9f8-a6615201000f",
+  "ply": 77,
+  "fen": "7Q/2pr2p1/1p1pk2P/p3q3/P1P5/1P4RP/6K1/8 b - - 0 39",
+  "uci": "g7h6",
+  "san": "gxh6",
+  "cls": "blunder",
+  "p": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "e5e2",
+    "g2g1",
+    "e2e1",
+    "g1g2"
+   ],
+   "second": 0
+  },
+  "q": {
+   "cp": 482,
+   "mate": null,
+   "pv": [
+    "h8h6",
+    "e6e7",
+    "g3g7",
+    "e5g7",
+    "h6g7",
+    "e7e6",
+    "g7g6",
+    "e6e5"
+   ],
+   "second": 96
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.374,
+   "deep_eval_before": 0,
+   "deep_eval_after": -525,
+   "refutation_uci": "h8h6",
+   "refutation": "Dxh6+ Df6 Te3+ Kf7 Tf3 Dxf3+ Kxf3 Te7",
+   "best_line": "De2+ Kg1 De1+ Kg2",
+   "best_uci": "e5e2",
+   "ok_refutations": [
+    "h8h6"
+   ],
+   "ok_best": [
+    "e5e2",
+    "e5e4",
+    "e5b2"
+   ],
+   "material": {
+    "played_line": -9,
+    "best_line": 0,
+    "diff": 9
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame f3"
+   ],
+   "key_squares": [
+    "f3"
+   ],
+   "hints": [
+    "Bauer auf h6 ungedeckt"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1028,
+  "game": "00b34e13-f173-11f1-9cd8-c2087401000f",
+  "ply": 33,
+  "fen": "r2q3r/pp1kb3/1nn1ppQ1/3pB1p1/2pP2B1/2P1P1P1/PP1N3P/R4RK1 b - - 3 17",
+  "uci": "f6f5",
+  "san": "f5",
+  "cls": "blunder",
+  "p": {
+   "cp": -194,
+   "mate": null,
+   "pv": [
+    "c6e5",
+    "d4e5",
+    "f6f5",
+    "g4f5",
+    "e6f5",
+    "d2f3",
+    "d8g8",
+    "g6f5"
+   ],
+   "second": -186
+  },
+  "q": {
+   "cp": 388,
+   "mate": null,
+   "pv": [
+    "g4f5",
+    "d8g8",
+    "e5h8",
+    "e6f5",
+    "g6f5",
+    "g8e6",
+    "h8g7",
+    "a8g8"
+   ],
+   "second": 139
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.499,
+   "deep_eval_before": 203,
+   "deep_eval_after": -412,
+   "refutation_uci": "g4f5",
+   "refutation": "Lxf5 Sxe5 Dxe6+ Kc7 Dxe5+ Ld6 Dg7+ Kb8",
+   "best_line": "Sxe5 dxe5 f5 Lxf5 exf5 Dxf5+ Kc7 Sf3",
+   "best_uci": "c6e5",
+   "ok_refutations": [
+    "g4f5"
+   ],
+   "ok_best": [
+    "c6e5",
+    "f6e5"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": 1,
+    "diff": 4
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer f5",
+    "Bauer e6",
+    "Bauer d5"
+   ],
+   "key_squares": [
+    "e6",
+    "f5"
+   ],
+   "hints": [
+    "Bauer auf f5 geschlagen (gedeckt)"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1029,
+  "game": "a21c5f46-f197-11f1-b9f8-a6615201000f",
+  "ply": 98,
+  "fen": "8/8/7k/p5p1/Q4pP1/5B2/7P/2q1K3 w - - 8 50",
+  "uci": "e1e2",
+  "san": "Ke2",
+  "cls": "blunder",
+  "p": {
+   "cp": 220,
+   "mate": null,
+   "pv": [
+    "e1f2",
+    "c1d2",
+    "f2g1",
+    "d2e3",
+    "g1g2",
+    "e3d2",
+    "g2h3",
+    "d2d3"
+   ],
+   "second": 185
+  },
+  "q": {
+   "cp": -285,
+   "mate": null,
+   "pv": [
+    "c1e3",
+    "e2f1",
+    "e3f3",
+    "f1e1",
+    "f3h1",
+    "e1f2",
+    "h1h2",
+    "f2e1"
+   ],
+   "second": 200
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.551,
+   "deep_eval_before": 293,
+   "deep_eval_after": -385,
+   "refutation_uci": "c1e3",
+   "refutation": "De3+ Kd1 Dxf3+ Kd2 Dg2+ Kc1 Dh1+ Kb2",
+   "best_line": "Kf2",
+   "best_uci": "e1f2",
+   "ok_refutations": [
+    "c1e3"
+   ],
+   "ok_best": [
+    "e1f2",
+    "a4d1"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": 0,
+    "diff": 4
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Läufer f3",
+    "Bauer h2"
+   ],
+   "key_squares": [
+    "f3",
+    "h2"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf König e2, Läufer f3"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1030,
+  "game": "a38f2299-a3e9-11f1-b6f0-30204801000f",
+  "ply": 15,
+  "fen": "rnb1kbnr/p4p1p/2pp2p1/1p2p1N1/4P3/1B6/PPPP1PPP/RNB1K2R b KQkq - 0 8",
+  "uci": "f7f6",
+  "san": "f6",
+  "cls": "blunder",
+  "p": {
+   "cp": 41,
+   "mate": null,
+   "pv": [
+    "g8h6",
+    "c2c3"
+   ],
+   "second": 125
+  },
+  "q": {
+   "cp": 330,
+   "mate": null,
+   "pv": [
+    "g5f7",
+    "c6c5",
+    "b3d5",
+    "g8e7",
+    "f7d6",
+    "e8d7",
+    "d5a8",
+    "d7d6"
+   ],
+   "second": 36
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.237,
+   "deep_eval_before": -36,
+   "deep_eval_after": -328,
+   "refutation_uci": "g5f7",
+   "refutation": "Sf7 c5 Ld5 Se7 Sxd6+ Kd7 Lxa8 Kxd6",
+   "best_line": "Sh6 f4 f6 Sf3 Sa6 a4 b4 fxe5",
+   "best_uci": "g8h6",
+   "ok_refutations": [
+    "g5f7"
+   ],
+   "ok_best": [
+    "g8h6"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": 0,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm a8",
+    "Bauer d6"
+   ],
+   "key_squares": [
+    "a8",
+    "d6"
+   ],
+   "hints": [
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1031,
+  "game": "c5f1b5df-d5f2-11f1-8747-63457701000f",
+  "ply": 43,
+  "fen": "5rk1/1pp4p/p1b5/2bp4/8/2P3N1/PP4PP/RN5K b - - 2 22",
+  "uci": "c5d6",
+  "san": "Ld6",
+  "cls": "mistake",
+  "p": {
+   "cp": -553,
+   "mate": null,
+   "pv": [
+    "f8f2",
+    "b1a3",
+    "f2b2",
+    "g3f5",
+    "c5a3",
+    "f5d4",
+    "c6b5"
+   ],
+   "second": -465
+  },
+  "q": {
+   "cp": -310,
+   "mate": null,
+   "pv": [
+    "b1d2",
+    "f8f2",
+    "a1d1",
+    "d6g3",
+    "h2g3",
+    "d5d4",
+    "d2b3",
+    "f2g2"
+   ],
+   "second": -418
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.134,
+   "deep_eval_before": 579,
+   "deep_eval_after": 313,
+   "refutation_uci": "b1d2",
+   "refutation": "Sd2 Tf2 Sf3 Txb2 Sf5 Lf8 Te1 Txa2",
+   "best_line": "Tf2 Sd2 Txd2 Sf5 Txb2 Sd4 Lxd4 cxd4",
+   "best_uci": "f8f2",
+   "ok_refutations": [
+    "b1d2"
+   ],
+   "ok_best": [
+    "f8f2",
+    "c5e3"
+   ],
+   "material": {
+    "played_line": 1,
+    "best_line": 6,
+    "diff": 5
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm c6",
+    "Bauer b2"
+   ],
+   "key_squares": [
+    "b2",
+    "c6"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1032,
+  "game": "c826915e-d3e8-11f1-8747-63457701000f",
+  "ply": 44,
+  "fen": "4k1r1/1p3pBp/2q5/8/4n3/b5P1/3Q1P1P/4R1K1 w - - 1 23",
+  "uci": "g7h6",
+  "san": "Lh6",
+  "cls": "blunder",
+  "p": {
+   "cp": -10,
+   "mate": null,
+   "pv": [
+    "g7d4",
+    "a3e7",
+    "d2e3",
+    "f7f5",
+    "f2f3",
+    "g8g5",
+    "f3e4",
+    "f5e4"
+   ],
+   "second": -32
+  },
+  "q": {
+   "cp": -358,
+   "mate": null,
+   "pv": [
+    "g8g6",
+    "d2f4",
+    "g6h6",
+    "e1e4",
+    "a3e7",
+    "e4c4",
+    "c6d6",
+    "f4c1"
+   ],
+   "second": -288
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.289,
+   "deep_eval_before": -12,
+   "deep_eval_after": -376,
+   "refutation_uci": "g8g6",
+   "refutation": "Tg6 Dd4 Txh6 Txe4+ Le7 Te1 Tf6 Da7",
+   "best_line": "Ld4 Le7",
+   "best_uci": "g7d4",
+   "ok_refutations": [
+    "g8g6"
+   ],
+   "ok_best": [
+    "g7d4",
+    "d2e3"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1033,
+  "game": "114af322-e5e2-11f1-99c9-00282801000f",
+  "ply": 76,
+  "fen": "6rB/Q4p1p/3kp3/3p4/3P3P/5PPK/4q3/8 w - - 5 39",
+  "uci": "h8e5",
+  "san": "Le5+",
+  "cls": "blunder",
+  "p": {
+   "cp": 311,
+   "mate": null,
+   "pv": [
+    "a7b6",
+    "d6d7",
+    "b6b7",
+    "d7e8",
+    "b7c8",
+    "e8e7",
+    "c8g8",
+    "e2f3"
+   ],
+   "second": 0
+  },
+  "q": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "d6c6",
+    "a7c5",
+    "c6b7",
+    "c5e7",
+    "b7a6",
+    "e7f7",
+    "e2f1",
+    "h3h2"
+   ],
+   "second": 452
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.337,
+   "deep_eval_before": 444,
+   "deep_eval_after": 0,
+   "refutation_uci": "d6c6",
+   "refutation": "Kc6 Dxf7 Df1+ Kh2 Df2+ Kh1 Df1+",
+   "best_line": "Db6+ Kd7 Db7+ Ke8 Dc8+ Ke7 Dxg8 Dxf3",
+   "best_uci": "a7b6",
+   "ok_refutations": [
+    "d6c6"
+   ],
+   "ok_best": [
+    "a7b6"
+   ],
+   "material": {
+    "played_line": 1,
+    "best_line": 4,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm g8"
+   ],
+   "key_squares": [
+    "g8"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1034,
+  "game": "dc6cde5b-a396-11f1-9f37-3022bd01000f",
+  "ply": 4,
+  "fen": "r1bqkbnr/1ppppppp/p1n5/1N6/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 3",
+  "uci": "b5c7",
+  "san": "Sxc7+",
+  "cls": "blunder",
+  "p": {
+   "cp": -70,
+   "mate": null,
+   "pv": [
+    "b5c3",
+    "d7d5",
+    "d2d4",
+    "e7e5",
+    "d4e5",
+    "d5d4",
+    "c3b1",
+    "c6e5"
+   ],
+   "second": -139
+  },
+  "q": {
+   "cp": -492,
+   "mate": null,
+   "pv": [
+    "d8c7",
+    "d2d4",
+    "d7d5",
+    "g1f3",
+    "e7e6",
+    "g2g3",
+    "f8d6",
+    "c1f4"
+   ],
+   "second": null
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.282,
+   "deep_eval_before": -59,
+   "deep_eval_after": -442,
+   "refutation_uci": "d8c7",
+   "refutation": "Dxc7 d4 d5 Sf3 Lf5 c3 h6 Db3",
+   "best_line": "Sc3 e5 e4 Sf6 Sf3 d5 exd5 Sxd5",
+   "best_uci": "b5c3",
+   "ok_refutations": [
+    "d8c7"
+   ],
+   "ok_best": [
+    "b5c3"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Springer c7"
+   ],
+   "key_squares": [
+    "c7"
+   ],
+   "hints": [
+    "Springer auf c7 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1035,
+  "game": "74e4e810-d219-11f1-9744-c4d23701000f",
+  "ply": 115,
+  "fen": "8/6R1/p7/1rPK4/8/8/6p1/6k1 b - - 12 58",
+  "uci": "b5c5",
+  "san": "Txc5+",
+  "cls": "blunder",
+  "p": {
+   "cp": -319,
+   "mate": null,
+   "pv": [
+    "g1f2"
+   ],
+   "second": -296
+  },
+  "q": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "d5c5",
+    "a6a5",
+    "c5d4",
+    "g1h2",
+    "g7h7",
+    "h2g3",
+    "h7g7",
+    "g3f3"
+   ],
+   "second": -585
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.369,
+   "deep_eval_before": 514,
+   "deep_eval_after": 0,
+   "refutation_uci": "d5c5",
+   "refutation": "Kxc5 a5 Kb5 a4 Kxa4 Kf2 Ka5 g1=D",
+   "best_line": "a5 Kd4 Tb8 Ta7 Tb1 Kd3 Tc1 Txa5",
+   "best_uci": "a6a5",
+   "ok_refutations": [
+    "d5c5"
+   ],
+   "ok_best": [
+    "a6a5"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 7,
+    "diff": 8
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [],
+   "key_squares": [],
+   "hints": [
+    "Turm auf c5 ungedeckt"
+   ],
+   "secondary": [
+    "Außerdem Material verloren: Dame g1"
+   ]
+  }
+ },
+ {
+  "id": 1036,
+  "game": "bf2f076a-e274-11f1-9d84-c780d401000f",
+  "ply": 8,
+  "fen": "rnbqkbnr/ppp2ppp/8/8/2BpP3/8/PP3PPP/RNBQK1NR w KQkq - 0 5",
+  "uci": "d1d4",
+  "san": "Dxd4",
+  "cls": "blunder",
+  "p": {
+   "cp": 38,
+   "mate": null,
+   "pv": [
+    "g1f3",
+    "f8b4",
+    "b1d2",
+    "b8c6",
+    "e1g1",
+    "g8f6",
+    "e4e5",
+    "f6d5"
+   ],
+   "second": 37
+  },
+  "q": {
+   "cp": -866,
+   "mate": null,
+   "pv": [
+    "d8d4",
+    "c4b5",
+    "c7c6",
+    "b5e2",
+    "f8c5",
+    "c1e3",
+    "d4b2",
+    "e3c5"
+   ],
+   "second": -616
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.487,
+   "deep_eval_before": 44,
+   "deep_eval_after": -779,
+   "refutation_uci": "d8d4",
+   "refutation": "Dxd4 Sd2 Lc5 Sh3 Lxh3 gxh3 Dxf2+ Kd1",
+   "best_line": "Sf3 Sc6 O-O Le6 Sbd2 Ld6 Db3 Dd7",
+   "best_uci": "g1f3",
+   "ok_refutations": [
+    "d8d4"
+   ],
+   "ok_best": [
+    "g1f3",
+    "d1b3",
+    "b1d2"
+   ],
+   "material": {
+    "played_line": -9,
+    "best_line": 2,
+    "diff": 11
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame d4"
+   ],
+   "key_squares": [
+    "d4"
+   ],
+   "hints": [
+    "Dame auf d4 ungedeckt"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (2)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1037,
+  "game": "f16cb30c-e679-11f1-af48-6cd56901000f",
+  "ply": 37,
+  "fen": "r5k1/pb2n2p/1p2N1pQ/1P3p2/3Pp3/P1q3P1/2P2P1P/R4RK1 b - - 1 19",
+  "uci": "c3d4",
+  "san": "Dxd4",
+  "cls": "mistake",
+  "p": {
+   "cp": 404,
+   "mate": null,
+   "pv": [
+    "g8f7",
+    "e6g5",
+    "f7e8",
+    "g5h7",
+    "e8d7",
+    "a1e1",
+    "a7a6",
+    "h6g7"
+   ],
+   "second": 596
+  },
+  "q": {
+   "cp": 689,
+   "mate": null,
+   "pv": [
+    "e6d4",
+    "b7d5",
+    "h6g5",
+    "a8e8",
+    "a3a4",
+    "d5c4",
+    "f1b1",
+    "c4d5"
+   ],
+   "second": 396
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.109,
+   "deep_eval_before": -434,
+   "deep_eval_after": -750,
+   "refutation_uci": "e6d4",
+   "refutation": "Sxd4 Ld5 Dh4 Te8 Df6 Sc8 c4 Lf7",
+   "best_line": "Kf7 Sg5+ Ke8 Sxh7 Kd7 Tae1 a6 Sf8+",
+   "best_uci": "g8f7",
+   "ok_refutations": [
+    "e6d4"
+   ],
+   "ok_best": [
+    "g8f7"
+   ],
+   "material": {
+    "played_line": -8,
+    "best_line": -1,
+    "diff": 7
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame d4"
+   ],
+   "key_squares": [
+    "d4"
+   ],
+   "hints": [
+    "Dame auf d4 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1038,
+  "game": "31eff4d6-e738-11f1-af48-6cd56901000f",
+  "ply": 19,
+  "fen": "r1bqk2r/pp3ppp/2nb1n2/8/4p2N/3P4/PPP2PPP/RNBQR1K1 b kq - 0 10",
+  "uci": "g7g5",
+  "san": "g5",
+  "cls": "mistake",
+  "p": {
+   "cp": -497,
+   "mate": null,
+   "pv": [
+    "e8g8",
+    "d3e4",
+    "f6e4",
+    "g2g3",
+    "e4f6",
+    "c1g5",
+    "d6e7",
+    "b1c3"
+   ],
+   "second": -488
+  },
+  "q": {
+   "cp": -260,
+   "mate": null,
+   "pv": [
+    "c1g5",
+    "h7h6",
+    "g5f6",
+    "d8f6",
+    "g2g3",
+    "c8e6",
+    "b1c3",
+    "e8c8"
+   ],
+   "second": -311
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.119,
+   "deep_eval_before": 511,
+   "deep_eval_after": 296,
+   "refutation_uci": "c1g5",
+   "refutation": "Lxg5 h6 Lxf6 Dxf6 g3 Le6 Sc3 O-O-O",
+   "best_line": "O-O Sc3 Lg4 Dd2 exd3 h3 Le6 Dxd3",
+   "best_uci": "e8g8",
+   "ok_refutations": [
+    "c1g5"
+   ],
+   "ok_best": [
+    "e8g8",
+    "c8e6",
+    "d6e7"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer g5"
+   ],
+   "key_squares": [
+    "g5"
+   ],
+   "hints": [
+    "Bauer auf g5 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1039,
+  "game": "d7ae44d5-b82c-11f1-a095-e68c2101000f",
+  "ply": 35,
+  "fen": "r1b1k2r/p2q2p1/n1pbp2p/1p3P2/1P1PR3/P1N2N2/1BPQ2KP/R7 b kq - 0 18",
+  "uci": "h8f8",
+  "san": "Tf8",
+  "cls": "blunder",
+  "p": {
+   "cp": -10,
+   "mate": null,
+   "pv": [
+    "e8g8",
+    "f5e6",
+    "d7e7",
+    "d4d5",
+    "a6c7",
+    "e4g4",
+    "c7e6",
+    "d5e6"
+   ],
+   "second": 43
+  },
+  "q": {
+   "cp": 270,
+   "mate": null,
+   "pv": [
+    "e4e6",
+    "e8d8"
+   ],
+   "second": 267
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.275,
+   "deep_eval_before": 2,
+   "deep_eval_after": -333,
+   "refutation_uci": "e4e6",
+   "refutation": "Txe6+ Kd8 d5 Txf5 Tae1 Txf3 dxc6 Tf2+",
+   "best_line": "O-O Tg1 Df7 Kh1 Dxf5 Te3 Lf4 Dg2",
+   "best_uci": "e8g8",
+   "ok_refutations": [
+    "e4e6",
+    "d4d5"
+   ],
+   "ok_best": [
+    "e8g8"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 1,
+    "diff": 3
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm f2"
+   ],
+   "key_squares": [
+    "f2"
+   ],
+   "hints": [
+    "Bauer auf e6 geschlagen (gedeckt)",
+    "Doppelangriff/Gabel auf Läufer d6, König e8",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1040,
+  "game": "6054c7ff-cabb-11f1-bbc6-f7818301000f",
+  "ply": 42,
+  "fen": "4rrk1/p1p2ppp/1p3n2/8/2NP4/1PPQP2q/P3N3/2KR1R2 w - - 0 22",
+  "uci": "e3e4",
+  "san": "e4",
+  "cls": "mistake",
+  "p": {
+   "cp": 422,
+   "mate": null,
+   "pv": [
+    "e2f4",
+    "h3c8",
+    "f1h1",
+    "g7g6",
+    "d1g1",
+    "e8e4",
+    "c4d2",
+    "f8e8"
+   ],
+   "second": 419
+  },
+  "q": {
+   "cp": 200,
+   "mate": null,
+   "pv": [
+    "h3d3",
+    "d1d3",
+    "f6e4",
+    "c4d2",
+    "g7g6",
+    "d2e4",
+    "e8e4",
+    "c1d2"
+   ],
+   "second": 312
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.149,
+   "deep_eval_before": 424,
+   "deep_eval_after": 202,
+   "refutation_uci": "h3d3",
+   "refutation": "Dxd3 Txd3 Sxe4 Sf4 f6 Te3 f5 Th3",
+   "best_line": "Se5 Sd5 Tf3 Dh6 Sf4 Dd6 Th3 h6",
+   "best_uci": "c4e5",
+   "ok_refutations": [
+    "h3d3"
+   ],
+   "ok_best": [
+    "c4e5",
+    "e2f4",
+    "d1e1"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer e4"
+   ],
+   "key_squares": [
+    "e4"
+   ],
+   "hints": [
+    "Dame auf d3 geschlagen (gedeckt)",
+    "Doppelangriff/Gabel auf Turm d1, Springer e2, Springer c4"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1041,
+  "game": "ac84d50c-d13e-11f1-a4dc-cb51df01000f",
+  "ply": 35,
+  "fen": "r4rk1/1pq2ppp/p7/3np2Q/P1N5/R1bP4/5PPP/2B2RK1 b - - 3 18",
+  "uci": "f7f6",
+  "san": "f6",
+  "cls": "mistake",
+  "p": {
+   "cp": -282,
+   "mate": null,
+   "pv": [
+    "b7b5",
+    "a4b5",
+    "a6b5",
+    "h5f3",
+    "a8a3",
+    "c4a3",
+    "c7d7",
+    "h2h3"
+   ],
+   "second": -164
+  },
+  "q": {
+   "cp": -142,
+   "mate": null,
+   "pv": [
+    "a3b3",
+    "c7c6",
+    "h5f3",
+    "a8c8",
+    "a4a5",
+    "f8d8",
+    "g2g3",
+    "c8c7"
+   ],
+   "second": -145
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.113,
+   "deep_eval_before": 277,
+   "deep_eval_after": 135,
+   "refutation_uci": "h5f3",
+   "refutation": "Df3 Tfd8 Se3 Sb4 Tb3 a5 La3 Ta6",
+   "best_line": "b5 axb5 axb5 Df3 Txa3 Sxa3 Dc6 h3",
+   "best_uci": "b7b5",
+   "ok_refutations": [
+    "h5f3",
+    "a3b3",
+    "h5g4"
+   ],
+   "ok_best": [
+    "b7b5"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1042,
+  "game": "dcce8e7e-cabd-11f1-9b96-a32c6c01000f",
+  "ply": 54,
+  "fen": "8/p6p/1p1k2p1/4Rp2/N4P2/1P4P1/P1r2K1P/8 w - - 2 28",
+  "uci": "f2e3",
+  "san": "Ke3",
+  "cls": "mistake",
+  "p": {
+   "cp": 489,
+   "mate": null,
+   "pv": [
+    "e5e2",
+    "c2e2",
+    "f2e2",
+    "b6b5",
+    "a4c3",
+    "d6c5",
+    "e2d3",
+    "c5b4"
+   ],
+   "second": 264
+  },
+  "q": {
+   "cp": 299,
+   "mate": null,
+   "pv": [
+    "c2a2",
+    "a4c3"
+   ],
+   "second": 325
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.088,
+   "deep_eval_before": 517,
+   "deep_eval_after": 348,
+   "refutation_uci": "c2a2",
+   "refutation": "Txa2 Sc3 Tb2 Sb5+ Kd7 Sxa7 Txb3+ Kd4",
+   "best_line": "Te2 Txe2+ Kxe2 h5 Kd3 h4 gxh4 b5",
+   "best_uci": "e5e2",
+   "ok_refutations": [
+    "c2a2",
+    "d6c6"
+   ],
+   "ok_best": [
+    "e5e2"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer a2"
+   ],
+   "key_squares": [
+    "a2"
+   ],
+   "hints": [
+    "Bauer auf a2 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1043,
+  "game": "524dd340-e429-11f1-b93d-52960f01000f",
+  "ply": 25,
+  "fen": "r3kb1r/2q2ppp/p3pn2/3pN1B1/3P4/5Q2/PPb2PPP/RN3RK1 b kq - 1 13",
+  "uci": "f8e7",
+  "san": "Le7",
+  "cls": "mistake",
+  "p": {
+   "cp": 25,
+   "mate": null,
+   "pv": [
+    "f6e4",
+    "g5f4",
+    "c7b7",
+    "f1c1",
+    "c2b1",
+    "a1b1",
+    "f8d6",
+    "e5d3"
+   ],
+   "second": 30
+  },
+  "q": {
+   "cp": 189,
+   "mate": null,
+   "pv": [
+    "f1c1",
+    "a8b8",
+    "b1a3",
+    "b8b2",
+    "a3c2",
+    "b2c2",
+    "c1c2",
+    "c7c2"
+   ],
+   "second": 54
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.227,
+   "deep_eval_before": -29,
+   "deep_eval_after": -304,
+   "refutation_uci": "f1c1",
+   "refutation": "Tc1 h6 Lf4 O-O Sg6 Ld6 Lxd6 Dxd6",
+   "best_line": "Ld6 Lxf6 Le4 Df4 gxf6 Dxf6 Tg8 g3",
+   "best_uci": "f8d6",
+   "ok_refutations": [
+    "f1c1"
+   ],
+   "ok_best": [
+    "f8d6",
+    "c7b7",
+    "f6e4"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": -1,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm f8",
+    "Bauer e6"
+   ],
+   "key_squares": [
+    "e6",
+    "f8"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1044,
+  "game": "51b7762e-a70c-11f1-93e5-8500da01000f",
+  "ply": 13,
+  "fen": "r3kbnr/ppp1pppp/2n2q2/5b2/5P2/2NP2P1/PPP1B2P/R1BQK1NR b KQkq - 0 7",
+  "uci": "c6b4",
+  "san": "Sb4",
+  "cls": "mistake",
+  "p": {
+   "cp": -59,
+   "mate": null,
+   "pv": [
+    "e7e5",
+    "f4e5",
+    "f6e5",
+    "g1f3",
+    "e5a5",
+    "e1g1",
+    "g8f6",
+    "f3d2"
+   ],
+   "second": -52
+  },
+  "q": {
+   "cp": 71,
+   "mate": null,
+   "pv": [
+    "a2a3",
+    "b4c6",
+    "c1e3",
+    "h7h5",
+    "d1d2",
+    "e8c8",
+    "e1c1",
+    "e7e5"
+   ],
+   "second": 69
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.142,
+   "deep_eval_before": 67,
+   "deep_eval_after": -88,
+   "refutation_uci": "a2a3",
+   "refutation": "a3 Sc6 Sd5 Dd6 Se3 Sh6 c3 O-O-O",
+   "best_line": "O-O-O Sf3 h5 Le3 e5 fxe5 Sxe5 O-O",
+   "best_uci": "e8c8",
+   "ok_refutations": [
+    "a2a3",
+    "c1e3",
+    "g1f3"
+   ],
+   "ok_best": [
+    "e8c8",
+    "e7e5"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 2,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm f1"
+   ],
+   "key_squares": [
+    "f1"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1045,
+  "game": "4b512485-9294-11f1-b17d-52282501000f",
+  "ply": 21,
+  "fen": "3rk1nr/ppp2ppp/8/3Pp3/2Pnq1b1/1P2BN2/P2Q1PPP/2KR1B1R b k - 2 11",
+  "uci": "d4f5",
+  "san": "Sf5",
+  "cls": "blunder",
+  "p": {
+   "cp": -2,
+   "mate": null,
+   "pv": [
+    "d4f3",
+    "d2a5",
+    "f3h4",
+    "f1d3",
+    "e4g2",
+    "h1g1",
+    "g2f3",
+    "a5c7"
+   ],
+   "second": 198
+  },
+  "q": {
+   "cp": 515,
+   "mate": null,
+   "pv": [
+    "f3g5",
+    "f5e3",
+    "g5e4",
+    "e3d1",
+    "f1d3",
+    "g8e7",
+    "f2f3",
+    "e8g8"
+   ],
+   "second": 511
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.322,
+   "deep_eval_before": -65,
+   "deep_eval_after": -546,
+   "refutation_uci": "f3g5",
+   "refutation": "Sg5 Dxe3 fxe3 Lxd1 Dxd1 h6 Se4 Sge7",
+   "best_line": "Sxf3 gxf3 Lxf3 Ld3 Dh4 Da5 e4 Lc2",
+   "best_uci": "d4f3",
+   "ok_refutations": [
+    "f3g5",
+    "f1d3"
+   ],
+   "ok_best": [
+    "d4f3"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": 0,
+    "diff": 4
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame e3"
+   ],
+   "key_squares": [
+    "e3"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1046,
+  "game": "93515bd4-f21a-11f1-aff7-b95be701000f",
+  "ply": 26,
+  "fen": "2r1k1nr/Qpqnb1pp/4p3/1B1pp1B1/7N/P1N4P/1Pb2PP1/R4RK1 w k - 2 14",
+  "uci": "a7e3",
+  "san": "De3",
+  "cls": "blunder",
+  "p": {
+   "cp": 171,
+   "mate": null,
+   "pv": [
+    "g5e7"
+   ],
+   "second": -108
+  },
+  "q": {
+   "cp": -118,
+   "mate": null,
+   "pv": [
+    "d5d4",
+    "e3c1"
+   ],
+   "second": 71
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.329,
+   "deep_eval_before": 200,
+   "deep_eval_after": -171,
+   "refutation_uci": "d5d4",
+   "refutation": "d4 Dc1 dxc3 Lxe7 cxb2 Dxb2 Sxe7 Tfc1",
+   "best_line": "Lxe7 Kxe7 De3 Sgf6 Tac1 d4 Dg5 Kf7",
+   "best_uci": "g5e7",
+   "ok_refutations": [
+    "d5d4"
+   ],
+   "ok_best": [
+    "g5e7"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 3,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Läufer e7"
+   ],
+   "key_squares": [
+    "e7"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Springer c3, Dame e3"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1047,
+  "game": "7b817a75-e275-11f1-aefa-a6b54201000f",
+  "ply": 23,
+  "fen": "r1b1k2r/pp4pp/1qp1pn2/2b1Np2/8/1BNP3P/PP3PP1/R2Q1RK1 b kq - 3 12",
+  "uci": "c8d7",
+  "san": "Ld7",
+  "cls": "mistake",
+  "p": {
+   "cp": 2,
+   "mate": null,
+   "pv": [
+    "b6d8",
+    "e5f3",
+    "e8g8",
+    "d3d4",
+    "c5b4",
+    "f1e1",
+    "d8e7",
+    "d1e2"
+   ],
+   "second": 12
+  },
+  "q": {
+   "cp": 116,
+   "mate": null,
+   "pv": [
+    "c3a4",
+    "b6a5"
+   ],
+   "second": 73
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.088,
+   "deep_eval_before": -7,
+   "deep_eval_after": -104,
+   "refutation_uci": "c3a4",
+   "refutation": "Sa4 Db4 a3 Dd4 Sxc5 Dxc5 Te1 Dd4",
+   "best_line": "Ld4 Sf3 O-O Dd2 a5 Tfe1 Sd5 Sa4",
+   "best_uci": "c5d4",
+   "ok_refutations": [
+    "c3a4",
+    "d1e2",
+    "d1e1"
+   ],
+   "ok_best": [
+    "c5d4",
+    "b6d8",
+    "c5d6"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer e6",
+    "Bauer f5"
+   ],
+   "key_squares": [
+    "e6",
+    "f5"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Läufer c5, Dame b6"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1048,
+  "game": "34f2a7bc-d3e7-11f1-b662-f50b4301000f",
+  "ply": 15,
+  "fen": "r1b1kbnr/pp3ppp/2n1p3/1BPp4/5B2/2q1P3/P2N1PPP/R2QK1NR b KQkq - 1 8",
+  "uci": "f8c5",
+  "san": "Lxc5",
+  "cls": "blunder",
+  "p": {
+   "cp": -195,
+   "mate": null,
+   "pv": [
+    "c3c5",
+    "a1b1",
+    "g8f6",
+    "g1f3",
+    "f8e7",
+    "e1g1",
+    "e8g8",
+    "f3e5"
+   ],
+   "second": -167
+  },
+  "q": {
+   "cp": 96,
+   "mate": null,
+   "pv": [
+    "a1c1",
+    "c3a3"
+   ],
+   "second": 107
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.2,
+   "deep_eval_before": 184,
+   "deep_eval_after": -40,
+   "refutation_uci": "a1c1",
+   "refutation": "Tc1 Da3 Lxc6+ bxc6 Dc2 Lb4 Dxc6+ Ke7",
+   "best_line": "Dxc5 Tb1 Sf6 Sgf3 Le7 O-O O-O Se5",
+   "best_uci": "c3c5",
+   "ok_refutations": [
+    "a1c1",
+    "b5c6"
+   ],
+   "ok_best": [
+    "c3c5",
+    "g8f6",
+    "c8d7"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": 1,
+    "diff": 5
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm a8"
+   ],
+   "key_squares": [
+    "a8"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1049,
+  "game": "0c9ccd2b-f21a-11f1-87cf-51212801000f",
+  "ply": 53,
+  "fen": "r5r1/p2k4/2n1p2p/5pp1/2PP4/B3PP2/P5PP/2R2RK1 b - - 7 27",
+  "uci": "e6e5",
+  "san": "e5",
+  "cls": "mistake",
+  "p": {
+   "cp": 297,
+   "mate": null,
+   "pv": [
+    "a8b8",
+    "c1c2",
+    "g8c8",
+    "g1f2",
+    "c6b4",
+    "a3b4",
+    "b8b4",
+    "f1c1"
+   ],
+   "second": 304
+  },
+  "q": {
+   "cp": 476,
+   "mate": null,
+   "pv": [
+    "d4d5",
+    "c6d8",
+    "c4c5",
+    "d8f7",
+    "c5c6",
+    "d7c7",
+    "e3e4",
+    "f5f4"
+   ],
+   "second": 386
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.116,
+   "deep_eval_before": -284,
+   "deep_eval_after": -484,
+   "refutation_uci": "d4d5",
+   "refutation": "d5 Sd8 Tb1 Kc7 Lb4 a5 Lc3 Sf7",
+   "best_line": "a5 Tb1 Tgb8 g4 f4 exf4 gxf4 Txb8",
+   "best_uci": "a7a5",
+   "ok_refutations": [
+    "d4d5"
+   ],
+   "ok_best": [
+    "a7a5",
+    "a8b8",
+    "a8c8"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1050,
+  "game": "d23427ea-a49d-11f1-8acf-f45fe701000f",
+  "ply": 18,
+  "fen": "Nnbq1b1r/pp2pk1p/2p2np1/4Q3/3p4/3B4/PPP2PPP/R1B1K1NR w KQ - 0 10",
+  "uci": "c2c4",
+  "san": "c4",
+  "cls": "mistake",
+  "p": {
+   "cp": 573,
+   "mate": null,
+   "pv": [
+    "g1f3",
+    "d8d6",
+    "a8c7",
+    "d6e5",
+    "f3e5",
+    "f7g7",
+    "e1g1",
+    "e7e6"
+   ],
+   "second": 546
+  },
+  "q": {
+   "cp": 303,
+   "mate": null,
+   "pv": [
+    "b8d7",
+    "e5d4"
+   ],
+   "second": 317
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.155,
+   "deep_eval_before": 600,
+   "deep_eval_after": 293,
+   "refutation_uci": "c8g4",
+   "refutation": "Lg4 Le2 Sbd7 Dxd4 e5 Dd1 h5 Sf3",
+   "best_line": "Sf3 Sa6 Lxa6 bxa6 Sc7 Dd6 Lf4 Db4+",
+   "best_uci": "g1f3",
+   "ok_refutations": [
+    "c8g4",
+    "b8a6",
+    "b8d7"
+   ],
+   "ok_best": [
+    "g1f3",
+    "e5b8",
+    "d3c4"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Springer f3"
+   ],
+   "key_squares": [
+    "f3"
+   ],
+   "hints": [],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1051,
+  "game": "2c5223fa-d324-11f1-b7e2-0ea2ce01000f",
+  "ply": 17,
+  "fen": "rnbq1r1k/ppp3p1/3p1n1p/2b5/2B1P3/2N2N1P/PPP2PP1/R1BQ1RK1 b - - 3 9",
+  "uci": "a7a6",
+  "san": "a6",
+  "cls": "mistake",
+  "p": {
+   "cp": 96,
+   "mate": null,
+   "pv": [
+    "b8c6",
+    "d1e2",
+    "d8e8",
+    "c1e3",
+    "f6e4",
+    "c3d5",
+    "e8d8",
+    "f1e1"
+   ],
+   "second": 117
+  },
+  "q": {
+   "cp": 216,
+   "mate": null,
+   "pv": [
+    "e4e5"
+   ],
+   "second": 140
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.093,
+   "deep_eval_before": -114,
+   "deep_eval_after": -225,
+   "refutation_uci": "e4e5",
+   "refutation": "e5 Sh5 exd6 Lxd6 Se4 Lf4 Dxd8 Txd8",
+   "best_line": "De8 Te1 Sc6 Le3 Lb4 Ld3 Se5 Sxe5",
+   "best_uci": "d8e8",
+   "ok_refutations": [
+    "e4e5",
+    "f3h4"
+   ],
+   "ok_best": [
+    "d8e8",
+    "b8c6",
+    "f6d7"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": [
+    "Eröffnungsphase"
+   ]
+  }
+ },
+ {
+  "id": 1052,
+  "game": "2c5223fa-d324-11f1-b7e2-0ea2ce01000f",
+  "ply": 19,
+  "fen": "rnbq1r1k/1pp3p1/p2p1n1p/2b5/2B1P2N/2N4P/PPP2PP1/R1BQ1RK1 b - - 1 10",
+  "uci": "g7g5",
+  "san": "g5",
+  "cls": "blunder",
+  "p": {
+   "cp": 141,
+   "mate": null,
+   "pv": [
+    "d8e8",
+    "c1e3",
+    "c5e3",
+    "f2e3",
+    "b8d7",
+    "c3d5",
+    "f6d5",
+    "d1d5"
+   ],
+   "second": 324
+  },
+  "q": {
+   "cp": 449,
+   "mate": null,
+   "pv": [
+    "h4g6",
+    "h8g7",
+    "g6f8",
+    "d8f8",
+    "c1e3",
+    "c5e3",
+    "f2e3",
+    "b8d7"
+   ],
+   "second": 321
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.181,
+   "deep_eval_before": -187,
+   "deep_eval_after": -464,
+   "refutation_uci": "h4g6",
+   "refutation": "Sg6+ Kh7 Sxf8+ Dxf8 Le3 Sbd7 Lxc5 Sxc5",
+   "best_line": "De8 Le3 Lxe3 fxe3 Sbd7 Sd5 Sxd5 Dxd5",
+   "best_uci": "d8e8",
+   "ok_refutations": [
+    "h4g6"
+   ],
+   "ok_best": [
+    "d8e8"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [
+    "Doppelangriff/Gabel auf Turm f8, König h8"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König",
+    "Eröffnungsphase"
+   ]
+  }
+ },
+ {
+  "id": 1053,
+  "game": "50bc9316-e276-11f1-863d-998ed901000f",
+  "ply": 99,
+  "fen": "8/8/3k4/7R/2bP2K1/8/8/8 b - - 6 50",
+  "uci": "d6c6",
+  "san": "Kc6",
+  "cls": "blunder",
+  "p": {
+   "cp": 35,
+   "mate": null,
+   "pv": [
+    "c4e2",
+    "g4f4",
+    "e2h5",
+    "f4e4",
+    "h5f3",
+    "e4d3",
+    "d6d5",
+    "d3c3"
+   ],
+   "second": 316
+  },
+  "q": {
+   "cp": 887,
+   "mate": null,
+   "pv": [
+    "h5c5",
+    "c6d6",
+    "c5c4",
+    "d6d5",
+    "g4f4",
+    "d5d6",
+    "c4c5",
+    "d6e6"
+   ],
+   "second": 525
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.455,
+   "deep_eval_before": -22,
+   "deep_eval_after": -3513,
+   "refutation_uci": "h5c5",
+   "refutation": "Tc5+ Kd6 Txc4 Kd5 Kf4 Kxc4 Ke5 Kb4",
+   "best_line": "Le2+ Kf4 Lxh5 Kf5 Lg6+ Kf6 Lh5 Kg7",
+   "best_uci": "c4e2",
+   "ok_refutations": [
+    "h5c5"
+   ],
+   "ok_best": [
+    "c4e2"
+   ],
+   "material": {
+    "played_line": -6,
+    "best_line": 6,
+    "diff": 12
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [
+    "Läufer c4"
+   ],
+   "key_squares": [
+    "c4",
+    "d8"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Läufer c4, König c6",
+    "Gegner wandelt um auf d8"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (6)"
+   ]
+  }
+ },
+ {
+  "id": 1054,
+  "game": "6dd30650-a704-11f1-8acf-f45fe701000f",
+  "ply": 87,
+  "fen": "8/4k2p/8/8/1r4P1/1r4BP/n2R1PK1/8 b - - 12 44",
+  "uci": "a2c3",
+  "san": "Sc3",
+  "cls": "blunder",
+  "p": {
+   "cp": -256,
+   "mate": null,
+   "pv": [
+    "b4a4",
+    "d2d5",
+    "a2c1",
+    "d5e5",
+    "e7f7",
+    "e5f5",
+    "f7g6",
+    "f5c5"
+   ],
+   "second": -7
+  },
+  "q": {
+   "cp": -8,
+   "mate": null,
+   "pv": [
+    "g3d6",
+    "e7e6",
+    "d6b4",
+    "b3b4",
+    "d2d8",
+    "b4b7",
+    "d8e8",
+    "b7e7"
+   ],
+   "second": -337
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.26,
+   "deep_eval_before": 320,
+   "deep_eval_after": 5,
+   "refutation_uci": "g3d6",
+   "refutation": "Ld6+ Kf6 Lxb4 Txb4 f3 Tb7 Kg3 Ke5",
+   "best_line": "Ta4 Lh4+ Ke6 Te2+ Kd5 Td2+ Kc6 Tc2+",
+   "best_uci": "b4a4",
+   "ok_refutations": [
+    "g3d6"
+   ],
+   "ok_best": [
+    "b4a4"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm b4"
+   ],
+   "key_squares": [
+    "b4"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Turm b4, König e7"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1055,
+  "game": "e03d1b3d-ebcd-11f1-961d-3b335401000f",
+  "ply": 19,
+  "fen": "rn3b1r/pp3kp1/2p1pn1p/8/3q4/3B1N2/PPP2PPP/R1BQK2R b KQ - 1 10",
+  "uci": "d4d7",
+  "san": "Dd7",
+  "cls": "blunder",
+  "p": {
+   "cp": 183,
+   "mate": null,
+   "pv": [
+    "d4d5",
+    "c1f4"
+   ],
+   "second": 192
+  },
+  "q": {
+   "cp": 673,
+   "mate": null,
+   "pv": [
+    "f3e5",
+    "f7g8",
+    "e5d7",
+    "b8d7",
+    "d1e2",
+    "d7e5",
+    "e2e5",
+    "a8e8"
+   ],
+   "second": 342
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.224,
+   "deep_eval_before": -229,
+   "deep_eval_after": -676,
+   "refutation_uci": "f3e5",
+   "refutation": "Se5+ Kg8 Sxd7 Sbxd7 De2 Kf7 Lc4 Lb4+",
+   "best_line": "Dd5 O-O Ld6 c4 Dh5 Le2 Ke7 g3",
+   "best_uci": "d4d5",
+   "ok_refutations": [
+    "f3e5"
+   ],
+   "ok_best": [
+    "d4d5",
+    "d4c5"
+   ],
+   "material": {
+    "played_line": -6,
+    "best_line": 0,
+    "diff": 6
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame d7"
+   ],
+   "key_squares": [
+    "d7"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Dame d7, König f7"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1056,
+  "game": "837d0eac-a32e-11f1-8cd6-ece1e601000f",
+  "ply": 13,
+  "fen": "rnbqk1nr/ppp3p1/3bp1N1/5p1p/3Pp3/8/PPP1BPPP/RNBQ1RK1 b kq - 3 7",
+  "uci": "h8h6",
+  "san": "Th6",
+  "cls": "mistake",
+  "p": {
+   "cp": 39,
+   "mate": null,
+   "pv": [
+    "h8h7",
+    "f2f3",
+    "e4f3",
+    "e2f3",
+    "d8f6",
+    "g6e5",
+    "g7g5",
+    "f3h5"
+   ],
+   "second": 199
+  },
+  "q": {
+   "cp": 198,
+   "mate": null,
+   "pv": [
+    "c1h6",
+    "g8h6",
+    "e2h5",
+    "d8f6",
+    "b1a3",
+    "b8c6",
+    "a3c4",
+    "c6e7"
+   ],
+   "second": 83
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.141,
+   "deep_eval_before": -53,
+   "deep_eval_after": -217,
+   "refutation_uci": "c1h6",
+   "refutation": "Lxh6 Sxh6 Lxh5 Sd7 Sa3 Sf6 Sb5 Shg4",
+   "best_line": "Th7 f3 exf3 Lxf3 Kf7 Sf4 g5 Sh3",
+   "best_uci": "h8h7",
+   "ok_refutations": [
+    "c1h6"
+   ],
+   "ok_best": [
+    "h8h7"
+   ],
+   "material": {
+    "played_line": -6,
+    "best_line": -1,
+    "diff": 5
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm h6",
+    "Bauer h5"
+   ],
+   "key_squares": [
+    "h5",
+    "h6"
+   ],
+   "hints": [
+    "Turm auf h6 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1057,
+  "game": "5510369b-bbd5-11f1-a0a2-719ed301000f",
+  "ply": 11,
+  "fen": "r1bqkb1r/1pp2ppp/p1p2n2/4N3/4P3/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 6",
+  "uci": "c8e6",
+  "san": "Le6",
+  "cls": "mistake",
+  "p": {
+   "cp": 40,
+   "mate": null,
+   "pv": [
+    "f6e4",
+    "c3e4",
+    "d8d4",
+    "e1g1",
+    "d4e5",
+    "d2d4",
+    "e5f5",
+    "e4g3"
+   ],
+   "second": 132
+  },
+  "q": {
+   "cp": 155,
+   "mate": null,
+   "pv": [
+    "f2f4",
+    "d8e7",
+    "d2d3",
+    "e8c8",
+    "d1e2",
+    "g7g6",
+    "e1g1",
+    "f6d7"
+   ],
+   "second": 140
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.094,
+   "deep_eval_before": -47,
+   "deep_eval_after": -153,
+   "refutation_uci": "f2f4",
+   "refutation": "f4 Sd7 Sf3 f5 De2 fxe4 Sxe4 De7",
+   "best_line": "Sxe4 Sxe4 Dd5 O-O Dxe5 d4 Dd5 Te1",
+   "best_uci": "f6e4",
+   "ok_refutations": [
+    "f2f4",
+    "d2d3",
+    "e1g1"
+   ],
+   "ok_best": [
+    "f6e4"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 1,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [
+    "Bauer e4"
+   ],
+   "key_squares": [
+    "e4"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1058,
+  "game": "bc9cc716-d078-11f1-8663-2c213b01000f",
+  "ply": 13,
+  "fen": "r1bqkb1r/ppp3pp/2p5/4Np2/3Pn3/8/PPP1QPPP/RNB1K2R b KQkq - 0 7",
+  "uci": "d8h4",
+  "san": "Dh4",
+  "cls": "mistake",
+  "p": {
+   "cp": -100,
+   "mate": null,
+   "pv": [
+    "d8d4"
+   ],
+   "second": -32
+  },
+  "q": {
+   "cp": 54,
+   "mate": null,
+   "pv": [
+    "e1g1",
+    "f8d6",
+    "f2f3",
+    "d6e5",
+    "d4e5",
+    "e4c5",
+    "c1e3",
+    "c5e6"
+   ],
+   "second": 24
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.138,
+   "deep_eval_before": 114,
+   "deep_eval_after": -38,
+   "refutation_uci": "g2g3",
+   "refutation": "g3 Dh3",
+   "best_line": "Dxd4 Sf3 Db4+ Sfd2 De7 O-O Ld7 Te1",
+   "best_uci": "d8d4",
+   "ok_refutations": [
+    "g2g3",
+    "e1g1",
+    "e5d3"
+   ],
+   "ok_best": [
+    "d8d4"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 1,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [
+    "Bauer d4"
+   ],
+   "key_squares": [
+    "d4"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1059,
+  "game": "44898a57-ca68-11f1-a94c-956e4001000f",
+  "ply": 54,
+  "fen": "2k4r/pp3p2/8/2p4p/6P1/1P1P3P/P1P1RK2/8 w - - 0 28",
+  "uci": "f2g3",
+  "san": "Kg3",
+  "cls": "mistake",
+  "p": {
+   "cp": 418,
+   "mate": null,
+   "pv": [
+    "e2e5",
+    "h5g4",
+    "e5c5",
+    "c8d7",
+    "h3g4",
+    "h8h2",
+    "f2g3",
+    "h2d2"
+   ],
+   "second": 394
+  },
+  "q": {
+   "cp": 193,
+   "mate": null,
+   "pv": [
+    "h5g4"
+   ],
+   "second": 282
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.146,
+   "deep_eval_before": 417,
+   "deep_eval_after": 201,
+   "refutation_uci": "h5g4",
+   "refutation": "hxg4 hxg4 Kd7 Th2 Tg8 Kf4 Tg6 Th5",
+   "best_line": "g5 Tg8 Te5 b6 Tf5 Kd8 Txf7 Txg5",
+   "best_uci": "g4g5",
+   "ok_refutations": [
+    "h5g4"
+   ],
+   "ok_best": [
+    "g4g5",
+    "e2e5"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 1,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [
+    "Bauer f7"
+   ],
+   "key_squares": [
+    "f7"
+   ],
+   "hints": [
+    "Bauer auf g4 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1060,
+  "game": "a680d819-a6e1-11f1-8cd6-ece1e601000f",
+  "ply": 38,
+  "fen": "r5r1/p1pq1p2/1b3k1p/5p2/2Q1p3/2PP1NP1/PP3P1P/4RRK1 w - - 2 20",
+  "uci": "f3d4",
+  "san": "Sd4",
+  "cls": "blunder",
+  "p": {
+   "cp": 387,
+   "mate": null,
+   "pv": [
+    "d3e4",
+    "g8g4",
+    "e1d1",
+    "d7e8",
+    "e4e5",
+    "f6g7",
+    "c4d5",
+    "g4e4"
+   ],
+   "second": 73
+  },
+  "q": {
+   "cp": 57,
+   "mate": null,
+   "pv": [
+    "c7c5"
+   ],
+   "second": 139
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.252,
+   "deep_eval_before": 395,
+   "deep_eval_after": 64,
+   "refutation_uci": "c7c5",
+   "refutation": "c5 Sc2 Dxd3 Se3 Dxc4 Sxc4 Lc7 f3",
+   "best_line": "dxe4 De6 Dxe6+ fxe6 Kg2 Tg4 exf5 exf5",
+   "best_uci": "d3e4",
+   "ok_refutations": [
+    "c7c5"
+   ],
+   "ok_best": [
+    "d3e4"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 1,
+    "diff": 2
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer d3"
+   ],
+   "key_squares": [
+    "d3"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)"
+   ]
+  }
+ },
+ {
+  "id": 1061,
+  "game": "b2f3bfca-a49f-11f1-a51b-ebd42201000f",
+  "ply": 41,
+  "fen": "r5k1/pp5p/1bp1Q1p1/3p1P2/3P4/1BP2p1q/PP5P/RN4K1 b - - 2 21",
+  "uci": "g8g7",
+  "san": "Kg7",
+  "cls": "blunder",
+  "p": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "g8h8",
+    "e6e5",
+    "h8g8",
+    "e5g3",
+    "h3h6",
+    "b1a3",
+    "b6c7",
+    "g3c7"
+   ],
+   "second": 5
+  },
+  "q": {
+   "cp": 834,
+   "mate": null,
+   "pv": [
+    "f5f6",
+    "g7h8",
+    "e6h3",
+    "a8f8",
+    "h3e6",
+    "b6d8",
+    "e6c8",
+    "f8f6"
+   ],
+   "second": 177
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.465,
+   "deep_eval_before": 0,
+   "deep_eval_after": -902,
+   "refutation_uci": "f5f6",
+   "refutation": "f6+ Kh8 Dxh3 Tf8 De6 Ld8 Dc8 Txf6",
+   "best_line": "Kh8 De5+ Kg8 De6+",
+   "best_uci": "g8h8",
+   "ok_refutations": [
+    "f5f6"
+   ],
+   "ok_best": [
+    "g8h8",
+    "g8f8"
+   ],
+   "material": {
+    "played_line": -8,
+    "best_line": 0,
+    "diff": 8
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm f7",
+    "Läufer d8"
+   ],
+   "key_squares": [
+    "d8",
+    "f7"
+   ],
+   "hints": [],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1062,
+  "game": "de712bdf-8f6a-11f1-ad0a-18022f01000f",
+  "ply": 38,
+  "fen": "3r2nr/ppk1b2p/n3Bp2/8/3p1PPB/2P5/PP6/RN3RK1 w - - 2 20",
+  "uci": "b1d2",
+  "san": "Sd2",
+  "cls": "mistake",
+  "p": {
+   "cp": 166,
+   "mate": null,
+   "pv": [
+    "c3d4",
+    "c7b8",
+    "b1c3",
+    "a6c7",
+    "e6b3",
+    "h7h5",
+    "g4g5",
+    "f6g5"
+   ],
+   "second": 95
+  },
+  "q": {
+   "cp": -53,
+   "mate": null,
+   "pv": [
+    "d4c3",
+    "d2e4",
+    "a6c5",
+    "e4c5",
+    "e7c5",
+    "h4f2",
+    "c3b2",
+    "a1e1"
+   ],
+   "second": -50
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.232,
+   "deep_eval_before": 187,
+   "deep_eval_after": -73,
+   "refutation_uci": "d4c3",
+   "refutation": "dxc3 Se4 cxb2 Tab1 Sc5 Sxc5 Lxc5+ Lf2",
+   "best_line": "cxd4 f5 Lf2 fxg4 f5 Sf6 Sc3 Sb4",
+   "best_uci": "c3d4",
+   "ok_refutations": [
+    "d4c3",
+    "a6c5"
+   ],
+   "ok_best": [
+    "c3d4"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer c3",
+    "Bauer b2"
+   ],
+   "key_squares": [
+    "b2",
+    "c3"
+   ],
+   "hints": [
+    "Bauer auf c3 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1063,
+  "game": "e03d1b3d-ebcd-11f1-961d-3b335401000f",
+  "ply": 18,
+  "fen": "rn3b1r/pp3kp1/2p1pn1p/8/3q4/3B4/PPP2PPP/R1BQK1NR w KQ - 0 10",
+  "uci": "g1f3",
+  "san": "Sf3",
+  "cls": "blunder",
+  "p": {
+   "cp": 628,
+   "mate": null,
+   "pv": [
+    "d3g6",
+    "f7g6",
+    "d1d4",
+    "g6f7",
+    "g1f3",
+    "b8d7",
+    "d4c4",
+    "f8c5"
+   ],
+   "second": 186
+  },
+  "q": {
+   "cp": 183,
+   "mate": null,
+   "pv": [
+    "d4d5",
+    "c1f4"
+   ],
+   "second": 192
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.219,
+   "deep_eval_before": 651,
+   "deep_eval_after": 227,
+   "refutation_uci": "d4d5",
+   "refutation": "Dd5 O-O Sbd7 Lf4 Lc5 c3 e5 De2",
+   "best_line": "Lg6+ Kxg6 Dxd4 Sbd7 Dd3+ Kf7 Sf3 Lb4+",
+   "best_uci": "d3g6",
+   "ok_refutations": [
+    "d4d5",
+    "d4c5",
+    "d4d6"
+   ],
+   "ok_best": [
+    "d3g6"
+   ],
+   "material": {
+    "played_line": 1,
+    "best_line": 8,
+    "diff": 7
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Dame d4"
+   ],
+   "key_squares": [
+    "d4"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Läufer d3, Springer f3"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1064,
+  "game": "1bb778ad-8f6a-11f1-8f72-ce1c6401000f",
+  "ply": 14,
+  "fen": "r1b1kb1r/pp1pqppp/3n4/2n5/2Q5/8/PPPP1PPP/RNB1KBNR w KQkq - 4 8",
+  "uci": "f1e2",
+  "san": "Le2",
+  "cls": "blunder",
+  "p": {
+   "cp": 70,
+   "mate": null,
+   "pv": [
+    "c4e2",
+    "b7b5"
+   ],
+   "second": -660
+  },
+  "q": {
+   "cp": -654,
+   "mate": null,
+   "pv": [
+    "d6c4",
+    "b1c3",
+    "c4a5",
+    "e1f1",
+    "g7g6",
+    "g1f3",
+    "d7d6"
+   ],
+   "second": -29
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.481,
+   "deep_eval_before": 73,
+   "deep_eval_after": -642,
+   "refutation_uci": "d6c4",
+   "refutation": "Sxc4 Sf3 Sd6 O-O Se6 Te1 Dd8 Ld3",
+   "best_line": "De2",
+   "best_uci": "c4e2",
+   "ok_refutations": [
+    "d6c4"
+   ],
+   "ok_best": [
+    "c4e2"
+   ],
+   "material": {
+    "played_line": -9,
+    "best_line": 0,
+    "diff": 9
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame c4"
+   ],
+   "key_squares": [
+    "c4"
+   ],
+   "hints": [
+    "Dame auf c4 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1065,
+  "game": "107b31a6-ebd0-11f1-9286-75b54501000f",
+  "ply": 46,
+  "fen": "r3r2R/2pk1p2/1p1b4/p5B1/8/3P4/PP2KP2/R7 w - - 4 24",
+  "uci": "e2d2",
+  "san": "Kd2",
+  "cls": "blunder",
+  "p": {
+   "cp": -26,
+   "mate": null,
+   "pv": [
+    "h8e8",
+    "a8e8",
+    "g5e3",
+    "e8h8",
+    "a1c1",
+    "d7e6",
+    "c1c4",
+    "h8h1"
+   ],
+   "second": -560
+  },
+  "q": {
+   "cp": -597,
+   "mate": null,
+   "pv": [
+    "e8h8",
+    "d2e2",
+    "a8e8",
+    "e2f3",
+    "e8g8",
+    "g5f6",
+    "h8h3",
+    "f3e4"
+   ],
+   "second": -584
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.368,
+   "deep_eval_before": -30,
+   "deep_eval_after": -585,
+   "refutation_uci": "e8h8",
+   "refutation": "Txh8 Tc1 b5 Le3 Tag8 Kc2 a4 Kb1",
+   "best_line": "Txe8 Txe8+ Le3 f5 Kf3 Th8 Tg1 a4",
+   "best_uci": "h8e8",
+   "ok_refutations": [
+    "e8h8",
+    "d6b4"
+   ],
+   "ok_best": [
+    "h8e8"
+   ],
+   "material": {
+    "played_line": -6,
+    "best_line": 0,
+    "diff": 6
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm h8",
+    "Bauer b3"
+   ],
+   "key_squares": [
+    "b3",
+    "h8"
+   ],
+   "hints": [
+    "Turm auf h8 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1066,
+  "game": "fcff212b-a84e-11f1-bb1f-e68c2101000f",
+  "ply": 26,
+  "fen": "rn1k1b1r/p3qp1p/5np1/1B2p3/1P1pb3/P1NQ4/2PPNP1P/R1B1K1R1 w Q - 2 14",
+  "uci": "d3c4",
+  "san": "Dc4",
+  "cls": "blunder",
+  "p": {
+   "cp": 499,
+   "mate": null,
+   "pv": [
+    "c3e4",
+    "b8d7",
+    "e4f6",
+    "d7f6",
+    "c2c3",
+    "e7b7",
+    "b5a6",
+    "b7d7"
+   ],
+   "second": -195
+  },
+  "q": {
+   "cp": -179,
+   "mate": null,
+   "pv": [
+    "d4c3",
+    "d2c3",
+    "a7a6",
+    "c1g5",
+    "e4c2",
+    "c4a2",
+    "f8g7",
+    "a2c2"
+   ],
+   "second": -151
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.529,
+   "deep_eval_before": 528,
+   "deep_eval_after": -173,
+   "refutation_uci": "d4c3",
+   "refutation": "dxc3 dxc3 Lxc2 Ta2 a6 Txc2 axb5 Dxb5",
+   "best_line": "Sxe4 Sbd7 Sxf6 Dxf6 Lb2 Ld6 f4 a5",
+   "best_uci": "c3e4",
+   "ok_refutations": [
+    "d4c3"
+   ],
+   "ok_best": [
+    "c3e4"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 4,
+    "diff": 5
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Läufer e4",
+    "Bauer e5"
+   ],
+   "key_squares": [
+    "e4",
+    "e5"
+   ],
+   "hints": [
+    "Springer auf c3 geschlagen (gedeckt)"
+   ],
+   "secondary": [
+    "Außerdem Material verloren: Springer c3"
+   ]
+  }
+ },
+ {
+  "id": 1067,
+  "game": "ed24b8b9-e83a-11f1-af48-6cd56901000f",
+  "ply": 19,
+  "fen": "r1b1kbr1/pp3p1p/1q2pp2/2pp4/3P4/1P2PN2/P1P2PPP/R2QKB1R b KQq - 3 10",
+  "uci": "f8d6",
+  "san": "Ld6",
+  "cls": "mistake",
+  "p": {
+   "cp": -183,
+   "mate": null,
+   "pv": [
+    "c5d4",
+    "d1d4",
+    "f8b4",
+    "e1d1",
+    "b6a5",
+    "a1c1",
+    "b4c3",
+    "d4a4"
+   ],
+   "second": -110
+  },
+  "q": {
+   "cp": -68,
+   "mate": null,
+   "pv": [
+    "a2a3",
+    "c8d7",
+    "g2g3",
+    "a8c8",
+    "d4c5",
+    "b6c5",
+    "c2c4",
+    "c5c7"
+   ],
+   "second": -70
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.097,
+   "deep_eval_before": 176,
+   "deep_eval_after": 65,
+   "refutation_uci": "a2a3",
+   "refutation": "a3 Ld7 g3 cxd4 Dxd4 e5 Dxd5 Lxa3",
+   "best_line": "cxd4 Dxd4 Lb4+ Kd1 Da5 Tb1 e5 Dh4",
+   "best_uci": "c5d4",
+   "ok_refutations": [
+    "a2a3",
+    "c2c3",
+    "d4c5"
+   ],
+   "ok_best": [
+    "c5d4"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 1,
+    "diff": 2
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer d4"
+   ],
+   "key_squares": [
+    "d4"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)"
+   ]
+  }
+ },
+ {
+  "id": 1068,
+  "game": "16bc998d-e5c6-11f1-9085-ab301801000f",
+  "ply": 9,
+  "fen": "r1bqkbnr/pp3ppp/2n1p3/2pp4/3P1B2/2N1PN2/PPP2PPP/R2QKB1R b KQkq - 3 5",
+  "uci": "g8f6",
+  "san": "Sf6",
+  "cls": "mistake",
+  "p": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "a7a6",
+    "f1e2",
+    "g8f6",
+    "e1g1",
+    "f8e7",
+    "d4c5",
+    "e7c5",
+    "c3a4"
+   ],
+   "second": 19
+  },
+  "q": {
+   "cp": 178,
+   "mate": null,
+   "pv": [
+    "c3b5",
+    "e8d7",
+    "f4c7",
+    "d8e7",
+    "c7d6",
+    "e7d8",
+    "d6c5",
+    "d8a5"
+   ],
+   "second": -1
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.184,
+   "deep_eval_before": 2,
+   "deep_eval_after": -207,
+   "refutation_uci": "c3b5",
+   "refutation": "Sb5 Kd7",
+   "best_line": "a6 Le2 Le7 O-O Sf6 dxc5 Lxc5 Ld3",
+   "best_uci": "a7a6",
+   "ok_refutations": [
+    "c3b5"
+   ],
+   "ok_best": [
+    "a7a6",
+    "c5c4",
+    "c5d4"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": [
+    "Eröffnungsphase"
+   ]
+  }
+ },
+ {
+  "id": 1069,
+  "game": "ed122f16-ebd1-11f1-a12c-bed76f01000f",
+  "ply": 109,
+  "fen": "8/3k4/8/2KP4/8/8/8/8 b - - 3 55",
+  "uci": "d7d8",
+  "san": "Kd8",
+  "cls": "blunder",
+  "p": {
+   "cp": 3,
+   "mate": null,
+   "pv": [
+    "d7c7",
+    "d5d6",
+    "c7d8",
+    "c5c4",
+    "d8d7",
+    "c4d5",
+    "d7d8",
+    "d5e5"
+   ],
+   "second": 3440
+  },
+  "q": {
+   "cp": 3445,
+   "mate": null,
+   "pv": [
+    "c5c6",
+    "d8e7",
+    "d5d6",
+    "e7f6",
+    "d6d7",
+    "f6e5",
+    "c6c5",
+    "e5f4"
+   ],
+   "second": 3445
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.498,
+   "deep_eval_before": -2,
+   "deep_eval_after": "M-19",
+   "refutation_uci": "c5d6",
+   "refutation": "Kd6 Kc8 Ke7 Kc7 d6+ Kc6 Ke6 Kc5",
+   "best_line": "Kc7 d6+ Kd7 Kd5 Kd8 Kc6 Kc8 Kb6",
+   "best_uci": "d7c7",
+   "ok_refutations": [
+    "c5d6",
+    "c5c6"
+   ],
+   "ok_best": [
+    "d7c7"
+   ],
+   "material": {
+    "played_line": -8,
+    "best_line": 1,
+    "diff": 9
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [],
+   "key_squares": [
+    "d8"
+   ],
+   "hints": [
+    "Gegner wandelt um auf d8"
+   ],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)",
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1070,
+  "game": "99a85db8-d146-11f1-99a2-8f738e01000f",
+  "ply": 32,
+  "fen": "3rqrk1/ppp2pbp/6p1/3P4/4n1b1/4P1B1/PPB1NRPP/R2Q2K1 w - - 1 17",
+  "uci": "f2f4",
+  "san": "Tf4",
+  "cls": "blunder",
+  "p": {
+   "cp": -165,
+   "mate": null,
+   "pv": [
+    "c2e4",
+    "e8e4",
+    "d1b3",
+    "g4e2",
+    "f2e2",
+    "d8d5",
+    "g3c7",
+    "f8c8"
+   ],
+   "second": -350
+  },
+  "q": {
+   "cp": -529,
+   "mate": null,
+   "pv": [
+    "e4g3",
+    "h2g3",
+    "e8e3",
+    "f4f2",
+    "d8e8",
+    "d1d3",
+    "e3c5",
+    "e2c3"
+   ],
+   "second": -215
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.229,
+   "deep_eval_before": -168,
+   "deep_eval_after": -539,
+   "refutation_uci": "e4g3",
+   "refutation": "Sxg3 hxg3 Dxe3+ Kf1 Txd5 Txg4 Txd1+ Txd1",
+   "best_line": "Lxe4 Dxe4 Dc1 Dxd5 Lxc7 Tc8 Sc3 Dc5",
+   "best_uci": "c2e4",
+   "ok_refutations": [
+    "e4g3"
+   ],
+   "ok_best": [
+    "c2e4"
+   ],
+   "material": {
+    "played_line": -6,
+    "best_line": -1,
+    "diff": 5
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame d1",
+    "Bauer e3",
+    "Bauer d5"
+   ],
+   "key_squares": [
+    "d1",
+    "e3"
+   ],
+   "hints": [
+    "Läufer auf g3 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1071,
+  "game": "bc58b23d-a769-11f1-b6f0-30204801000f",
+  "ply": 71,
+  "fen": "8/8/3p3p/2p3k1/p1P3P1/P4K2/6P1/8 b - - 1 36",
+  "uci": "g5h4",
+  "san": "Kh4",
+  "cls": "blunder",
+  "p": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "g5g6",
+    "f3f4",
+    "g6f6",
+    "f4e4",
+    "f6e6",
+    "g2g3",
+    "e6f6",
+    "e4d5"
+   ],
+   "second": 0
+  },
+  "q": {
+   "cp": 660,
+   "mate": null,
+   "pv": [
+    "f3f4",
+    "h6h5",
+    "g2g3",
+    "h4h3",
+    "g4h5",
+    "h3g2",
+    "h5h6",
+    "g2f1"
+   ],
+   "second": 4
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.475,
+   "deep_eval_before": 0,
+   "deep_eval_after": -3383,
+   "refutation_uci": "f3f4",
+   "refutation": "Kf4 d5 cxd5 h5 g3+ Kh3 gxh5 Kg2",
+   "best_line": "Kg6 Ke4 Kf6 Kd5 Ke7 Kc6 Ke6 Kb5",
+   "best_uci": "g5g6",
+   "ok_refutations": [
+    "f3f4"
+   ],
+   "ok_best": [
+    "g5g6",
+    "g5f6"
+   ],
+   "material": {
+    "played_line": -7,
+    "best_line": 0,
+    "diff": 7
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [
+    "Bauer d5",
+    "Bauer h5",
+    "Bauer c3"
+   ],
+   "key_squares": [
+    "d5",
+    "h5",
+    "h8"
+   ],
+   "hints": [
+    "Gegner wandelt um auf h8"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1072,
+  "game": "05bf730e-a76e-11f1-bb1f-e68c2101000f",
+  "ply": 20,
+  "fen": "2kr2nr/ppp3pp/1qp2p2/2b1p3/4P3/2PPBQ1P/PP3PP1/RN3RK1 w - - 3 11",
+  "uci": "f3g3",
+  "san": "Dg3",
+  "cls": "blunder",
+  "p": {
+   "cp": 79,
+   "mate": null,
+   "pv": [
+    "e3c1",
+    "c5f8",
+    "a2a4",
+    "c6c5",
+    "a4a5",
+    "b6e6",
+    "a5a6",
+    "b7b6"
+   ],
+   "second": 60
+  },
+  "q": {
+   "cp": -195,
+   "mate": null,
+   "pv": [
+    "c5e3"
+   ],
+   "second": 13
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.275,
+   "deep_eval_before": 86,
+   "deep_eval_after": -225,
+   "refutation_uci": "c5e3",
+   "refutation": "Lxe3 Dxe3 Dxe3 fxe3 Txd3 Kf2 Sh6 Ke2",
+   "best_line": "Lc1 Lf8 Sd2 c5 Td1 Kb8 Sc4 Dc6",
+   "best_uci": "e3c1",
+   "ok_refutations": [
+    "c5e3"
+   ],
+   "ok_best": [
+    "e3c1",
+    "f3g4",
+    "b1d2"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer d3"
+   ],
+   "key_squares": [
+    "d3"
+   ],
+   "hints": [
+    "Läufer auf e3 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1073,
+  "game": "487bbc39-b1ed-11f1-856c-7c639201000f",
+  "ply": 31,
+  "fen": "3r2nr/pk4pp/1np1p3/3pPpq1/R2P4/2P2B2/2P2PPP/1Q3RK1 b - - 0 16",
+  "uci": "g8h6",
+  "san": "Sh6",
+  "cls": "blunder",
+  "p": {
+   "cp": -68,
+   "mate": null,
+   "pv": [
+    "g8e7"
+   ],
+   "second": -45
+  },
+  "q": {
+   "cp": 189,
+   "mate": null,
+   "pv": [
+    "c3c4"
+   ],
+   "second": 93
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.373,
+   "deep_eval_before": 192,
+   "deep_eval_after": -235,
+   "refutation_uci": "c3c4",
+   "refutation": "c4 De7 c5 Ta8 Db2 Sf7 Le2 Thb8",
+   "best_line": "Tb8 Ta3 De7 Da2 Ka8 Ta1 Tb7 Le2",
+   "best_uci": "d8b8",
+   "ok_refutations": [
+    "c3c4"
+   ],
+   "ok_best": [
+    "d8b8"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1074,
+  "game": "1bd90a0d-d3eb-11f1-88d4-fc890901000f",
+  "ply": 13,
+  "fen": "rnbqkb1r/pp2p1pp/2p2n2/6N1/3Pp3/2N5/PPP3PP/R1BQKB1R b KQkq - 1 7",
+  "uci": "c6c5",
+  "san": "c5",
+  "cls": "mistake",
+  "p": {
+   "cp": 60,
+   "mate": null,
+   "pv": [
+    "e7e5",
+    "d4e5",
+    "d8d1",
+    "c3d1",
+    "f6g4",
+    "g5e4",
+    "c8e6",
+    "e4d6"
+   ],
+   "second": 129
+  },
+  "q": {
+   "cp": 223,
+   "mate": null,
+   "pv": [
+    "f1c4",
+    "d8d4",
+    "c4f7",
+    "e8d8",
+    "c1e3",
+    "d4d1",
+    "a1d1",
+    "c8d7"
+   ],
+   "second": 208
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.118,
+   "deep_eval_before": -93,
+   "deep_eval_after": -234,
+   "refutation_uci": "f1c4",
+   "refutation": "Lc4 Dxd4 Lf7+ Kd8 Lf4 Sc6 Sb5 Dxd1+",
+   "best_line": "e5 dxe5",
+   "best_uci": "e7e5",
+   "ok_refutations": [
+    "f1c4",
+    "d4d5"
+   ],
+   "ok_best": [
+    "e7e5",
+    "b8a6"
+   ],
+   "material": {
+    "played_line": 3,
+    "best_line": 0,
+    "diff": -3
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König",
+    "Eröffnungsphase"
+   ]
+  }
+ },
+ {
+  "id": 1075,
+  "game": "dcce8e7e-cabd-11f1-9b96-a32c6c01000f",
+  "ply": 60,
+  "fen": "8/p6p/1p1k2p1/4Rp2/N4P2/PP3KP1/8/7r w - - 3 31",
+  "uci": "e5e8",
+  "san": "Te8",
+  "cls": "mistake",
+  "p": {
+   "cp": 374,
+   "mate": null,
+   "pv": [
+    "a4b2",
+    "h1a1",
+    "a3a4",
+    "a1c1",
+    "b2c4",
+    "d6c6",
+    "e5e3",
+    "c6c5"
+   ],
+   "second": 368
+  },
+  "q": {
+   "cp": 202,
+   "mate": null,
+   "pv": [
+    "h1a1",
+    "a4c3",
+    "a1a3",
+    "c3b5",
+    "d6d7",
+    "e8e3",
+    "a3a1",
+    "e3c3"
+   ],
+   "second": 252
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.124,
+   "deep_eval_before": 405,
+   "deep_eval_after": 220,
+   "refutation_uci": "h1a1",
+   "refutation": "Ta1 Sb2 Txa3 Sc4+ Kd7 Te3 Ta1 Tc3",
+   "best_line": "Sc3 Ta1 Sb5+ Kd7 a4 a6 Sd4 Kd6",
+   "best_uci": "a4c3",
+   "ok_refutations": [
+    "h1a1"
+   ],
+   "ok_best": [
+    "a4c3",
+    "a4b2",
+    "e5e3"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer a3"
+   ],
+   "key_squares": [
+    "a3"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1076,
+  "game": "172ec0e5-a6fe-11f1-9f37-3022bd01000f",
+  "ply": 28,
+  "fen": "r2qk2r/2p2p2/p2bb2p/1pp5/6P1/3P3P/PPPN1P2/RN1Q1RK1 w kq - 1 15",
+  "uci": "b1c3",
+  "san": "Sc3",
+  "cls": "mistake",
+  "p": {
+   "cp": 12,
+   "mate": null,
+   "pv": [
+    "d2e4",
+    "h6h5",
+    "g4g5",
+    "d6f4",
+    "d1f3",
+    "f4g5",
+    "e4c5",
+    "d8d5"
+   ],
+   "second": -77
+  },
+  "q": {
+   "cp": -183,
+   "mate": null,
+   "pv": [
+    "h6h5"
+   ],
+   "second": -19
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.192,
+   "deep_eval_before": 17,
+   "deep_eval_after": -200,
+   "refutation_uci": "h6h5",
+   "refutation": "h5 Te1 hxg4 Dxg4 Kd7 Txe6 fxe6 Kf1",
+   "best_line": "Se4 h5 g5 f5 Sxd6+ Dxd6 Df3 O-O-O",
+   "best_uci": "d2e4",
+   "ok_refutations": [
+    "h6h5"
+   ],
+   "ok_best": [
+    "d2e4"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 1,
+    "diff": 3
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm e6"
+   ],
+   "key_squares": [
+    "e6"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)"
+   ]
+  }
+ },
+ {
+  "id": 1077,
+  "game": "d7ae44d5-b82c-11f1-a095-e68c2101000f",
+  "ply": 33,
+  "fen": "r1b1k2r/p2q2p1/n1pbpp1p/1p6/1P1PR1P1/P1N2N2/1BPQ2KP/R7 b kq - 0 17",
+  "uci": "f6f5",
+  "san": "f5",
+  "cls": "blunder",
+  "p": {
+   "cp": -250,
+   "mate": null,
+   "pv": [
+    "a6c7",
+    "e4e2",
+    "e8g8",
+    "f3h4",
+    "a7a5",
+    "h4g6",
+    "f8e8",
+    "a1f1"
+   ],
+   "second": -237
+  },
+  "q": {
+   "cp": 11,
+   "mate": null,
+   "pv": [
+    "e4e6",
+    "d7e6"
+   ],
+   "second": -4
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.219,
+   "deep_eval_before": 255,
+   "deep_eval_after": 0,
+   "refutation_uci": "g4f5",
+   "refutation": "gxf5 O-O",
+   "best_line": "Sc7 Te2 O-O Se4 Sd5 Kh1 a5 Sc5",
+   "best_uci": "a6c7",
+   "ok_refutations": [
+    "g4f5",
+    "e4e6"
+   ],
+   "ok_best": [
+    "a6c7",
+    "e8g8"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer f5"
+   ],
+   "key_squares": [
+    "f5"
+   ],
+   "hints": [
+    "Bauer auf f5 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1078,
+  "game": "246e67b1-f21b-11f1-ac27-aeef6201000f",
+  "ply": 23,
+  "fen": "2kr3r/pp3ppp/2bbpq2/3p4/P2P4/2N2N2/1PP2PPP/R2Q1RK1 b - - 0 12",
+  "uci": "a7a5",
+  "san": "a5",
+  "cls": "mistake",
+  "p": {
+   "cp": -37,
+   "mate": null,
+   "pv": [
+    "a7a6",
+    "c3e2"
+   ],
+   "second": -9
+  },
+  "q": {
+   "cp": 76,
+   "mate": null,
+   "pv": [
+    "d1e2"
+   ],
+   "second": 64
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.101,
+   "deep_eval_before": 21,
+   "deep_eval_after": -90,
+   "refutation_uci": "d1e2",
+   "refutation": "De2 Kd7 Sb5 Lb8 Se5+ Ke7 Tfe1 Lxe5",
+   "best_line": "a6 Se2 h5 Dd3 Le8 Tfb1 Kb8 b4",
+   "best_uci": "a7a6",
+   "ok_refutations": [
+    "d1e2",
+    "f1e1",
+    "c3b5"
+   ],
+   "ok_best": [
+    "a7a6",
+    "f6e7",
+    "f6h6"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": [
+    "Eröffnungsphase"
+   ]
+  }
+ },
+ {
+  "id": 1079,
+  "game": "c9cf2f5c-b1ed-11f1-8cd6-ece1e601000f",
+  "ply": 51,
+  "fen": "1r3k2/1P2nb2/5p2/2Q1p3/2P1P1P1/2Nq1P2/PP5r/3R2K1 b - - 4 26",
+  "uci": "d3e2",
+  "san": "De2",
+  "cls": "blunder",
+  "p": {
+   "cp": -9994,
+   "mate": -6,
+   "pv": [
+    "d3c2",
+    "c5c8",
+    "e7c8",
+    "b7c8q",
+    "b8c8",
+    "d1d2",
+    "c2d2",
+    "c3e2"
+   ],
+   "second": -504
+  },
+  "q": {
+   "cp": 587,
+   "mate": null,
+   "pv": [
+    "c3e2",
+    "b8b7",
+    "d1d8",
+    "f8g7",
+    "g1h2",
+    "e7g6",
+    "c5a3",
+    "f7e6"
+   ],
+   "second": -111
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.927,
+   "deep_eval_before": "M6",
+   "deep_eval_after": -690,
+   "refutation_uci": "c3e2",
+   "refutation": "Sxe2 Txb7 Kxh2 Le6 g5 Kg7 Sd4 Lxc4",
+   "best_line": "Dc2 Dc8+ Kg7 Df8+ Txf8 Td2 Dxd2 Se2",
+   "best_uci": "d3c2",
+   "ok_refutations": [
+    "c3e2"
+   ],
+   "ok_best": [
+    "d3c2"
+   ],
+   "material": {
+    "played_line": -9,
+    "best_line": 17,
+    "diff": 26
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Dame f8",
+    "Turm d2",
+    "Springer e2"
+   ],
+   "key_squares": [
+    "d2",
+    "f8"
+   ],
+   "hints": [
+    "Dame auf e2 geschlagen (gedeckt)"
+   ],
+   "secondary": [
+    "Außerdem Material verloren: Dame e2, Turm h2"
+   ]
+  }
+ },
+ {
+  "id": 1080,
+  "game": "cc22316b-f170-11f1-9cd8-c2087401000f",
+  "ply": 36,
+  "fen": "5rk1/p1q2ppp/Bp2pn2/4b3/b7/P1NP1Q2/1r2NPPP/R3K2R w - - 6 19",
+  "uci": "c3a4",
+  "san": "Sxa4",
+  "cls": "mistake",
+  "p": {
+   "cp": -329,
+   "mate": null,
+   "pv": [
+    "d3d4",
+    "a4c6",
+    "f3d3",
+    "e5d6",
+    "c3b5",
+    "b2b5",
+    "a6b5",
+    "c6g2"
+   ],
+   "second": -522
+  },
+  "q": {
+   "cp": -551,
+   "mate": null,
+   "pv": [
+    "b2e2",
+    "e1e2",
+    "c7c2",
+    "e2e1",
+    "c2a4",
+    "a1c1",
+    "a4a5",
+    "e1f1"
+   ],
+   "second": -118
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.113,
+   "deep_eval_before": -345,
+   "deep_eval_after": -578,
+   "refutation_uci": "b2e2",
+   "refutation": "Txe2+ Kxe2 Dc2+ Ke1 Dxa4 Ta2 Dxa6 Ke2",
+   "best_line": "d4 Lc6 Dh3 Lxd4 Sxd4 Lxg2 Dg3 Dxg3",
+   "best_uci": "d3d4",
+   "ok_refutations": [
+    "b2e2"
+   ],
+   "ok_best": [
+    "d3d4"
+   ],
+   "material": {
+    "played_line": -8,
+    "best_line": -2,
+    "diff": 6
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame f6",
+    "Springer e2",
+    "Bauer a4"
+   ],
+   "key_squares": [
+    "e2",
+    "f6"
+   ],
+   "hints": [
+    "Springer auf e2 geschlagen (gedeckt)",
+    "Schlag war schon vor dem Zug möglich (Drohung übersehen?)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1081,
+  "game": "a30a4bb4-b445-11f1-b6f0-30204801000f",
+  "ply": 40,
+  "fen": "3r1rk1/1p1n1pbp/p2B2p1/3Q2P1/8/8/PPP2q1P/2K1R2R w - - 0 21",
+  "uci": "e1f1",
+  "san": "Tef1",
+  "cls": "mistake",
+  "p": {
+   "cp": -225,
+   "mate": null,
+   "pv": [
+    "d6f8",
+    "d8c8",
+    "c2c3",
+    "f2f4",
+    "c1b1",
+    "d7f8",
+    "e1e7",
+    "c8c7"
+   ],
+   "second": -360
+  },
+  "q": {
+   "cp": -548,
+   "mate": null,
+   "pv": [
+    "f2e3",
+    "c1b1",
+    "e3b6",
+    "b2b3",
+    "d7e5",
+    "d6f8",
+    "d8d5",
+    "f8g7"
+   ],
+   "second": -444
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.191,
+   "deep_eval_before": -225,
+   "deep_eval_after": -559,
+   "refutation_uci": "f2e3",
+   "refutation": "De3+ Kb1 Db6 b4 Se5 Td1 Sc4 Dxc4",
+   "best_line": "Lxf8 Tc8 c3 Df4+ Kb1 Sxf8 Te7 Tc7",
+   "best_uci": "d6f8",
+   "ok_refutations": [
+    "f2e3"
+   ],
+   "ok_best": [
+    "d6f8"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 2,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm f8"
+   ],
+   "key_squares": [
+    "f8"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1082,
+  "game": "3e3439b2-d143-11f1-9627-e74fba01000f",
+  "ply": 90,
+  "fen": "1k6/2RK4/8/p1P5/8/8/r7/8 w - - 0 46",
+  "uci": "c5c6",
+  "san": "c6",
+  "cls": "blunder",
+  "p": {
+   "cp": 0,
+   "mate": null,
+   "pv": [
+    "c7c8",
+    "b8a7",
+    "c5c6",
+    "a2d2",
+    "d7c7",
+    "d2h2",
+    "c8f8",
+    "a5a4"
+   ],
+   "second": 0
+  },
+  "q": {
+   "cp": -1029,
+   "mate": null,
+   "pv": [
+    "a2d2",
+    "d7e6"
+   ],
+   "second": 5
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.5,
+   "deep_eval_before": 0,
+   "deep_eval_after": "M-19",
+   "refutation_uci": "a2d2",
+   "refutation": "Td2+ Ke6 Kxc7 Kf5 a4 Ke4 a3 Ke3",
+   "best_line": "Kc6 a4 Tb7+ Kc8 Tf7 Kb8 Tb7+",
+   "best_uci": "d7c6",
+   "ok_refutations": [
+    "a2d2"
+   ],
+   "ok_best": [
+    "d7c6",
+    "c7c8",
+    "c7c6"
+   ],
+   "material": {
+    "played_line": -14,
+    "best_line": 0,
+    "diff": 14
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [
+    "Turm c7",
+    "Bauer c6"
+   ],
+   "key_squares": [
+    "a1",
+    "c6",
+    "c7"
+   ],
+   "hints": [
+    "Gegner wandelt um auf a1"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1083,
+  "game": "ca73de1d-f173-11f1-ac27-aeef6201000f",
+  "ply": 71,
+  "fen": "8/7R/p1R5/3K1pk1/4n3/4P2P/P1r3P1/8 b - - 12 36",
+  "uci": "c2c6",
+  "san": "Txc6",
+  "cls": "mistake",
+  "p": {
+   "cp": 204,
+   "mate": null,
+   "pv": [
+    "e4f6",
+    "c6f6",
+    "g5f6",
+    "h7h6",
+    "f6g7",
+    "h6a6",
+    "c2g2",
+    "d5e5"
+   ],
+   "second": 477
+  },
+  "q": {
+   "cp": 529,
+   "mate": null,
+   "pv": [
+    "d5c6",
+    "e4c3",
+    "h7h8",
+    "a6a5",
+    "c6c5",
+    "c3a2",
+    "c5d6",
+    "a2b4"
+   ],
+   "second": 18
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.16,
+   "deep_eval_before": -282,
+   "deep_eval_after": -592,
+   "refutation_uci": "d5c6",
+   "refutation": "Kxc6 Sf2 Td7 Kh4 a4 Se4 a5 Kg3",
+   "best_line": "Sf6+ Txf6 Kxf6 Th6+ Kf7 Txa6 Txg2 Ke5",
+   "best_uci": "e4f6",
+   "ok_refutations": [
+    "d5c6"
+   ],
+   "ok_best": [
+    "e4f6"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 2,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm f6"
+   ],
+   "key_squares": [
+    "f6"
+   ],
+   "hints": [
+    "Turm auf c6 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1084,
+  "game": "0c9ccd2b-f21a-11f1-87cf-51212801000f",
+  "ply": 66,
+  "fen": "r2k2r1/p7/7p/3P2p1/2P5/4pP2/PBn3PP/3R2K1 w - - 0 34",
+  "uci": "d1d2",
+  "san": "Td2",
+  "cls": "mistake",
+  "p": {
+   "cp": -434,
+   "mate": null,
+   "pv": [
+    "d1c1",
+    "e3e2",
+    "b2c3",
+    "e2e1q",
+    "c3e1",
+    "c2e1",
+    "c1e1",
+    "g8e8"
+   ],
+   "second": -445
+  },
+  "q": {
+   "cp": -1025,
+   "mate": null,
+   "pv": [
+    "e3d2",
+    "b2f6",
+    "d8d7",
+    "f6c3",
+    "d2d1q",
+    "g1f2",
+    "c2a3",
+    "f2g3"
+   ],
+   "second": -519
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.143,
+   "deep_eval_before": -486,
+   "deep_eval_after": "M-13",
+   "refutation_uci": "e3d2",
+   "refutation": "exd2 Kf2 d1=D Lf6+ Kd7 Lc3 Dd3 La5",
+   "best_line": "Tc1 e2",
+   "best_uci": "d1c1",
+   "ok_refutations": [
+    "e3d2"
+   ],
+   "ok_best": [
+    "d1c1",
+    "b2f6",
+    "g1f1"
+   ],
+   "material": {
+    "played_line": -14,
+    "best_line": 0,
+    "diff": 14
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [
+    "Turm d2",
+    "Bauer c4"
+   ],
+   "key_squares": [
+    "c4",
+    "d1",
+    "d2"
+   ],
+   "hints": [
+    "Turm auf d2 ungedeckt",
+    "Gegner wandelt um auf d1"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1085,
+  "game": "dd32cb53-b446-11f1-b6f0-30204801000f",
+  "ply": 59,
+  "fen": "3r2k1/4R1pp/5p2/pp1r4/3n4/6B1/P5PP/5RK1 b - - 1 30",
+  "uci": "d4e2",
+  "san": "Se2+",
+  "cls": "blunder",
+  "p": {
+   "cp": -403,
+   "mate": null,
+   "pv": [
+    "a5a4",
+    "g3e1",
+    "d5d7",
+    "e7e4",
+    "g8f7",
+    "a2a3",
+    "d4c6",
+    "e1f2"
+   ],
+   "second": -394
+  },
+  "q": {
+   "cp": 185,
+   "mate": null,
+   "pv": [
+    "e7e2",
+    "b5b4",
+    "e2b2",
+    "d5d2",
+    "f1b1",
+    "d2b2",
+    "b1b2",
+    "d8d1"
+   ],
+   "second": -462
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.465,
+   "deep_eval_before": 428,
+   "deep_eval_after": -152,
+   "refutation_uci": "e7e2",
+   "refutation": "Txe2 b4 Le1 Tb5 Tb2 Td3 Tf4 Kf7",
+   "best_line": "b4 Lc7 Tc8 Lb6 Sc6 Tb7 Se5 Lc7",
+   "best_uci": "b5b4",
+   "ok_refutations": [
+    "e7e2"
+   ],
+   "ok_best": [
+    "b5b4",
+    "d4f5",
+    "d8c8"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": 0,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Springer e2"
+   ],
+   "key_squares": [
+    "e2"
+   ],
+   "hints": [
+    "Springer auf e2 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1086,
+  "game": "b8da1008-e5c6-11f1-af48-6cd56901000f",
+  "ply": 20,
+  "fen": "r2qk1nr/pp4pp/2n5/2b2b2/3pp3/1B3N2/PP1PQP1P/RNB1K2R w KQkq - 0 11",
+  "uci": "f3g5",
+  "san": "Sg5",
+  "cls": "mistake",
+  "p": {
+   "cp": -318,
+   "mate": null,
+   "pv": [
+    "d2d3",
+    "d8e7"
+   ],
+   "second": -308
+  },
+  "q": {
+   "cp": -694,
+   "mate": null,
+   "pv": [
+    "d8g5",
+    "e2b5",
+    "g5g2",
+    "b5f1",
+    "g2f1",
+    "e1f1",
+    "f5h3",
+    "f1e2"
+   ],
+   "second": -551
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.138,
+   "deep_eval_before": -363,
+   "deep_eval_after": -704,
+   "refutation_uci": "d8g5",
+   "refutation": "Dxg5 h4 Dg2 Df1 Dxf1+ Kxf1 Sf6 d3",
+   "best_line": "Db5 exf3",
+   "best_uci": "e2b5",
+   "ok_refutations": [
+    "d8g5"
+   ],
+   "ok_best": [
+    "e2b5",
+    "d2d3"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": 0,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Springer g5"
+   ],
+   "key_squares": [
+    "g5"
+   ],
+   "hints": [
+    "Springer auf g5 ungedeckt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1087,
+  "game": "facc09a6-a84d-11f1-bbdf-8eeeee01000f",
+  "ply": 25,
+  "fen": "r2qk1nr/pp4pp/2np1N2/2p2p2/2P1P3/P4N2/1BP2PPP/R2QK2R b KQkq - 0 13",
+  "uci": "g7f6",
+  "san": "gxf6",
+  "cls": "mistake",
+  "p": {
+   "cp": 46,
+   "mate": null,
+   "pv": [
+    "g8f6",
+    "e4f5",
+    "d8e7",
+    "d1e2",
+    "e8g8",
+    "e2e7",
+    "c6e7",
+    "f3h4"
+   ],
+   "second": 217
+  },
+  "q": {
+   "cp": 259,
+   "mate": null,
+   "pv": [
+    "e1g1",
+    "f5f4",
+    "f3g5",
+    "d8e7",
+    "d1h5",
+    "e8f8",
+    "g5h3",
+    "e7e4"
+   ],
+   "second": 231
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.186,
+   "deep_eval_before": -42,
+   "deep_eval_after": -263,
+   "refutation_uci": "f3g5",
+   "refutation": "Sg5 Da5+ Kf1 Da4 Dh5+ Kd7 Df7+ Sge7",
+   "best_line": "Sxf6 exf5 De7+ De2 O-O Dxe7 Sxe7 Lxf6",
+   "best_uci": "g8f6",
+   "ok_refutations": [
+    "f3g5",
+    "e1g1",
+    "f3d2"
+   ],
+   "ok_best": [
+    "g8f6"
+   ],
+   "material": {
+    "played_line": 1,
+    "best_line": 3,
+    "diff": 2
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Springer f6"
+   ],
+   "key_squares": [
+    "f6"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Material verloren: Turm h8"
+   ]
+  }
+ },
+ {
+  "id": 1088,
+  "game": "febc03cb-e5e2-11f1-9d71-2a021301000f",
+  "ply": 25,
+  "fen": "r2qk2r/pp3pp1/2n2b1p/4p3/3PP3/5P2/PP1QN2P/R3KB1R b KQkq - 0 13",
+  "uci": "e5d4",
+  "san": "exd4",
+  "cls": "mistake",
+  "p": {
+   "cp": -353,
+   "mate": null,
+   "pv": [
+    "f6h4",
+    "e1d1",
+    "d8f6",
+    "d4d5",
+    "f6f3",
+    "h1g1",
+    "a8d8",
+    "a2a4"
+   ],
+   "second": -265
+  },
+  "q": {
+   "cp": -111,
+   "mate": null,
+   "pv": [
+    "e1c1",
+    "d8c7",
+    "c1b1",
+    "e8c8",
+    "h2h4",
+    "f6e5",
+    "a2a3",
+    "c8b8"
+   ],
+   "second": -184
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.207,
+   "deep_eval_before": 369,
+   "deep_eval_after": 97,
+   "refutation_uci": "e1c1",
+   "refutation": "O-O-O Dc7 Kb1 O-O-O h4 Le5 f4 d3",
+   "best_line": "Lh4+ Kd1 Df6 f4 Td8 d5 exf4 Dc3",
+   "best_uci": "f6h4",
+   "ok_refutations": [
+    "e1c1"
+   ],
+   "ok_best": [
+    "f6h4"
+   ],
+   "material": {
+    "played_line": 1,
+    "best_line": 1,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1089,
+  "game": "cca5d454-9027-11f1-900b-3875ea01000f",
+  "ply": 10,
+  "fen": "rnbqkbnr/p4ppp/1p2p3/2p5/3PP3/2N5/PPP3PP/R1BQKBNR w KQkq - 0 6",
+  "uci": "d4c5",
+  "san": "dxc5",
+  "cls": "mistake",
+  "p": {
+   "cp": 175,
+   "mate": null,
+   "pv": [
+    "d4d5"
+   ],
+   "second": 148
+  },
+  "q": {
+   "cp": -33,
+   "mate": null,
+   "pv": [
+    "d8d1",
+    "e1d1",
+    "f8c5",
+    "f1b5",
+    "c8d7",
+    "g1f3",
+    "g8f6",
+    "d1e2"
+   ],
+   "second": 60
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.185,
+   "deep_eval_before": 175,
+   "deep_eval_after": -32,
+   "refutation_uci": "d8d1",
+   "refutation": "Dxd1+ Kxd1 Lxc5 Sf3 Lb7 Lb5+ Sc6 Ke2",
+   "best_line": "d5 a6 De2 e5 Sf3 Sd7 a4 Sgf6",
+   "best_uci": "d4d5",
+   "ok_refutations": [
+    "d8d1"
+   ],
+   "ok_best": [
+    "d4d5",
+    "c1f4",
+    "f1b5"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 1,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [
+    "Bauer c4"
+   ],
+   "key_squares": [
+    "c4"
+   ],
+   "hints": [
+    "Dame auf d1 geschlagen (gedeckt)",
+    "Doppelangriff/Gabel auf Läufer c1, König e1"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1090,
+  "game": "43614b67-8f3e-11f1-a6a3-48669c01000f",
+  "ply": 14,
+  "fen": "r1bNk2r/pppp2pp/2n5/2b1p3/2B5/2N5/PPPP2PP/R1BnK2R w KQkq - 0 8",
+  "uci": "d8f7",
+  "san": "Sf7",
+  "cls": "mistake",
+  "p": {
+   "cp": 10,
+   "mate": null,
+   "pv": [
+    "d8c6",
+    "d1c3",
+    "c6e5",
+    "c3e4",
+    "c2c3",
+    "c5f2",
+    "e1e2",
+    "d7d6"
+   ],
+   "second": -23
+  },
+  "q": {
+   "cp": -193,
+   "mate": null,
+   "pv": [
+    "d1c3",
+    "d2c3",
+    "h8f8",
+    "b2b4",
+    "c5e7",
+    "e1g1",
+    "h7h6",
+    "c1d2"
+   ],
+   "second": -38
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.171,
+   "deep_eval_before": 14,
+   "deep_eval_after": -178,
+   "refutation_uci": "d1c3",
+   "refutation": "Sxc3 bxc3",
+   "best_line": "Sxc6 Sxc3 Sxe5 Se4 d3 Sf6 c3 d5",
+   "best_uci": "d8c6",
+   "ok_refutations": [
+    "d1c3"
+   ],
+   "ok_best": [
+    "d8c6",
+    "c3e4"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 1,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [
+    "Bauer e5"
+   ],
+   "key_squares": [
+    "e5"
+   ],
+   "hints": [
+    "Springer auf c3 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1091,
+  "game": "7553458b-e5c7-11f1-90fa-d9e74401000f",
+  "ply": 47,
+  "fen": "2rr2k1/5p2/p3p1pp/1b1n4/4pP2/P3B2N/2P2KPP/1R1R4 b - - 3 24",
+  "uci": "d5c3",
+  "san": "Sc3",
+  "cls": "mistake",
+  "p": {
+   "cp": -526,
+   "mate": null,
+   "pv": [
+    "c8c2",
+    "f2g1",
+    "d8c8",
+    "d1e1",
+    "d5e3",
+    "e1e3",
+    "c2c1",
+    "b1c1"
+   ],
+   "second": -501
+  },
+  "q": {
+   "cp": -320,
+   "mate": null,
+   "pv": [
+    "d1d8",
+    "c8d8",
+    "b1b3",
+    "c3d5",
+    "e3d4",
+    "d8c8",
+    "c2c3",
+    "f7f6"
+   ],
+   "second": -582
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.093,
+   "deep_eval_before": 566,
+   "deep_eval_after": 371,
+   "refutation_uci": "d1d8",
+   "refutation": "Txd8+ Txd8 Tb3 Tc8 Ld4 Sd5 c3 f6",
+   "best_line": "Txc2+ Kg1 Tdc8 Ld4 e3 La7 Sc3 Lxe3",
+   "best_uci": "c8c2",
+   "ok_refutations": [
+    "d1d8"
+   ],
+   "ok_best": [
+    "c8c2"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 3,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Läufer e3"
+   ],
+   "key_squares": [
+    "e3"
+   ],
+   "hints": [
+    "Turm auf d8 geschlagen (gedeckt)",
+    "Doppelangriff/Gabel auf Turm c8, König g8"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1092,
+  "game": "b1085374-9ce6-11f1-8079-ed9c2101000f",
+  "ply": 37,
+  "fen": "r5r1/p1n1k1pp/8/1pNb2R1/4p3/PN6/1PP2P1P/3RK3 b - - 1 19",
+  "uci": "h7h6",
+  "san": "h6",
+  "cls": "blunder",
+  "p": {
+   "cp": 91,
+   "mate": null,
+   "pv": [
+    "a8d8"
+   ],
+   "second": 219
+  },
+  "q": {
+   "cp": 372,
+   "mate": null,
+   "pv": [
+    "g5d5",
+    "c7d5",
+    "d1d5",
+    "g8d8",
+    "d5h5",
+    "d8e8",
+    "b3d4",
+    "e7f7"
+   ],
+   "second": 353
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.2,
+   "deep_eval_before": -91,
+   "deep_eval_after": -348,
+   "refutation_uci": "d1d5",
+   "refutation": "Tdxd5 hxg5 Td7+ Kf6 Txc7 Tae8 Sd4 Th8",
+   "best_line": "Tad8 Sd4 h6 Th5 La8 Sf5+ Kf6 Td6+",
+   "best_uci": "a8d8",
+   "ok_refutations": [
+    "d1d5",
+    "g5d5"
+   ],
+   "ok_best": [
+    "a8d8"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": -1,
+    "diff": -1
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [
+    "Läufer auf d5 geschlagen (gedeckt)"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1093,
+  "game": "876883e9-f174-11f1-87cf-51212801000f",
+  "ply": 4,
+  "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+  "uci": "f3h4",
+  "san": "Sh4",
+  "cls": "blunder",
+  "p": {
+   "cp": -94,
+   "mate": null,
+   "pv": [
+    "f3g5",
+    "e7e5"
+   ],
+   "second": -108
+  },
+  "q": {
+   "cp": -399,
+   "mate": null,
+   "pv": [
+    "g7g5",
+    "d2d4",
+    "g5h4",
+    "b1c3",
+    "f8g7",
+    "d1h5",
+    "d8d4",
+    "c3b5"
+   ],
+   "second": -230
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.241,
+   "deep_eval_before": -85,
+   "deep_eval_after": -410,
+   "refutation_uci": "g7g5",
+   "refutation": "g5 Dh5 h6 Lc4 e6 d3 Sf6 De2",
+   "best_line": "Sg5 e5",
+   "best_uci": "f3g5",
+   "ok_refutations": [
+    "g7g5"
+   ],
+   "ok_best": [
+    "f3g5",
+    "f3e5"
+   ],
+   "material": {
+    "played_line": -3,
+    "best_line": 0,
+    "diff": 3
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Springer h4"
+   ],
+   "key_squares": [
+    "h4"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1094,
+  "game": "7449bdad-a202-11f1-bbdf-8eeeee01000f",
+  "ply": 40,
+  "fen": "5rk1/p4p1p/8/nB2p1p1/3P2q1/2P1P3/PP2K2P/R2Q1R2 w - - 2 21",
+  "uci": "f1f3",
+  "san": "Tf3",
+  "cls": "mistake",
+  "p": {
+   "cp": 580,
+   "mate": null,
+   "pv": [
+    "e2e1",
+    "g4d1",
+    "a1d1",
+    "f8b8",
+    "b5e2",
+    "b8b2",
+    "f1g1",
+    "e5d4"
+   ],
+   "second": 563
+  },
+  "q": {
+   "cp": 335,
+   "mate": null,
+   "pv": [
+    "e5e4",
+    "e2f2",
+    "e4f3",
+    "d1f3",
+    "g4e6",
+    "a1g1",
+    "h7h6",
+    "b2b3"
+   ],
+   "second": 454
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.118,
+   "deep_eval_before": 592,
+   "deep_eval_after": 345,
+   "refutation_uci": "e5e4",
+   "refutation": "e4 Kf2 exf3 Dxf3 De6 b3 f5 Tg1",
+   "best_line": "Ke1 Dh3 De2 Tb8 dxe5 a6 Ld3 Dh4+",
+   "best_uci": "e2e1",
+   "ok_refutations": [
+    "e5e4"
+   ],
+   "ok_best": [
+    "e2e1",
+    "e2d2",
+    "e2f2"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 0,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm f3"
+   ],
+   "key_squares": [
+    "f3"
+   ],
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1095,
+  "game": "967af71c-d230-11f1-be86-a3beca01000f",
+  "ply": 23,
+  "fen": "r1b1k2r/ppp1qp1p/3p1np1/1B6/8/2P1PQB1/P4PPP/R3K2R b KQkq - 2 12",
+  "uci": "c7c6",
+  "san": "c6",
+  "cls": "mistake",
+  "p": {
+   "cp": -92,
+   "mate": null,
+   "pv": [
+    "e8f8",
+    "g3h4",
+    "f8g7",
+    "b5d3",
+    "h7h6",
+    "a1b1",
+    "g6g5",
+    "h4g3"
+   ],
+   "second": -50
+  },
+  "q": {
+   "cp": 116,
+   "mate": null,
+   "pv": [
+    "g3h4",
+    "c8f5",
+    "b5c6",
+    "e8f8",
+    "c6b7",
+    "a8b8",
+    "e1g1",
+    "f8g7"
+   ],
+   "second": 103
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.206,
+   "deep_eval_before": 90,
+   "deep_eval_after": -138,
+   "refutation_uci": "g3h4",
+   "refutation": "Lh4 Lf5 Lxc6+ Kf8 Lxb7 Tb8 O-O Kg7",
+   "best_line": "Kf8 Lh4 Kg7 O-O h6 Ld3 Te8 e4",
+   "best_uci": "e8f8",
+   "ok_refutations": [
+    "g3h4",
+    "b5c6"
+   ],
+   "ok_best": [
+    "e8f8",
+    "f6d7"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 1,
+    "diff": 3
+   },
+   "accept": [
+    "GEWINN_VERPASST"
+   ],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "BAUER",
+   "lost": [
+    "Bauer c6",
+    "Bauer b7"
+   ],
+   "key_squares": [
+    "b7",
+    "c6"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Materialgewinn verpasst (1)"
+   ]
+  }
+ },
+ {
+  "id": 1096,
+  "game": "facc09a6-a84d-11f1-bbdf-8eeeee01000f",
+  "ply": 34,
+  "fen": "r2q1r2/ppk4p/2npQp1n/2p2P2/2P3P1/P4N2/1BP2P1P/R3K2R w KQ - 5 18",
+  "uci": "h1g1",
+  "san": "Tg1",
+  "cls": "blunder",
+  "p": {
+   "cp": 108,
+   "mate": null,
+   "pv": [
+    "e1c1",
+    "h6g4",
+    "h1g1",
+    "f8e8",
+    "e6d5",
+    "e8g8",
+    "g1g2",
+    "d8d7"
+   ],
+   "second": -10
+  },
+  "q": {
+   "cp": -391,
+   "mate": null,
+   "pv": [
+    "f8e8",
+    "e1c1",
+    "e8e6",
+    "f5e6",
+    "d8g8",
+    "g4g5",
+    "h6f5",
+    "d1e1"
+   ],
+   "second": 97
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.415,
+   "deep_eval_before": 114,
+   "deep_eval_after": -397,
+   "refutation_uci": "f8e8",
+   "refutation": "Te8 O-O-O Txe6 fxe6 Df8 Kb1 Te8 Tde1",
+   "best_line": "O-O-O",
+   "best_uci": "e1c1",
+   "ok_refutations": [
+    "f8e8"
+   ],
+   "ok_best": [
+    "e1c1"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": 0,
+    "diff": 4
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Dame e6"
+   ],
+   "key_squares": [
+    "e6"
+   ],
+   "hints": [
+    "Dame e6 an König gefesselt"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1097,
+  "game": "c3f8d5a3-d7ab-11f1-9db9-d43d3b01000f",
+  "ply": 25,
+  "fen": "r1b2rk1/2p3pp/p1nqpp2/1p1p4/1P1P2PP/2PBPN2/P2Q1P2/2KR3R b - - 0 13",
+  "uci": "f6f5",
+  "san": "f5",
+  "cls": "mistake",
+  "p": {
+   "cp": -114,
+   "mate": null,
+   "pv": [
+    "a6a5",
+    "d2c2",
+    "a5b4",
+    "d3h7",
+    "g8f7",
+    "c3b4",
+    "f7e7",
+    "c2b2"
+   ],
+   "second": -102
+  },
+  "q": {
+   "cp": 19,
+   "mate": null,
+   "pv": [
+    "g4g5",
+    "a6a5",
+    "a2a3",
+    "f5f4",
+    "h1e1",
+    "a5b4",
+    "a3b4",
+    "c8d7"
+   ],
+   "second": 14
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.128,
+   "deep_eval_before": 134,
+   "deep_eval_after": -8,
+   "refutation_uci": "g4g5",
+   "refutation": "g5 a5",
+   "best_line": "a5 Dc2 f5 a3 axb4 axb4 e5 dxe5",
+   "best_uci": "a6a5",
+   "ok_refutations": [
+    "g4g5",
+    "g4f5"
+   ],
+   "ok_best": [
+    "a6a5",
+    "e6e5"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 0,
+    "diff": 0
+   },
+   "accept": [],
+   "main": "POSITIONELL",
+   "hints": [],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1098,
+  "game": "c3f8d5a3-d7ab-11f1-9db9-d43d3b01000f",
+  "ply": 42,
+  "fen": "r1b2rk1/2p4p/p5pP/1p1pP1P1/1P1P1p2/2PB1q2/P2Q1P2/2K1R1R1 w - - 4 22",
+  "uci": "d3e2",
+  "san": "Le2",
+  "cls": "blunder",
+  "p": {
+   "cp": 335,
+   "mate": null,
+   "pv": [
+    "e5e6",
+    "c7c6",
+    "d2c2",
+    "f3h5",
+    "g1h1",
+    "h5g5",
+    "h1g1",
+    "g5h5"
+   ],
+   "second": 170
+  },
+  "q": {
+   "cp": 69,
+   "mate": null,
+   "pv": [
+    "f3f2",
+    "e1f1",
+    "f2h4",
+    "e2d1",
+    "a6a5",
+    "b4a5",
+    "a8a5",
+    "c3c4"
+   ],
+   "second": 147
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.212,
+   "deep_eval_before": 407,
+   "deep_eval_after": 116,
+   "refutation_uci": "f3f2",
+   "refutation": "Dxf2 Tef1",
+   "best_line": "e6 a5 e7 Te8 Lxb5 La6 Lxe8 Txe8",
+   "best_uci": "e5e6",
+   "ok_refutations": [
+    "f3f2",
+    "f3h3"
+   ],
+   "ok_best": [
+    "e5e6"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 3,
+    "diff": 4
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Turm e8",
+    "Bauer b5"
+   ],
+   "key_squares": [
+    "b5",
+    "e8"
+   ],
+   "hints": [
+    "Bauer auf f2 ungedeckt",
+    "Doppelangriff/Gabel auf Turm e1, Turm g1, Läufer e2"
+   ],
+   "secondary": [
+    "Außerdem Material verloren: Bauer f2"
+   ]
+  }
+ },
+ {
+  "id": 1099,
+  "game": "5647ef1d-d701-11f1-acd9-9b9ddd01000f",
+  "ply": 27,
+  "fen": "3r1b1r/3q1ppp/PQnkp3/3p1b2/3Pn3/4PN2/1PP2PPP/RN3RK1 b - - 0 14",
+  "uci": "f8e7",
+  "san": "Le7",
+  "cls": "mistake",
+  "p": {
+   "cp": -370,
+   "mate": null,
+   "pv": [
+    "d7a7",
+    "b6a7",
+    "c6a7",
+    "f3e5",
+    "d6e7",
+    "g2g4",
+    "f5g6",
+    "c2c4"
+   ],
+   "second": -290
+  },
+  "q": {
+   "cp": -206,
+   "mate": null,
+   "pv": [
+    "a6a7",
+    "d7c7",
+    "b6b5",
+    "e7f6",
+    "a1a6",
+    "d8a8",
+    "f3e5",
+    "f6e5"
+   ],
+   "second": -222
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.087,
+   "deep_eval_before": 353,
+   "deep_eval_after": 228,
+   "refutation_uci": "f3e5",
+   "refutation": "Se5 Dc7 Sxf7+ Kd7 Dxc7+ Kxc7 Tc1 Lg6",
+   "best_line": "Da7 Db3 Tb8 Da2 Kd7 c4 dxc4 Dxc4",
+   "best_uci": "d7a7",
+   "ok_refutations": [
+    "f3e5",
+    "a6a7",
+    "b1c3"
+   ],
+   "ok_best": [
+    "d7a7",
+    "d7c7"
+   ],
+   "material": {
+    "played_line": -2,
+    "best_line": 0,
+    "diff": 2
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "FIGUR",
+   "lost": [
+    "Turm d8"
+   ],
+   "key_squares": [
+    "d8"
+   ],
+   "hints": [
+    "Doppelangriff/Gabel auf Springer c6, Dame d7"
+   ],
+   "secondary": [
+    "Gegner kommt mit Schachs an den König"
+   ]
+  }
+ },
+ {
+  "id": 1100,
+  "game": "42ebca8b-d233-11f1-99a2-8f738e01000f",
+  "ply": 60,
+  "fen": "6r1/1kp1p3/8/1p1Pq2B/pP2p2Q/P1P1P1pp/2N5/3R2K1 w - - 0 31",
+  "uci": "c2d4",
+  "san": "Sd4",
+  "cls": "blunder",
+  "p": {
+   "cp": 248,
+   "mate": null,
+   "pv": [
+    "h5e2",
+    "e5f5",
+    "d1f1",
+    "f5d5",
+    "c3c4",
+    "h3h2",
+    "g1g2",
+    "b5c4"
+   ],
+   "second": 78
+  },
+  "q": {
+   "cp": 6,
+   "mate": null,
+   "pv": [
+    "h3h2",
+    "g1g2"
+   ],
+   "second": 102
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.274,
+   "deep_eval_before": 328,
+   "deep_eval_after": -5,
+   "refutation_uci": "h3h2",
+   "refutation": "h2+ Kg2 Tf8 Dxg3 Dxh5 Te1 h1=T Txh1",
+   "best_line": "Le2",
+   "best_uci": "h5e2",
+   "ok_refutations": [
+    "h3h2"
+   ],
+   "ok_best": [
+    "h5e2"
+   ],
+   "material": {
+    "played_line": -4,
+    "best_line": 0,
+    "diff": 4
+   },
+   "accept": [],
+   "main": "MATERIAL_VERLOREN",
+   "sub": "UMWANDLUNG",
+   "lost": [
+    "Läufer h5",
+    "Springer d4"
+   ],
+   "key_squares": [
+    "d4",
+    "h1",
+    "h5"
+   ],
+   "hints": [
+    "Gegner wandelt um auf h1"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1101,
+  "game": "6c33faef-e005-11f1-a529-87591001000f",
+  "ply": 28,
+  "fen": "2kr4/pbpq1ppB/1p1b4/4p3/8/2P1P1P1/PPQN1PP1/R3K3 w Q - 1 15",
+  "uci": "e1c1",
+  "san": "O-O-O",
+  "cls": "blunder",
+  "p": {
+   "cp": 519,
+   "mate": null,
+   "pv": [
+    "h7f5",
+    "d6c5",
+    "e1c1",
+    "c5e3",
+    "f5d7",
+    "d8d7",
+    "f2e3",
+    "g7g6"
+   ],
+   "second": 291
+  },
+  "q": {
+   "cp": -175,
+   "mate": null,
+   "pv": [
+    "g7g6",
+    "d2c4",
+    "d7e7",
+    "a2a3",
+    "d8h8",
+    "d1h1",
+    "b7g2",
+    "h1h4"
+   ],
+   "second": 108
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.538,
+   "deep_eval_before": 533,
+   "deep_eval_after": -182,
+   "refutation_uci": "g7g6",
+   "refutation": "g6 Sc4 De7 Db3 Th8 Sxd6+ cxd6 Th1",
+   "best_line": "Lf5 g6 Lxd7+ Txd7 Sc4 Lc5 b4 Lf8",
+   "best_uci": "h7f5",
+   "ok_refutations": [
+    "g7g6"
+   ],
+   "ok_best": [
+    "h7f5"
+   ],
+   "material": {
+    "played_line": -1,
+    "best_line": 6,
+    "diff": 7
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Dame d7"
+   ],
+   "key_squares": [
+    "d7"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Material verloren: Bauer g2"
+   ]
+  }
+ },
+ {
+  "id": 1102,
+  "game": "cfae274f-effc-11f1-b839-734f5801000f",
+  "ply": 20,
+  "fen": "r2qk2r/ppp2ppp/4p3/4Nb2/3PpB2/3nP3/PP1N1PPP/R2QK2R w KQkq - 2 11",
+  "uci": "e1e2",
+  "san": "Ke2",
+  "cls": "mistake",
+  "p": {
+   "cp": 507,
+   "mate": null,
+   "pv": [
+    "e5d3",
+    "e4d3",
+    "a1c1",
+    "e8g8",
+    "e1g1",
+    "d8d5",
+    "b2b3",
+    "f5g6"
+   ],
+   "second": 243
+  },
+  "q": {
+   "cp": 223,
+   "mate": null,
+   "pv": [
+    "d3f4",
+    "e3f4",
+    "f7f6",
+    "e5c4",
+    "d8d4",
+    "e2e1",
+    "e8c8",
+    "d1e2"
+   ],
+   "second": 267
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.124,
+   "deep_eval_before": 492,
+   "deep_eval_after": 278,
+   "refutation_uci": "d3f4",
+   "refutation": "Sxf4+ exf4",
+   "best_line": "Sxd3 exd3 Da4+ c6 Da3 f6 Lg3 h5",
+   "best_uci": "e5d3",
+   "ok_refutations": [
+    "d3f4",
+    "d3b2",
+    "h7h5"
+   ],
+   "ok_best": [
+    "e5d3"
+   ],
+   "material": {
+    "played_line": 0,
+    "best_line": 1,
+    "diff": 1
+   },
+   "accept": [],
+   "main": "GEWINN_VERPASST",
+   "sub": "BAUER",
+   "won": [
+    "Bauer c5"
+   ],
+   "key_squares": [
+    "c5"
+   ],
+   "hints": [
+    "Läufer auf f4 geschlagen (gedeckt)"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "id": 1103,
+  "game": "f5f27c1b-e821-11f1-9085-ab301801000f",
+  "ply": 58,
+  "fen": "3R4/np3k1q/5p2/6p1/P7/6P1/5PK1/5R2 w - - 1 30",
+  "uci": "d8a8",
+  "san": "Ta8",
+  "cls": "blunder",
+  "p": {
+   "cp": 575,
+   "mate": null,
+   "pv": [
+    "d8d7",
+    "f7g6",
+    "d7h7",
+    "g6h7",
+    "f1b1",
+    "b7b5",
+    "a4b5",
+    "a7b5"
+   ],
+   "second": -299
+  },
+  "q": {
+   "cp": -419,
+   "mate": null,
+   "pv": [
+    "a7c6",
+    "a8c8",
+    "h7e4",
+    "f2f3",
+    "e4c2",
+    "f1f2",
+    "c2b3",
+    "c8c7"
+   ],
+   "second": -353
+  },
+  "checked": "auto",
+  "expected": {
+   "deep_loss": 0.74,
+   "deep_eval_before": 625,
+   "deep_eval_after": -432,
+   "refutation_uci": "a7c6",
+   "refutation": "Sc6 Te1 Df5 a5 Sxa5 Tb8 Db5 Txb7+",
+   "best_line": "Td7+ Kg8 Txh7 Kxh7 Tb1 b5 Txb5 Sxb5",
+   "best_uci": "d8d7",
+   "ok_refutations": [
+    "a7c6",
+    "h7e4"
+   ],
+   "ok_best": [
+    "d8d7"
+   ],
+   "material": {
+    "played_line": -5,
+    "best_line": 7,
+    "diff": 12
+   },
+   "accept": [
+    "MATERIAL_VERLOREN"
+   ],
+   "main": "GEWINN_VERPASST",
+   "sub": "FIGUR",
+   "won": [
+    "Dame h7",
+    "Springer b5",
+    "Bauer b5"
+   ],
+   "key_squares": [
+    "b5",
+    "h7"
+   ],
+   "hints": [],
+   "secondary": [
+    "Außerdem Material verloren: Turm b7"
+   ]
+  }
+ }
+]
