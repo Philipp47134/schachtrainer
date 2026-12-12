@@ -1,0 +1,111 @@
+// Goldener Testsatz fuer die Zug-Erklaerungen (js/explain.js).
+// Aufruf:  node tests/gold.mjs                 -> Trefferquoten je Kategorie
+//          node tests/gold.mjs --save base.json -> Ergebnis speichern (z. B. als Vergleichsstand)
+//          node tests/gold.mjs --compare tests/gold-baseline.json -> alt gegen neu
+//          node tests/gold.mjs --list falsch    -> Einzelfaelle (richtig|unsicher|falsch)
+// Die erwarteten Ursachen in gold.json stammen aus einer tieferen, unabhaengigen Stockfish-Analyse
+// (siehe tests/README.md), nicht aus explain.js.
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { Board, Move } from "../js/pc.js";
+import { explainFull, explainText, FALLBACK_TAG } from "../js/explain.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = k => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
+// --set kontrolle: Kontrollsatz (nicht zum Verbessern benutzt, nur zum Gegenpruefen)
+const gold = JSON.parse(fs.readFileSync(path.join(here, (arg("--set") || "gold") + ".json"), "utf8"));
+
+// Zuordnung App-Tag -> Hauptkategorie
+export const CAT = {
+  MATT_ZUGELASSEN: ["Matt zugelassen", "Mattdrohung übersehen", "Grundreihenmatt", "Ersticktes Matt", "Doppelschach"],
+  MATT_VERPASST: ["Matt verpasst", "Grundreihenmatt verpasst", "Matt übersehen"],
+  MATERIAL_VERLOREN: ["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
+    "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen",
+    "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen", "Umwandlung zugelassen"],
+  GEWINN_VERPASST: ["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen",
+    "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen"],
+};
+export function catOf(tag) {
+  if (tag === FALLBACK_TAG) return "UNSICHER";
+  for (const [k, v] of Object.entries(CAT)) if (v.includes(tag)) return k;
+  return "POSITIONELL";
+}
+const PAWNISH = new Set(["Bauer verloren", "Bauerngewinn übersehen"]);
+
+const res = [];
+for (const g of gold) {
+  if (g.unclear) continue;     // von Hand als "nicht eindeutig" markiert: wird nicht bewertet
+  const b = new Board(g.fen), m = Move.from_uci(g.uci);
+  let r;
+  try { r = explainFull(b, m, g.p, g.q, g.cls, true); } catch (e) { r = { tag: "FEHLER: " + e.message, why: "" }; }
+  const text = r.why ? explainText(r) : "";
+  const E = g.expected, cat = catOf(r.tag);
+  // 1. Hauptursache
+  const okCats = [E.main, ...(E.accept || [])];
+  let verdict = okCats.includes(cat) ? "richtig" : cat === "UNSICHER" ? "unsicher" : "falsch";
+  // Positionell erwartet: weiche (positionelle) Erklaerung ist richtig
+  // 2. Unterart Bauer/Figur (nur Material)
+  let sub = null;
+  if (verdict === "richtig" && cat === E.main && (E.main === "MATERIAL_VERLOREN" || E.main === "GEWINN_VERPASST") && E.sub !== "UMWANDLUNG") {
+    sub = PAWNISH.has(r.tag) === (E.sub === "BAUER");
+  }
+  // 3. Schluesselfeld im Text
+  const keys = E.key_squares || [];
+  const keyHit = keys.length ? keys.some(s => text.includes(s)) : null;
+  // 4. Widerlegung bzw. bester Zug wie in der Tiefenanalyse
+  const own = E.main === "GEWINN_VERPASST" || E.main === "MATT_VERPASST";
+  const ref = own ? g.p.pv && g.p.pv[0] : g.q.pv && g.q.pv[0];
+  const refHit = ref ? (own ? E.ok_best : E.ok_refutations).includes(ref) : null;
+  res.push({ id: g.id, exp: E.main, sub: E.sub || "", tag: r.tag, cat, verdict, subOk: sub, keyHit, refHit, sure: r.sure, text, checked: g.checked || "auto" });
+}
+
+// ---------- Auswertung ----------
+const pct = (a, n) => n ? `${(100 * a / n).toFixed(0)} %` : "–";
+const cats = ["MATT_ZUGELASSEN", "MATT_VERPASST", "MATERIAL_VERLOREN", "GEWINN_VERPASST", "REMIS_ZUGELASSEN", "POSITIONELL"];
+const rows = [];
+let tot = { n: 0, r: 0, u: 0, f: 0 };
+for (const c of cats) {
+  const x = res.filter(y => y.exp === c);
+  const r = x.filter(y => y.verdict === "richtig").length, u = x.filter(y => y.verdict === "unsicher").length, f = x.length - r - u;
+  const k = x.filter(y => y.keyHit !== null), kh = k.filter(y => y.keyHit).length;
+  const w = x.filter(y => y.refHit !== null), wh = w.filter(y => y.refHit).length;
+  const s = x.filter(y => y.subOk !== null), sh = s.filter(y => y.subOk).length;
+  rows.push([c, x.length, pct(r, x.length), pct(u, x.length), pct(f, x.length), s.length ? pct(sh, s.length) : "–", pct(kh, k.length), pct(wh, w.length)]);
+  tot.n += x.length; tot.r += r; tot.u += u; tot.f += f;
+}
+rows.push(["GESAMT", tot.n, pct(tot.r, tot.n), pct(tot.u, tot.n), pct(tot.f, tot.n), "", "", ""]);
+const head = ["Kategorie", "n", "richtig", "unsicher", "falsch", "Bauer/Figur ok", "Feld genannt", "Widerlegung ok"];
+const wcol = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)));
+const line = r => r.map((v, i) => String(v).padEnd(wcol[i])).join("  ");
+console.log(`Testsatz ${arg("--set") || "gold"}: ${gold.length} Stellungen, davon ${gold.length - res.length} als unklar ausgenommen\n`);
+console.log(line(head)); for (const r of rows) console.log(line(r));
+const ms = res.filter(r => r.sure === false && r.verdict === "falsch").length;
+console.log(`Davon falsch, aber von der App als unsicher gekennzeichnet: ${ms}`);
+const hand = res.filter(r => r.checked === "hand");
+if (hand.length) {
+  const hr = hand.filter(r => r.verdict === "richtig").length, hu = hand.filter(r => r.verdict === "unsicher").length;
+  console.log(`\nNur von Hand geprüfte Stellungen (${hand.length}): richtig ${pct(hr, hand.length)}, unsicher ${pct(hu, hand.length)}, falsch ${pct(hand.length - hr - hu, hand.length)}`);
+}
+// Falsch-sichere Aussagen: App behauptet Taktik/Material, erwartet ist etwas anderes
+const conf = res.filter(r => r.verdict === "falsch" && r.cat !== "POSITIONELL").length;
+console.log(`Falsche Material-/Matt-Behauptungen: ${conf} von ${res.length}`);
+
+const lst = arg("--list");
+if (lst) for (const r of res.filter(x => x.verdict === lst)) console.log(`\n#${r.id} erwartet ${r.exp}${r.sub ? "/" + r.sub : ""} | App: ${r.tag}\n  ${r.text}`);
+const save = arg("--save");
+if (save) fs.writeFileSync(save, JSON.stringify(res, null, 1));
+const cmp = arg("--compare");
+if (cmp) {
+  const old = Object.fromEntries(JSON.parse(fs.readFileSync(cmp, "utf8")).map(r => [r.id, r]));
+  let better = 0, worse = 0;
+  const rank = { falsch: 0, unsicher: 1, richtig: 2 };
+  for (const r of res) {
+    const o = old[r.id];
+    if (!o) continue;
+    if (rank[r.verdict] > rank[o.verdict]) better++;
+    if (rank[r.verdict] < rank[o.verdict]) { worse++; console.log(`SCHLECHTER #${r.id}: ${o.tag} -> ${r.tag} (erwartet ${r.exp})`); }
+  }
+  console.log(`\nVergleich mit ${cmp}: ${better} besser, ${worse} schlechter`);
+}
+if (process.argv.includes("--strict") && res.some(r => r.tag.startsWith("FEHLER"))) process.exit(1);

@@ -5,7 +5,7 @@
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, sqName, file, rank, square, attacksOn, attackersOn } from "./pc.js";
 import { VAL, see, material, san_de, line_de } from "./analysis.js";
 
-export const EXPLAIN_VERSION = 3;
+export const EXPLAIN_VERSION = 4;
 export const FALLBACK_TAG = "Bessere Fortsetzung verpasst";
 const NAME = { [PAWN]: "Bauer", [KNIGHT]: "Springer", [BISHOP]: "Läufer", [ROOK]: "Turm", [QUEEN]: "Dame", [KING]: "König" };
 // Akkusativ mit Artikel ("greift den Springer an")
@@ -86,15 +86,18 @@ function pvBoards(b, pv, n) {
   return { list: out, end: c };
 }
 // Materialbilanz der Seite am Zug am Ende der Variante (gerade Halbzuege; ungerades Ende mit SEE)
-function net(b, ucis, plies = 8) {
+function net(b, ucis, plies = 8, evenSee = true) {
   const me = b.turn, c = b.copy(false), base = material(b, me);
-  let n = 0;
+  let n = 0, lastCap = false;
   for (let i = 0; i < Math.min(plies, ucis.length); i++) {
-    if (!tryPush(c, Move.from_uci(ucis[i]))) break;
-    n = i + 1;
+    const mv = Move.from_uci(ucis[i]), cap = c.is_legal(mv) && c.is_capture(mv);
+    if (!tryPush(c, mv)) break;
+    n = i + 1; lastCap = cap;
   }
   let v = material(c, me) - base;
+  // Variante endet mitten im Abtausch: ausstehenden Rueckschlag mit SEE abschaetzen (beide Seiten gleich behandeln)
   if (n % 2 === 1) v -= see(c.grid(), Move.from_uci(ucis[n - 1]).to_square, c.turn);
+  else if (evenSee && n && lastCap) v += see(c.grid(), Move.from_uci(ucis[n - 1]).to_square, c.turn);
   return v;
 }
 // Bester Zwischenstand fuer die Seite am Zug entlang der Variante
@@ -414,11 +417,14 @@ function trapped(b, sq) {
 }
 
 // ---------- Lerntipps je Fehlertyp (mit Figuren/Feldern aus der Stellung) ----------
-const TIPS = {
+export const TIPS = {
   "Matt zugelassen": [c => "Prüfe vor jedem Zug alle Schachs des Gegners. Gibt es eins, das deinen König festsetzt?", c => "Wenn gegnerische Dame und Türme nahe an deinem König stehen, frag dich bei jedem Zug: Kann er jetzt matt setzen?"],
   "Mattdrohung übersehen": [c => `Nach jedem gegnerischen Zug zuerst fragen: Was droht er? Hier drohte ${c.threat}.`, c => "Eine Mattdrohung geht vor jedem eigenen Plan. Erst den König sichern, dann angreifen."],
   "Grundreihenmatt": [c => "Gib deinem König rechtzeitig ein Luftloch (z. B. h3 oder h6), solange die Stellung ruhig ist.", c => "Zieh den letzten Turm nicht von der Grundreihe weg, solange dein König dort keine Luft hat."],
   "Ersticktes Matt": [c => "Steht der König in der Ecke, umringt von eigenen Figuren, achte besonders auf Springerschachs."],
+  "Grundreihenmatt verpasst": [c => "Steht der gegnerische König hinter seinen eigenen Bauern ohne Luftloch, prüf jedes Schach auf der Grundreihe."],
+  "Doppelschach": [c => "Beim Doppelschach hilft nur ein Königszug. Achte auf gegnerische Figuren, die vor einem Läufer, Turm oder der Dame stehen und mit Schach abziehen können."],
+  "Matt übersehen": [c => "Suche in jeder Stellung zuerst nach Schachs, dann nach Schlägen, dann nach Drohungen.", c => "Steht der gegnerische König eingeengt, rechne jedes Schach durch, auch Opfer."],
   "Matt verpasst": [c => "Suche in jeder Stellung zuerst nach Schachs, dann nach Schlägen, dann nach Drohungen.", c => "Steht der gegnerische König eingeengt, rechne jedes Schach durch, auch Opfer."],
   "Figur ungedeckt": [c => `Bevor du ziehst: Ist die Figur auf dem Zielfeld gedeckt? ${Cap(c.piece)} hatte keinen Schutz.`, c => "Ungedeckte Figuren sind das häufigste Ziel von Taktiken. Stell Figuren nur auf gedeckte Felder, wenn der Gegner sie angreifen kann."],
   "Figur hängen gelassen": [c => `Zähle Angreifer und Verteidiger: ${Cap(c.piece)} war öfter angegriffen als gedeckt.`, c => "Ein Feld ist nur sicher, wenn du mindestens so viele Verteidiger hast wie der Gegner Angreifer, und der billigste Angreifer nicht weniger wert ist als deine Figur."],
@@ -428,7 +434,10 @@ const TIPS = {
   "Figur gefangen": [c => `Bevor du eine Figur tief ins gegnerische Lager ziehst, prüfe ihre Rückzugsfelder. ${Cap(c.piece)} hatte keines mehr.`, c => "Figuren am Rand oder in der gegnerischen Hälfte können eingesperrt werden. Zähle ihre sicheren Felder."],
   "Drohung übersehen": [c => `Frag dich nach jedem gegnerischen Zug: Was will er jetzt schlagen? Hier war ${c.piece} angegriffen.`, c => "Bevor du deinen eigenen Plan verfolgst, prüfe, ob eine deiner Figuren angegriffen ist."],
   "Schlechter Tausch": [c => "Vor jedem Abtausch: Zähle, was du gibst und was du bekommst, mit allen Rückschlägen bis zum Ende.", c => "Schlag nicht mit einer wertvolleren Figur auf ein gedecktes Feld, wenn du nur weniger zurückbekommst."],
-  "Bauer verloren": [c => `Prüfe vor jedem Zug, welche Bauern danach ungedeckt sind. Hier ging ${c.piece || "ein Bauer"} verloren.`, c => "Auch ein Bauer ist im Endspiel oft entscheidend. Lass ihn nicht ohne Gegenwert liegen."],
+  "Bauer verloren": [c => `Prüfe vor jedem Zug, welche Bauern danach ungedeckt sind. Hier ging ${c.piece || "ein Bauer"} verloren.`,
+    c => c.phase === "end" ? "Im Endspiel entscheidet oft ein einziger Bauer. Lass ihn nicht ohne Gegenwert liegen."
+      : c.phase === "open" ? "Auch in der Eröffnung zählt jeder Bauer. Gib ihn nur her, wenn du dafür sichtbar Entwicklung oder Angriff bekommst."
+      : "Ein Bauer mehr ist im späteren Endspiel oft der Sieg. Lass ihn nicht ohne Gegenwert liegen."],
   "Gabel zugelassen": [c => `Achte auf Felder, von denen eine gegnerische Figur zwei deiner Figuren zugleich angreift. Hier war es das Feld ${c.sq}.`, c => "König und Dame im Springerabstand zueinander sind besonders anfällig für Gabeln."],
   "Fesselung zugelassen": [c => "Stell König und Dame nicht auf dieselbe Linie oder Diagonale wie gegnerische Läufer, Türme oder die Dame.", c => "Eine Figur vor deinem König kann sich nicht frei bewegen. Löse Fesselungen früh, z. B. mit einem Zwischenzug oder einem Königszug."],
   "Spieß zugelassen": [c => "Zwei wertvolle Figuren auf einer Linie sind ein Ziel für einen Spieß. Prüfe die Linien deines Königs und deiner Dame."],
@@ -451,15 +460,28 @@ const TIPS = {
   "Tempo hergegeben": [c => `Frag dich vor dem Zug, ob der Gegner danach mit Angriff auf eine Figur antworten kann. Hier traf es ${c.pieceAcc}.`],
   "Freibauer unterschätzt": [c => "Gegnerische Freibauern früh blockieren, am besten mit einer Leichtfigur direkt vor dem Bauern."],
   "Bauernschwäche": [c => "Vermeide Doppel- und isolierte Bauern ohne Gegenwert. Sie werden im Endspiel oft zur Zielscheibe."],
-  "Abtausch verpasst": [c => "Wenn du mehr Material hast, tausche Figuren. Jede getauschte Figur macht deinen Vorteil größer."],
   "Figur ins Abseits": [c => "Springer gehören ins Zentrum. Ein Springer am Rand kontrolliert nur halb so viele Felder."],
   "Figur zurückgezogen": [c => "Zieh Figuren nur zurück, wenn sie bedroht sind. Passive Figuren fehlen später im Angriff und in der Verteidigung."],
   "Gegner wird aktiv": [c => "Frag dich bei jedem Zug, welche Figur des Gegners danach am stärksten wird, und verhindere das."],
-  [FALLBACK_TAG]: [c => "Vergleiche deinen Zug mit dem besten: Was macht der bessere Zug, das deiner nicht macht? Oft ist es Aktivität, Druck oder Sicherheit.", c => "Kein grober Fehler, aber ein Schritt in die falsche Richtung. Achte auf die aktivste Fortsetzung, nicht nur auf die sichere."],
+  "Angriff verpasst": [c => "Such nach Zügen, die eine gegnerische Figur mit Tempo angreifen. So gewinnst du Zeit für deinen Plan."],
+  "Initiative verpasst": [c => "Ein Schach oder ein Angriff zwingt den Gegner zu reagieren. Prüf solche Züge zuerst, bevor du ruhig ziehst."],
+  "Figur nicht verbessert": [c => "Frag dich: Welche meiner Figuren steht am schlechtesten? Bring sie auf ein Feld, wo sie mehr kontrolliert."],
+  "Zentrum vernachlässigt": [c => "In der Eröffnung gehört mindestens ein Bauer ins Zentrum (e4, d4, e5, d5). Das gibt deinen Figuren Platz."],
+  "Offene Linie übersehen": [c => "Türme gehören auf offene Linien. Dort dringen sie in die gegnerische Stellung ein."],
+  "König nicht aktiviert": [c => "Im Endspiel ist der König eine starke Figur. Bring ihn Richtung Zentrum oder zu den Bauern."],
+  "Bauerntausch verpasst": [c => "Prüf bei Bauernspannung, ob das Schlagen Linien für deine Figuren öffnet oder eine Schwäche beim Gegner schafft."],
+  "Freibauer vergessen": [c => "Freibauern müssen laufen. Jeder Schritt nach vorn bindet mehr gegnerische Figuren."],
+  "Schlagzug übersehen": [c => "Schau vor jedem Zug zuerst alle Schlagzüge an, auch wenn du einen anderen Plan hast."],
+  "Abtausch verpasst": [c => c.ahead ? "Wenn du mehr Material hast, tausche Figuren. Jede getauschte Figur macht deinen Vorteil größer."
+    : "Tausche gegnerische Figuren ab, die aktiv stehen und deine Stellung bedrängen."],
+  [FALLBACK_TAG]: [c => "Vergleiche deinen Zug mit dem besten: Was macht der bessere Zug, das deiner nicht macht? Oft ist es Aktivität, Druck oder Sicherheit.",
+    c => c.cls === "blunder" || c.cls === "miss" ? "Ein großer Fehler, dessen Grund nicht sicher erkannt wurde. Spiel die Engine-Antwort am Brett nach, bis du siehst, was verloren geht."
+      : c.cls === "mistake" ? "Ein deutlicher Fehler. Spiel die Engine-Antwort am Brett nach und such die Drohung, die du übersehen hast."
+      : "Kein grober Fehler, aber ein Schritt in die falsche Richtung. Achte auf die aktivste Fortsetzung, nicht nur auf die sichere."],
 };
 const POS_TIP = c => "Spiel die bessere Variante einmal am Brett nach und frag dich, was sie anders macht.";
-function tipFor(tag, ctx, key) {
-  const arr = TIPS[tag] || (/Matt/.test(tag) ? TIPS["Matt zugelassen"] : null);
+export function tipFor(tag, ctx, key) {
+  const arr = TIPS[tag] || (/Matt/.test(tag) ? TIPS[/verpasst|übersehen/.test(tag) ? "Matt verpasst" : "Matt zugelassen"] : null);
   try { return arr ? pick(arr, key + tag)(ctx) : POS_TIP(ctx); } catch (e) { return POS_TIP(ctx); }
 }
 
@@ -483,9 +505,10 @@ export function explainFull(b, m, p, q, cls, own = true) {
   const replyOk = reply && after.is_legal(reply);
   const rSan = replyOk ? san_de(after, reply) : "";
   const refLine = replyOk ? line_de(after, q.pv, 5) : "";
-  const ctx = { sq: "", piece: "", pieceAcc: "", mover: pcN(pt, m.from_square) };
+  const ctx = { sq: "", piece: "", pieceAcc: "", mover: pcN(pt, m.from_square), phase: phase(b), cls, ahead: material(b, me) >= 2 };
   // Ergebnis: why = warum schlecht, refute = gegnerische Widerlegung, better = besserer Zug
-  const R = (tag, why, o = {}) => ({ tag, why, refute: o.refute === undefined ? refLine : o.refute, label: o.label || "Widerlegung", better: o.better === undefined ? betterTxt : o.better, tip: tipFor(tag, ctx, key) });
+  // sure: Ursache sicher erkannt? false beim Fallback und bei einer reinen Stellungs-Ursache fuer einen Patzer
+  const R = (tag, why, o = {}) => ({ tag, why, refute: o.refute === undefined ? refLine : o.refute, label: o.label || "Widerlegung", better: o.better === undefined ? betterTxt : o.better, tip: tipFor(tag, ctx, key), sure: o.sure === undefined ? tag !== FALLBACK_TAG : o.sure });
 
   // 1. Matt
   if (p.mate !== null && p.mate * s > 0 && !(q.mate !== null && q.mate * s > 0)) {
@@ -579,7 +602,7 @@ export function explainFull(b, m, p, q, cls, own = true) {
       const [x, xs] = lt.front, [y, ys] = lt.back;
       ctx.sq = sqName(xs);
       return lt.kind === "pin"
-        ? RL("Fesselung zugelassen", `${rSan} fesselt ${at(x, xs)} an ${y === KING ? "den König" : at(y, ys)}. ${y === KING ? `${Cap(nomL(x))} darf nicht ziehen` : `Zieht ${nomL(x)} weg, fällt ${nomL(y)}`}.` + (story ? " " + story : ""))
+        ? RL("Fesselung zugelassen", `${rSan} fesselt ${at(x, xs)} an ${y === KING ? "den König" : at(y, ys)}. ${y === KING ? `${Cap(nomL(x))} kann die Linie zum König nicht verlassen` : `Zieht ${nomL(x)} weg, fällt ${nomL(y)}`}.` + (story ? " " + story : ""))
         : RL("Spieß zugelassen", `${rSan} greift ${at(x, xs)} an, dahinter steht ${nomL(y)} auf ${sqName(ys)}. Weicht die vordere Figur aus, fällt die hintere.` + (story ? " " + story : ""));
     }
     const dc = discovered(g1, reply);
@@ -588,13 +611,15 @@ export function explainFull(b, m, p, q, cls, own = true) {
     if (lg >= 2) {
       const rm = motive(after, reply, q.pv, { noSave: true });
       const how = rm && !["combo", "win", "capture", "trade"].includes(rm.tag) ? ` Der Schlüssel ist ${rSan}: ${rm.text.replace(/ \(.*\)$/, "")}.` : "";
-      return RL("Taktik des Gegners übersehen", (story || `${Opp} gewinnt ${matStr(lg)}.`) + how);
+      // "Dabei verlierst du ..." braucht hier einen Bezug: "Nach Sd4 verlierst du ..."
+      return RL("Taktik des Gegners übersehen", (story ? story.replace(/^Dabei (verlierst du|verliert \S+)/, (x, v) => `Nach ${san} ${v}`) : `${Opp} gewinnt ${matStr(lg)}.`) + how);
     }
     // Bauernverlust nur, wenn der Gegner sofort (1. oder 2. Antwort) einen Bauern schlaegt und die Bilanz stimmt
     const early = earlyCapture(after, q.pv, me);
     // Engine-Bewertung muss den Bauernverlust bestaetigen (sonst nur voruebergehend, z. B. Gambit)
     const evOk = q.mate !== null || q.cp * s <= (material(b, me) - 1) * 100 + 80;
-    if (lg === 1 && Lp.sum === dPlayed && early && early[0] === PAWN && evOk) {
+    // Bilanz ohne den geschaetzten Rueckschlag am Variantenende muss zur Schlagliste passen
+    if (lg === 1 && Lp.sum === net(b, [m.uci(), ...(q.pv || [])], 8, false) && early && early[0] === PAWN && evOk) {
       Object.assign(ctx, { piece: pcN(PAWN, early[1]), pieceAcc: at(PAWN, early[1]) });
       return RL("Bauer verloren", pick([`Nach ${san} geht der Bauer auf ${sqName(early[1])} verloren.`, `${san} lässt den Bauern auf ${sqName(early[1])} im Stich.`, `Der Bauer auf ${sqName(early[1])} ist nach ${san} nicht mehr zu halten.`], key));
     }
@@ -611,8 +636,12 @@ export function explainFull(b, m, p, q, cls, own = true) {
     const Lb = ledger(b, p.pv), bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
     if (T[bm.tag]) return R(T[bm.tag], `${bestSan} ${bm.text.replace(/: .*$/, "")}.${bstory && !["win", "pawn"].includes(bm.tag) ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
-    if (bm.tag === "save" && winningCaptures(g1, !me, 2).length) {
+    // Die bedrohte Figur faellt trotzdem: entweder steht sie noch da, oder sie wurde auf ein ebenfalls unsicheres Feld gezogen
+    const tsq = bm.tag === "save" ? (bm.sq === m.from_square ? m.to_square : bm.sq) : null;
+    if (tsq !== null && after.piece_at(tsq) && after.piece_at(tsq).color === me && winningCaptures(g1, !me, 2).some(x => x.sq === tsq)) {
       Object.assign(ctx, { piece: pcN(bm.type, bm.sq), pieceAcc: at(bm.type, bm.sq) });
+      if (tsq !== bm.sq)
+        return R("Drohung übersehen", `${Opp} drohte, ${at(bm.type, bm.sq)} zu schlagen. ${san} rettet ${bm.type === QUEEN ? "sie" : "ihn"} nicht: Auch auf ${sqName(tsq)} ist ${nomL(bm.type)} nicht sicher${rSan ? ` und ${rSan} schlägt zu` : ""}.`);
       return R("Drohung übersehen", `${Opp} drohte, ${at(bm.type, bm.sq)} zu schlagen.`);
     }
     if (dPlayed >= 0 && diff >= 2 && bstory)
@@ -620,7 +649,9 @@ export function explainFull(b, m, p, q, cls, own = true) {
   }
   if (bm && bm.tag === "mate") return R("Matt übersehen", `${bestSan} ${bm.text}.`, { better: "", refute: "" });
 
-  const RP = (tag, why, o = {}) => R(tag, why, { label: "Antwort", ...o });
+  // Stellungs-Ursache: bei einem Patzer (>= 20 %) nur unter Vorbehalt
+  const big = cls === "blunder" || cls === "miss";
+  const RP = (tag, why, o = {}) => R(tag, big ? `${why.replace(/\.?$/, ".")} Unsicher: Für einen so großen Fehler erklärt das vermutlich nicht alles, die Engine-Antwort zeigt den Rest` : why, { label: "Antwort", sure: !big, ...o });
   // 4. Stellungsfehler
   const ph = phase(b);
   if (q.pv && q.pv.length) {

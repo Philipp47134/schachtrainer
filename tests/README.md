@@ -1,0 +1,68 @@
+# Tests für die Zug-Erklärungen (`js/explain.js`)
+
+Alle Tests laufen mit Node (ab v18), ohne Installation und ohne Engine:
+
+```
+node tests/explain-unit.mjs                                        # Einzeltests (Lerntipps, Regressionen)
+node tests/gold.mjs                                                 # Goldener Testsatz: Trefferquote je Kategorie
+node tests/gold.mjs --compare tests/gold-baseline.json              # alt (Stand vor Phase 1) gegen neu
+node tests/gold.mjs --set kontrolle --compare tests/kontrolle-baseline.json   # Gegenprobe am Kontrollsatz
+node tests/gold.mjs --list falsch                                   # Einzelfälle anzeigen (richtig|unsicher|falsch)
+```
+
+## Goldener Testsatz (`gold.json`, 250 Stellungen)
+
+**Herkunft.** Fehler und Patzer (Verlust ≥ 10 %) aus 365 echten Partien (`schach-v4/data/import_analysis*.json`).
+Die Auswahl ist nach dem alten Erklärungstyp geschichtet, damit alle Typen vorkommen, und enthält höchstens 2 Stellungen pro Partie.
+
+**Erwartete Ursache.** Sie kommt *nicht* aus `explain.js`, sondern aus einem unabhängigen Prüfer (`werkzeuge/label.py`, python-chess):
+- Stockfish 16, Tiefe 22 bzw. 1,5 s, MultiPV 3, vor und nach dem Zug.
+- Nur Züge, die auch in der Tiefenanalyse ≥ 8 % Gewinnchance kosten, kommen in den Satz.
+- Hauptursache:
+  - Matt in höchstens 5 Zügen zugelassen oder verpasst.
+  - Remis/Dauerschach zugelassen.
+  - Sonst die Materialbilanz beider Varianten an der letzten **ruhigen** Stellung (kein Schlag, kein Schach): Material verloren oder Gewinn verpasst.
+  - Sonst `POSITIONELL`.
+- Zu jeder Stellung gespeichert:
+  - Unterart (Bauer oder Figur)
+  - netto verlorene bzw. gewonnene Steine mit Feld (`lost`, `won`, `key_squares`)
+  - Widerlegung und beste Variante in deutscher Notation
+  - gleichwertige Widerlegungszüge (bis 0,5 Bauern schlechter)
+  - Nebenursachen und Mechanismus-Hinweise (Gabel, Fesselung, ungedeckt …; automatisch, werden nicht bewertet)
+- `accept`: zweite gültige Hauptursache, wenn beides stimmt (z. B. Material verloren *und* Gewinn verpasst).
+
+**Von Hand geprüft.** 52 Stellungen (`checked: "hand"`, Notiz in `note`), siehe `werkzeuge/hand.py`. Davon:
+- 3 als `unclear` markiert. Sie werden nicht bewertet.
+- 3 bekommen eine zweite gültige Ursache.
+
+Die übrigen 198 Stellungen sind automatisch beschriftet. Die Stichprobe von Hand hat gezeigt:
+- Die Hauptursache stimmt fast immer.
+- Die Unterart Bauer/Figur und die Schlüsselfelder sind weniger sicher.
+
+**Bewertung je Stellung** (`gold.mjs`):
+- `richtig`: Die Kategorie des App-Tags passt zur erwarteten Hauptursache (oder zu `accept`).
+- `unsicher`: Die App gibt den Fallback „Bessere Fortsetzung verpasst“, sagt also selbst, dass sie die Ursache nicht kennt.
+- `falsch`: alles andere. Eine Stellungs-Ursache, die die App bei einem Patzer als „Unsicher“ kennzeichnet, zählt **trotzdem als falsch**. Sie wird nur extra gezählt.
+
+Zusätzliche Spalten:
+- „Bauer/Figur ok“ (nur bei richtiger Kategorie)
+- „Feld genannt“: Steht ein Schlüsselfeld im Text?
+- „Widerlegung ok“: Ist der erste Zug der gezeigten Widerlegung bzw. des besseren Zuges laut Tiefenanalyse gleichwertig?
+
+## Kontrollsatz (`kontrolle.json`, 103 Stellungen)
+Die übrigen bestätigten Fehler, die nicht im goldenen Satz sind. Sie wurden **nicht** benutzt, um Regeln zu verbessern. Sie zeigen, ob eine Verbesserung auch auf unbekannten Stellungen wirkt (Schutz gegen Überanpassung).
+
+## Neu erzeugen
+`werkzeuge/` enthält die Skripte. Pfade sind die der Cloud-Testumgebung, bei Bedarf anpassen:
+- `select.py`: Auswahl
+- `deep.py`: Stockfish
+- `label.py`: Prüfer
+- `hand.py`: Handprüfung
+- `build.py`: Testsatz
+
+Ablauf:
+```
+pip install chess; apt install stockfish
+python3 select.py && python3 deep.py && python3 label.py && python3 build.py
+```
+Wichtig: Der Testsatz soll stabil bleiben, damit Vergleiche über die Phasen gültig sind. Neu erzeugen nur bewusst und dann eine neue Baseline speichern.
