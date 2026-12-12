@@ -97,6 +97,7 @@ export class Sync {
   }
   rowFor(kind, id) {
     if (kind === "settings") return this.settingsRow();
+    if (kind === "why") return this.store.meta("why|" + id);
     if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
     if (kind === "botgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, ...rest } = g; return rest; }
     return this.store.get(kind, id) ?? null;
@@ -146,6 +147,7 @@ export class Sync {
         if (d.v && !LS.getItem("piecesSeen")) { LS.setItem("piecesSeen", 1); LS.setItem("pieceSet", "custom"); }
         return true;
       }
+      case "why": { const o = st.meta("why|" + id); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("meta", "why|" + id, d, { sync: null }); return true; }
       case "settings": {
         if ((d.ts || 0) <= +(LS.getItem("settingsTs") || 0)) return false;
         for (const [k, v] of Object.entries(d.v || {})) LS.setItem(k, v);

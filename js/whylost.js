@@ -1,0 +1,88 @@
+// "Warum verloren?" – kurze Stichpunkte nach einer Niederlage, nur aus Regeln (kein Sprachmodell).
+// Baut auf der Analyse (Fehlerliste, Erklaerungen aus explain.js), dem Schwaechenprofil (weakness.game_themes)
+// und den Uhrzeiten aus dem PGN auf.
+import { Board } from "./pc.js";
+import { win } from "./analysis.js";
+import { BAD, THEMES, CONTEXT, phase, clockData } from "./weakness.js";
+
+export const WHY_VERSION = 1;
+// Eigene Gruende (optional, pro Partie fuer den Wendepunkt)
+export const REASONS = [["seen", "Übersehen"], ["time", "Zeitnot"], ["plan", "Plan fehlte"], ["logic", "Nicht logisch für mich"], ["calc", "Rechenfehler"]];
+const PHASE = { open: "in der Eröffnung", mid: "im Mittelspiel", end: "im Endspiel" };
+const pct = x => Math.round(x * 100) + " %";
+const moveNo = ply => `${Math.ceil(ply / 2)}.${ply % 2 ? "" : ".."}`;
+const times = (n, one, many) => n === 1 ? `1 ${one}` : `${n} ${many}`;
+
+export function lost(g) { return g.result !== "1/2-1/2" && (g.result === "1-0") !== !!g.me_white; }
+
+// g: Partie (mit pgn, falls vorhanden, und term bei Bot-Partien), a: Analyse, th: game_themes oder null
+export function whyLost(g, a, th) {
+  if (!a || !a.pos || !a.moves || !lost(g)) return null;
+  const me = !!g.me_white, sign = me ? 1 : -1, n = g.moves.length;
+  const w = a.pos.map(p => win(p.cp * sign));
+  const cd = clockData(g.pgn, n);
+  const low = i => cd.before && cd.base && cd.before[i] < Math.max(10, cd.base * 0.1);
+  const b = new Board(), mine = [];
+  for (let i = 0; i < n; i++) {
+    if (b.turn === me) mine.push({ i, ply: i + 1, before: w[i], after: w[i + 1], phase: phase(b), ...a.moves[i] });
+    b.push_uci(g.moves[i]);
+  }
+  const bad = mine.filter(m => ["blunder", "mistake", "miss"].includes(m.cls));
+  const drop = m => Math.max(0, m.before - m.after);
+  // Wendepunkt: eigener Zug mit dem groessten Verlust, solange die Partie noch nicht entschieden war
+  const cand = mine.filter(m => m.before >= 0.2 && drop(m) >= BAD);
+  const tp = cand.length ? cand.reduce((x, y) => drop(y) > drop(x) ? y : x) : null;
+  const pts = [];
+
+  if (tp) {
+    const why = tp.text || tp.tag || "Die Stellung wurde deutlich schlechter.";
+    pts.push(`<b>Wendepunkt ${moveNo(tp.ply)} ${tp.san}</b>: Gewinnchance ${pct(tp.before)} → ${pct(tp.after)}. ${why}${tp.best_san && !/Besser war/.test(why) ? ` Besser war <b>${tp.best_san}</b>.` : ""}`);
+  }
+  // Verspielte Gewinnstellung
+  const peakI = w.reduce((k, x, i) => x > w[k] ? i : k, 0);
+  if (w[peakI] >= 0.75) pts.push(`Du standest auf Gewinn (${pct(w[peakI])} nach Zug ${Math.ceil(Math.max(1, peakI) / 2)}) und hast den Vorteil wieder hergegeben.`);
+  // Verpasste Taktik: Gegner hatte gepatzt, du hast es nicht ausgenutzt
+  const miss = mine.filter(m => m.cls === "miss");
+  if (miss.length) {
+    const m = miss[0];
+    pts.push(`Verpasste Chance ${moveNo(m.ply)}: Der Gegner hatte gerade einen Fehler gemacht, ${m.best_san ? `mit <b>${m.best_san}</b>` : "mit dem besten Zug"} hättest du ihn bestraft.${miss.length > 1 ? ` Das passierte ${miss.length}-mal.` : ""}`);
+  }
+  // Fehlerzahl und Wiederholung
+  const nb = mine.filter(m => m.cls === "blunder").length, nm = mine.filter(m => m.cls === "mistake").length;
+  if (nb + nm) {
+    const tags = {};
+    for (const m of bad) if (m.tag) tags[m.tag] = (tags[m.tag] || 0) + 1;
+    const rep = Object.entries(tags).filter(([, k]) => k >= 2).sort((x, y) => y[1] - x[1])[0];
+    pts.push(`${[nb && times(nb, "grober Patzer", "grobe Patzer"), nm && times(nm, "Fehler", "Fehler")].filter(Boolean).join(" und ")} in der Partie.${rep ? ` Zweimal oder öfter: ${rep[0]} (${rep[1]}×).` : ""}`);
+  }
+  // Wo ging die Partie verloren?
+  const byPhase = {};
+  for (const m of mine) byPhase[m.phase] = (byPhase[m.phase] || 0) + drop(m);
+  const ph = Object.entries(byPhase).sort((x, y) => y[1] - x[1])[0];
+  if (ph && ph[1] >= 0.25 && bad.length >= 2) pts.push(`Die meiste Gewinnchance hast du ${PHASE[ph[0]]} verloren.`);
+  // Zeit
+  const term = (g.term || cd.term || "").toLowerCase();
+  if (/time|zeit/.test(term) && !/drawn/.test(term)) pts.push("Du hast auf Zeit verloren.");
+  else if (cd.before) {
+    const lowBad = bad.filter(m => low(m.i)).length;
+    if (lowBad && lowBad * 2 >= bad.length) pts.push(`Zeitnot: ${lowBad} von ${bad.length} Fehlern mit weniger als 10 % Restzeit.`);
+    else if (cd.spent && cd.base >= 300) {
+      const fast = bad.filter(m => cd.spent[m.i] <= 3).length;
+      if (fast && fast * 2 >= bad.length) pts.push(`Zu schnell: ${fast} von ${bad.length} Fehlern in 3 Sekunden oder weniger gezogen.`);
+    }
+  }
+  // Muster aus dem Schwaechenprofil
+  let tip = null;
+  if (th && th.errors) {
+    const c = {};
+    for (const e of th.errors) if (e.me && e.loss >= BAD) for (const t of e.themes) if (!CONTEXT.has(t) && THEMES[t]) c[t] = (c[t] || 0) + 1;
+    const top = Object.entries(c).sort((x, y) => y[1] - x[1])[0];
+    if (top) { pts.push(`Muster: ${THEMES[top[0]][0]}${top[1] > 1 ? ` (${top[1]}×)` : ""}.`); tip = THEMES[top[0]][1]; }
+  }
+  // Keine groben Fehler: Gegner war einfach genauer
+  if (!bad.length) {
+    const acc = me ? a.acc_white : a.acc_black, opp = me ? a.acc_black : a.acc_white;
+    pts.push(`Kein grober Fehler von dir. Der Gegner hat genauer gespielt${acc != null && opp != null ? ` (${String(opp).replace(".", ",")} % gegen deine ${String(acc).replace(".", ",")} %)` : ""} und dich mit kleinen Vorteilen überspielt.`);
+  }
+  return { v: WHY_VERSION, points: pts.slice(0, 5), tip, turn: tp ? { ply: tp.ply, san: tp.san } : null };
+}

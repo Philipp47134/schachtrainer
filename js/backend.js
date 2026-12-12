@@ -10,6 +10,7 @@ import * as conv from "./conv.js";
 import * as bots from "./bots.js";
 import * as trainer from "./trainer.js";
 import { Store } from "./store.js";
+import { whyLost, REASONS } from "./whylost.js";
 
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
@@ -522,7 +523,22 @@ export class Backend {
     g.fens = [b.board_fen()]; g.sans = [];
     for (const u of g.moves) { g.sans.push(analysis.san_de(b, u)); b.push_uci(u); g.fens.push(b.board_fen()); }
     if (!g.analysis) this.enqueue(gid, true);
+    else try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); }
+    const r = this.store.meta("why|" + gid);
+    g.why_reason = r ? r.r : null;
     return g;
+  }
+  // Eigener Grund fuer den Wendepunkt (optional, pro Partie); r = null loescht
+  async why_reason(gid, r) {
+    if (r !== null && !REASONS.some(x => x[0] === r)) throw new Error("reason");
+    await this.store.put("meta", "why|" + gid, { r, ts: Date.now() }, { sync: "why" });
+    return { ok: true };
+  }
+  why_stats() {
+    const c = Object.fromEntries(REASONS.map(([k]) => [k, 0]));
+    let n = 0;
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r in c) { c[v.r]++; n++; }
+    return { n, list: REASONS.map(([k, name]) => ({ id: k, name, count: c[k] })) };
   }
   async save(d) {
     const b = replay(d.moves), white = d.color === "w", lv = bots.BY_ID[+d.level];
@@ -531,7 +547,7 @@ export class Backend {
     const bot = `Bot ${lv.name}`, gid = uid(), me = userName();
     const g = { id: gid, source: "bot", end_time: now(), time_class: "bot", white: white ? me : bot, black: white ? bot : me,
       white_elo: white ? null : lv.id, black_elo: white ? lv.id : null, result, me_white: white ? 1 : 0, opening: "",
-      moves: d.moves, pgn: "", url: "", tests: d.tests && d.tests.length ? d.tests : null };
+      moves: d.moves, pgn: "", url: "", tests: d.tests && d.tests.length ? d.tests : null, term: over ? over.reason : String(d.reason || "").slice(0, 80) };
     await this.store.put("games", gid, g, { sync: "botgames" });
     this.bump();
     this.enqueue(gid, true);
@@ -545,6 +561,7 @@ export class Backend {
       case "status": return this.status();
       case "games": return this.games();
       case "profile": return this.profile();
+      case "why_stats": return this.why_stats();
       case "conv": return this.conv_next(q.skip || "", q.id || "");
       case "tactics": return this.tactic_stats(q.tc || "");
       case "collapse": return this.collapse();
@@ -573,6 +590,7 @@ export class Backend {
       case "conv_review": return this.conv_review(d.moves, +d.start);
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
       case "rate": return this.rate(d.id, !!d.ok);
+      case "why_reason": return this.why_reason(String(d.id), d.r ?? null);
       case "save": return this.save(d);
     }
     throw new Error("not found: " + p);

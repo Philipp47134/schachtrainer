@@ -332,7 +332,7 @@ const HIDDEN = [[0, "Aus"], [8, "Selten"], [6, "Ab und zu"], [4, "Öfter"]];
 setup.hidden = +(localStorage.getItem("hiddenRate") ?? 6);
 setup.premove = localStorage.getItem("premove") !== "0";
 setup.botPremove = localStorage.getItem("botPremove") !== "0";
-let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub = "";
+let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub = "", whyStats = null;
 const TIMES = [["", "Ohne"], ["60+0", "1 Min"], ["180+0", "3 Min"], ["180+2", "3 + 2"], ["300+0", "5 Min"], ["600+0", "10 Min"], ["900+10", "15 + 10"], ["1800+0", "30 Min"]];
 const THEME = { king: "Angriff auf deinen König", diag: "Weite Diagonale", fork: "Gabel", hang: "Angegriffene Figur" };
 const OFFLINE = "Der Trainer reagiert nicht. Lade die Seite neu.";
@@ -424,6 +424,7 @@ function reviewPanel() {
     const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
     h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>${graph(a.pos)}`;
   } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
+  h += whyBox(g, true);
   h += `<div id="explain" aria-live="polite"></div>`;
   h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
   h += moveList(g.sans, a && a.moves);
@@ -435,12 +436,31 @@ function reviewPanel() {
   $("#panel").scrollTop = 0;
   $("#back").onclick = () => setView("games");
   $("#best").onclick = toggleBest;
+  bindWhy(g, () => go(g.why.turn.ply));
   bindMoves(go);
   if (a) {
     $("#err-prev").onclick = () => jumpError(-1);
     $("#err-next").onclick = () => jumpError(1);
     $("#graph").onclick = e => { const r = $("#graph").getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * g.moves.length)); };
   }
+}
+// "Warum verloren?" (Regeln in js/whylost.js) + optionale eigene Gruende fuer den Wendepunkt
+const WHY_REASONS = [["seen", "Übersehen"], ["time", "Zeitnot"], ["plan", "Plan fehlte"], ["logic", "Nicht logisch für mich"], ["calc", "Rechenfehler"]];
+function whyBox(g, jump) {
+  const w = g && g.why;
+  if (!w) return "";
+  return `<div class="why" id="why"><h3>Warum verloren?</h3><ul>${w.points.map(p => `<li>${p}</li>`).join("")}</ul>${w.tip ? `<p class="dim">Tipp: ${esc(w.tip)}</p>` : ""}
+    ${w.turn ? `<div class="whyr"><span class="dim">Dein Grund für ${esc(w.turn.san)} (freiwillig):</span>${WHY_REASONS.map(([k, n]) => `<button type="button" class="chip" data-why="${k}" aria-pressed="${g.why_reason === k}">${n}</button>`).join("")}</div>
+    ${jump ? `<div class="actions" style="margin:8px 0 0"><button type="button" id="why-go">Zum Wendepunkt</button></div>` : ""}` : ""}</div>`;
+}
+function bindWhy(g, jump) {
+  document.querySelectorAll("[data-why]").forEach(b => b.onclick = async () => {
+    const r = g.why_reason === b.dataset.why ? null : b.dataset.why;
+    g.why_reason = r;
+    document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-pressed", x.dataset.why === r));
+    try { await api("why_reason", { id: g.id, r }); } catch { /* bleibt lokal sichtbar */ }
+  });
+  if ($("#why-go") && jump) $("#why-go").onclick = jump;
 }
 // Game Rating (Schaetzung): Spielstaerke in dieser einen Partie, aus Genauigkeit + groben Fehlern.
 // Stuetzpunkte Genauigkeit -> Rating sind vorlaeufig; sobald ~20 Paare aus chess.com Game Review da sind, hier anpassen.
@@ -591,13 +611,14 @@ function showPlay() {
   showClock();
   const text = o ? (o.result === "1/2-1/2" ? "Remis" : (o.result === "1-0") === (play.color === "w") ? "Gewonnen!" : "Verloren") : play.busy ? (pre ? "Der Bot überlegt ... (du kannst vormerken)" : "Der Bot überlegt ...") : "Du bist am Zug";
   const back = past && !o ? `<p class="dim">Du siehst gerade Zug ${Math.ceil(play.at / 2)}${play.at % 2 ? "" : " (Schwarz)"}. <button type="button" class="quiet" id="live">Zur aktuellen Stellung</button></p>` : "";
-  $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${back}${o ? `<div class="dim">${o.reason}</div>${testReport()}` : ""}${play.error ? `<p>${play.error}</p>` : ""}
+  $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${back}${o ? `<div class="dim">${o.reason}</div>${testReport()}${play.review ? whyBox(play.review, false) : play.whyWait ? '<p class="dim" id="why-wait">Stockfish analysiert die Partie, gleich steht hier, warum du verloren hast ...</p>' : ""}` : ""}${play.error ? `<p>${play.error}</p>` : ""}
     <div class="actions">${o ? `${play.saved ? '<button type="button" class="primary" id="ana">Partie analysieren</button>' : ""}<button type="button" id="new">Neue Partie</button>`
       : `<button type="button" id="snd" title="Töne">Töne: ${SOUNDS.find(x => x[0] === sound.level)[1]}</button><button type="button" id="undo"${play.busy || play.clock || play.moves.length < 2 ? " disabled" : ""}>Zug zurücknehmen</button><button type="button" id="resign"${play.busy ? " disabled" : ""}>${play.moves.length < 2 ? "Abbrechen" : "Aufgeben"}</button>`}</div>${moveList(play.sans, null)}`;
   markMove(past ? play.at : play.moves.length);
   bindMoves(n => { play.at = n >= play.moves.length ? null : n; showPlay(); });
   if ($("#live")) $("#live").onclick = () => { play.at = null; showPlay(); };
-  if ($("#ana")) $("#ana").onclick = () => openGame(play.saved);
+  if ($("#ana")) $("#ana").onclick = () => openGame(play.saved, play.review && play.review.why && play.review.why.turn ? play.review.why.turn.ply : 0);
+  if (play.review) bindWhy(play.review);
   if ($("#new")) $("#new").onclick = () => { play = null; setView("play"); };
   if ($("#undo")) $("#undo").onclick = undo;
   if ($("#snd")) $("#snd").onclick = () => { const i = SOUNDS.findIndex(x => x[0] === sound.level); setSound(SOUNDS[(i + 1) % SOUNDS.length][0]); showPlay(); };
@@ -760,7 +781,8 @@ async function finish(over) {
   p.premove = null;
   playSound("end");
   refresh();
-  try { p.saved = (await api("save", { moves: p.moves, color: p.color, level: p.level, result: over.result, tests: p.tests.map(({ theme, verdict, ply }) => ({ theme, verdict: verdict ?? null, ply })) })).id; loadGames(); poll(); }
+  if (over.result !== "1/2-1/2" && (over.result === "1-0") !== (p.color === "w") && p.moves.length >= 4) p.whyWait = true;
+  try { p.saved = (await api("save", { moves: p.moves, color: p.color, level: p.level, result: over.result, reason: over.reason, tests: p.tests.map(({ theme, verdict, ply }) => ({ theme, verdict: verdict ?? null, ply })) })).id; loadGames(); poll(); }
   catch { p.error = "Die Partie konnte nicht gespeichert werden."; }
   refresh();
 }
@@ -768,7 +790,7 @@ async function finish(over) {
 // ---------- Schwaechen ----------
 async function loadProfile() {
   if (!profile) $("#panel").innerHTML = "<h2>Schwächen</h2><p>Deine Partien werden ausgewertet.</p>";
-  try { [profile, collapseData] = await Promise.all([api("profile"), api("collapse")]); } catch { if (view === "weak") $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
+  try { [profile, collapseData, whyStats] = await Promise.all([api("profile"), api("collapse"), api("why_stats")]); } catch { if (view === "weak") $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
   if (view === "weak") (weakSub === "collapse" ? collapsePanel : weakSub === "tactics" ? () => tacticsPanel(true) : weakPanel)();
 }
 function weakPanel() {
@@ -780,6 +802,7 @@ function weakPanel() {
   const c = collapseData;
   if (c && c.winning) h += `<div class="weak"><h3>Gewinnstellung verspielt</h3><p>In ${c.winning} Partien standest du klar auf Gewinn. ${c.thrown} davon hast du nicht gewonnen (${Math.round(c.thrown / c.winning * 100)} %). Deine Gegner: ${c.opp_winning ? Math.round(c.opp_thrown / c.opp_winning * 100) : 0} %.</p>
     <div class="actions" style="margin:8px 0 0"><button type="button" id="col-open">Details</button><button type="button" data-train="collapse"${c.turns ? "" : " disabled"}>Wendepunkte üben</button></div></div>`;
+  if (whyStats && whyStats.n) h += `<div class="weak"><h3>Deine eigenen Gründe bei Niederlagen</h3><p class="dim">Was du nach verlorenen Partien beim Wendepunkt angeklickt hast (${whyStats.n} Partien).</p><table>${whyStats.list.filter(x => x.count).sort((a, b) => b.count - a.count).map(x => `<tr><td>${x.name}</td><td>${x.count}</td></tr>`).join("")}</table></div>`;
   h += `<div class="weak"><h3>Taktiken</h3><p>Wie oft du Matts, freie Figuren, Opfer, Gabeln, Fesselungen, gefangene Figuren und Abzüge findest und zulässt, im Vergleich zu deinen Gegnern.</p><div class="actions" style="margin:8px 0 0"><button type="button" id="tac-open">Details</button></div></div>`;
   if (p.open) h += `<div class="actions"><button type="button" id="more-ana"${lastStatus.queue ? " disabled" : ""}>${lastStatus.queue ? "Analyse läuft ..." : "50 weitere Partien auswerten"}</button></div>`;
   let ctx = false;
@@ -1535,6 +1558,12 @@ async function poll() {
     $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "");
     $("#sync").disabled = s.sync === "running";
     if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); }
+    if (play && play.whyWait && play.saved && games.some(g => g.id === play.saved && g.done)) {
+      const p = play;
+      p.whyWait = false;
+      try { const d = await api("game?id=" + encodeURIComponent(p.saved)); if (d.why) p.review = d; } catch { /* dann eben nur in der Partieanalyse */ }
+      if (play === p) refresh();
+    }
     if (view === "review" && !review.analysis) {
       if ($("#prog")) $("#prog").value = s.current === review.id ? s.progress : 0;
       if (games.some(g => g.id === review.id && g.done)) {
@@ -1542,7 +1571,7 @@ async function poll() {
         if (view === "review" && review.id === id) { review = d; reviewPanel(); go(ply); }
       }
     }
-    const busy = left || s.sync === "running" || (view === "review" && !review.analysis);
+    const busy = left || s.sync === "running" || (view === "review" && !review.analysis) || (play && play.whyWait);
     timer = setTimeout(poll, busy ? 800 : 5000);
   } catch {
     $("#status").textContent = "Fehler im Trainer. Seite neu laden.";
