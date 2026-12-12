@@ -1,5 +1,5 @@
 // Offline-Fähigkeit: App-Dateien werden zwischengespeichert. chess.com und Supabase gehen immer ins Netz.
-const VERSION = "v10";
+const VERSION = "v12";
 const CACHE = "schach-" + VERSION;
 const CORE = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png",
   "js/main.js", "js/backend.js", "js/pc.js", "js/engine.js", "js/analysis.js", "js/explain.js", "js/weakness.js", "js/tactics.js",
