@@ -1685,6 +1685,11 @@ async function poll() {
       try { const d = await api("game?id=" + encodeURIComponent(p.saved)); if (d.why) p.review = d; } catch { /* dann eben nur in der Partieanalyse */ }
       if (play === p) refresh();
     }
+    // Nachanalyse einer geoeffneten Partie fertig: Erklaerungen neu laden, Stellung bleibt
+    if (view === "review" && review.analysis && s.deep_done === review.id && old.deep_done !== s.deep_done) {
+      const id = review.id, d = await api("game?id=" + encodeURIComponent(id));
+      if (view === "review" && review.id === id) { review = d; reviewPanel(); go(ply); }
+    }
     if (view === "review" && !review.analysis) {
       if ($("#prog")) $("#prog").value = s.current === review.id ? s.progress : 0;
       if (games.some(g => g.id === review.id && g.done)) {

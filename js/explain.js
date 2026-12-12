@@ -5,7 +5,9 @@
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, sqName, file, rank, square, attacksOn, attackersOn } from "./pc.js";
 import { VAL, see, material, san_de, line_de } from "./analysis.js";
 
-export const EXPLAIN_VERSION = 4;
+export const EXPLAIN_VERSION = 5;
+// Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
+let PL = 8;
 export const FALLBACK_TAG = "Bessere Fortsetzung verpasst";
 const NAME = { [PAWN]: "Bauer", [KNIGHT]: "Springer", [BISHOP]: "Läufer", [ROOK]: "Turm", [QUEEN]: "Dame", [KING]: "König" };
 // Akkusativ mit Artikel ("greift den Springer an")
@@ -85,8 +87,25 @@ function pvBoards(b, pv, n) {
   }
   return { list: out, end: c };
 }
+// Variante bis zur letzten ruhigen Stellung kuerzen (letzter Zug kein Schlag/keine Umwandlung, kein Schach; oder Matt).
+// Ohne ruhige Stellung bleibt die Variante ganz (dann schaetzt net() den Rueckschlag am Ende mit SEE).
+// Gemessen (Phase 2): Bilanzen ueber 12 Halbzuege hinaus machen die Erklaerungen schlechter, weil spaete
+// Schlagzuege der Variante Folgen und nicht Ursache des Fehlers sind. Die Varianten selbst sind 16-20 Halbzuege lang.
+export const BILANZ_PLIES = 12;
+export function settle(b, pv, plies = BILANZ_PLIES) {
+  const c = b.copy(false);
+  let n = 0;
+  for (let i = 0; i < Math.min(plies, pv.length); i++) {
+    const mv = Move.from_uci(pv[i]);
+    if (!c.is_legal(mv)) break;
+    const cp = c.is_capture(mv) || !!mv.promotion;
+    c.push(mv);
+    if ((!cp && !c.is_check()) || c.is_checkmate()) n = i + 1;
+  }
+  return n ? pv.slice(0, n) : pv.slice(0, plies);
+}
 // Materialbilanz der Seite am Zug am Ende der Variante (gerade Halbzuege; ungerades Ende mit SEE)
-function net(b, ucis, plies = 8, evenSee = true) {
+function net(b, ucis, plies = PL, evenSee = true) {
   const me = b.turn, c = b.copy(false), base = material(b, me);
   let n = 0, lastCap = false;
   for (let i = 0; i < Math.min(plies, ucis.length); i++) {
@@ -101,7 +120,7 @@ function net(b, ucis, plies = 8, evenSee = true) {
   return v;
 }
 // Bester Zwischenstand fuer die Seite am Zug entlang der Variante
-function lineGain(b, pv, plies = 8) {
+function lineGain(b, pv, plies = PL) {
   const me = b.turn, c = b.copy(false), base = material(b, me);
   let best = null, n = 0;
   for (let i = 0; i < Math.min(plies, pv.length); i++) {
@@ -318,7 +337,7 @@ function hashStr(x) { let h = 7; for (let i = 0; i < x.length; i++) h = (h * 31 
 const pick = (arr, key) => arr[hashStr(key) % arr.length];
 
 // Was wird entlang einer Variante geschlagen? Sicht der Seite am Zug in b.
-function ledger(b, ucis, plies = 8) {
+function ledger(b, ucis, plies = PL) {
   const me = b.turn, c = b.copy(false), lost = [], won = [];
   for (let i = 0; i < Math.min(plies, ucis.length); i++) {
     const mv = Move.from_uci(ucis[i]);
@@ -365,6 +384,20 @@ function mateThreat(b) {
     if (mate) return { m: mv, san: san_de(n, mv).replace(/[#+]$/, "") };
   }
   return null;
+}
+// Nullzug-Drohung aus der Nachanalyse: Was haette der Gegner gespielt, wenn man selbst nicht zieht?
+// -> { gain (Material fuer den Gegner bis zur ruhigen Stellung), san, line, targets: [[Typ, Feld]] eigener Steine, mate }
+function nullThreat(b, deep) {
+  const t = deep && deep.nul;
+  if (!t || !t.pv || !t.pv.length || b.is_check()) return null;
+  const n = b.copy(false);
+  n.push_null();
+  const mv = Move.from_uci(t.pv[0]);
+  if (!n.is_legal(mv)) return null;
+  const pv = settle(n, t.pv, 12), s = b.turn ? 1 : -1;
+  const L = ledger(n, pv, 12);
+  return { gain: net(n, pv, 12), san: san_de(n, mv), line: line_de(n, pv, 5), targets: L.won, first: t.pv[0],
+    mate: t.mate !== null && t.mate * s < 0 ? -t.mate * s : null };
 }
 // Stellung am Ende einer Mattvariante
 function mateEnd(b, pv) {
@@ -488,7 +521,34 @@ export function tipFor(tag, ctx, key) {
 // ---------- Hauptfunktion ----------
 // b: Stellung vor dem Zug, m: Partiezug, p/q: Bewertung vor/nach dem Zug (Sicht Weiss), own: Zug des Nutzers
 // -> { tag, why, refute, better, tip, text }
-export function explainFull(b, m, p, q, cls, own = true) {
+export function explainFull(b, m, p, q, cls, own = true, deep = null) {
+  if (!deep || !deep.p || !deep.q) return explainCore(b, m, p, q, cls, own, null);
+  // Nachanalyse: lange Varianten, Materialbilanz bis zur letzten ruhigen Stellung (hoechstens BILANZ_PLIES).
+  // Bewertung (cp/Matt) bleibt die der Hauptanalyse, damit Text, Zugklasse und Bewertungsleiste zusammenpassen.
+  m = um(m);
+  const a = play(b, m);
+  const p2 = { cp: p.cp, mate: p.mate, pv: settle(b, deep.p.pv), second: p.second };
+  const q2 = { cp: q.cp, mate: q.mate, pv: settle(a, deep.q.pv), second: q.second };
+  let r;
+  PL = BILANZ_PLIES;
+  try { r = explainCore(b, m, p2, q2, cls, own, deep); } finally { PL = 8; }
+  // Zweitmeinung: Kommt die kurze Variante (8 Halbzuege) zu einer anderen Art von Ursache, ist die Erklaerung unsicher.
+  const r0 = explainCore(b, m, p, q, cls, own, null);
+  if (r.sure !== false && r.tag !== FALLBACK_TAG && kindOf(r0.tag) !== kindOf(r.tag)) {
+    r.sure = false;
+    r.why = `${r.why.replace(/\.?$/, ".")} Unsicher: Die kurze und die lange Prüfung finden verschiedene Ursachen${kindOf(r0.tag) === "pos" || r0.tag === FALLBACK_TAG ? "" : ` (kurz: ${r0.tag})`}`;
+  }
+  return r;
+}
+// Art der Ursache eines Tags: Matt, Material verloren, Gewinn verpasst oder Stellung
+const KIND_MATE = /Matt|Doppelschach/, KIND_LOST = new Set(["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
+  "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen"]);
+const KIND_WON = new Set(["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen"]);
+export function kindOf(tag) {
+  if (KIND_MATE.test(tag)) return /verpasst|übersehen$/.test(tag) && tag !== "Mattdrohung übersehen" ? "matev" : "matez";
+  return KIND_LOST.has(tag) ? "lost" : KIND_WON.has(tag) ? "won" : "pos";
+}
+function explainCore(b, m, p, q, cls, own, deep) {
   m = um(m);
   const me = b.turn, s = me ? 1 : -1, key = b.fen() + m.uci();
   const opp = own ? "der Gegner" : (me ? "Schwarz" : "Weiß"), Opp = Cap(opp);
@@ -528,6 +588,13 @@ export function explainFull(b, m, p, q, cls, own = true) {
         pick([`${Opp} drohte schon vorher ${thr.san} matt. ${san} verhindert das nicht.`, `Die Mattdrohung ${thr.san} stand schon auf dem Brett und ${san} ändert nichts daran.`], key) + (pat ? ` Es ist ein ${pat.text}.` : ""),
         { refute: mateLine });
     }
+    // Nullzug: Mattangriff stand schon vorher (auch mehrzuegig) und der Partiezug aendert nichts daran
+    const nt = nullThreat(b, deep);
+    if (nt && nt.mate && nt.mate <= 5 && q.pv && nt.first === q.pv[0] && !b.is_capture(m)) {
+      ctx.threat = nt.san;
+      return R(pat && pat.tag === "Grundreihenmatt" ? "Grundreihenmatt" : "Mattdrohung übersehen",
+        `${Opp} drohte schon vorher Matt mit ${nt.san} (${nt.line}). ${san} verhindert das nicht.` + (pat ? ` Es ist ein ${pat.text}.` : ""), { refute: mateLine });
+    }
     if (pat) return R(pat.tag, `${san} erlaubt Matt in ${n}: ${pat.text}.`, { refute: mateLine });
     return R("Matt zugelassen", n === 1 ? `${san} erlaubt sofort ${rSan} matt.` : `${san} erlaubt ein erzwungenes Matt in ${n} Zügen.`, { refute: mateLine });
   }
@@ -536,13 +603,23 @@ export function explainFull(b, m, p, q, cls, own = true) {
   const thrBefore = threatsAgainstMover(b, 2);
   const dBest = bestOk ? net(b, p.pv) : 0;
   const dPlayed = net(b, [m.uci(), ...(q.pv || [])]);
+  // MultiPV-Gegenprobe (Nachanalyse): Geht das Material auch nach den anderen fast gleich starken Antworten
+  // (bis 0,6 Bauern schlechter) verloren? Wenn nicht, ist "Material verloren" nicht erzwungen -> Unsicher.
+  let altSafe = false;
+  if (deep && deep.q && deep.q.alt && deep.q.mate === null)
+    for (const l of deep.q.alt)
+      if (l.mate === null && l.pv.length && Math.abs(l.cp - deep.q.cp) <= 60 && net(b, [m.uci(), ...settle(after, l.pv)]) >= 0) altSafe = true;
   const diff = dBest - dPlayed;
   const Lp = ledger(b, [m.uci(), ...(q.pv || [])]);
   const story = Lp.sum === dPlayed ? ledgerText(Lp, V) : "";
   // Widerlegung so lang zeigen, dass alle genannten Schlagzuege drin sind
   const refLong = replyOk ? line_de(after, q.pv, 7) : "";
-  const RL = (tag, why, o = {}) => R(tag, why, { refute: refLong, ...o });
-  if (replyOk && diff >= 1 && dPlayed <= -1) {
+  const RL = (tag, why, o = {}) => altSafe
+    ? R(tag, `${why.replace(/\.?$/, ".")} Unsicher: Nach einer fast gleich starken anderen Antwort geht kein Material verloren`, { refute: refLong, sure: false, ...o })
+    : R(tag, why, { refute: refLong, ...o });
+  // Hauptursache = der groessere Anteil: verpasster Gewinn wiegt schwerer als ein kleinerer eigener Verlust
+  const lostFirst = -dPlayed >= Math.max(0, dBest);
+  if (replyOk && diff >= 1 && dPlayed <= -1 && lostFirst) {
     const lg = Math.min(lineGain(after, q.pv), diff);
     const capT = after.is_capture(reply) ? (after.piece_type_at(reply.to_square) || PAWN) : null;
     // Gefangene Figur: der gezogene Stein findet nach der Antwort kein sicheres Feld mehr
@@ -561,6 +638,14 @@ export function explainFull(b, m, p, q, cls, own = true) {
       Object.assign(ctx, { piece: pcN(old.type, old.sq), pieceAcc: at(old.type, old.sq), sq: sqName(old.sq) });
       return RL("Drohung übersehen", pick([`${Opp} drohte schon vorher, ${at(old.type, old.sq)} zu schlagen. ${san} ändert daran nichts.`,
         `${Cap(pcN(old.type, old.sq))} war schon angegriffen. ${san} rettet ${old.type === QUEEN ? "sie" : "ihn"} nicht, und ${rSan} schlägt zu.`], key) + (story ? " " + story : ""));
+    }
+    // Nullzug: Die Drohung stand schon vorher (auch eine mehrzuegige), und genau diese Steine gehen verloren
+    const nt = lg >= 2 && !b.is_capture(m) ? nullThreat(b, deep) : null;
+    const hit = nt && nt.gain >= 2 && nt.targets.find(([t, sq]) => sq !== m.from_square && Lp.lost.some(([t2, sq2]) => t2 === t && sq2 === sq));
+    if (hit) {
+      Object.assign(ctx, { piece: pcN(hit[0], hit[1]), pieceAcc: at(hit[0], hit[1]), sq: sqName(hit[1]) });
+      return RL("Drohung übersehen", pick([`${Opp} drohte schon vorher ${nt.san} (${nt.line}). ${san} ändert daran nichts.`,
+        `Schon vor ${san} stand die Drohung ${nt.san} auf dem Brett: ${Cap(pcN(hit[0], hit[1]))} war in Gefahr. ${san} wehrt das nicht ab.`], key) + (story ? " " + story : ""));
     }
     if (b.is_capture(m) && after.is_capture(reply) && reply.to_square === m.to_square && gainG(g0, m) < 0 && diff >= 2) {
       const gave = pt, got = b.piece_type_at(m.to_square) || PAWN;
@@ -633,7 +718,10 @@ export function explainFull(b, m, p, q, cls, own = true) {
       mate: "Matt verpasst", win: "Freies Material übersehen", fork: "Gabel übersehen", pin: "Fesselung übersehen",
       skewer: "Spieß übersehen", disc: "Abzug übersehen", combo: "Taktik übersehen", pawn: "Bauerngewinn übersehen",
     };
-    const Lb = ledger(b, p.pv), bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
+    // Gleichwertige Abtausche (z. B. Dame gegen Dame) nicht aufzaehlen, nur was netto bleibt
+    const Lb = ledger(b, p.pv);
+    for (const w of Lb.won.slice()) { const i = Lb.lost.findIndex(([t]) => t === w[0]); if (i >= 0) { Lb.lost.splice(i, 1); Lb.won.splice(Lb.won.indexOf(w), 1); } }
+    const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
     if (T[bm.tag]) return R(T[bm.tag], `${bestSan} ${bm.text.replace(/: .*$/, "")}.${bstory && !["win", "pawn"].includes(bm.tag) ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
     // Die bedrohte Figur faellt trotzdem: entweder steht sie noch da, oder sie wurde auf ein ebenfalls unsicheres Feld gezogen
@@ -720,7 +808,7 @@ export function explainText(r, withBetter = true) {
   return `${dot(r.why)}${r.refute ? ` ${r.label}: ${dot(r.refute)}` : ""}${withBetter && r.better ? ` Besser war ${dot(r.better)}` : ""}`;
 }
 // Kompatibel zu allen Aufrufern: [Tag, Text, Lerntipp]
-export function explain(b, m, p, q, cls, own = true) {
-  const r = explainFull(b, m, p, q, cls, own);
+export function explain(b, m, p, q, cls, own = true, deep = null) {
+  const r = explainFull(b, m, p, q, cls, own, deep);
   return [r.tag, explainText(r), r.tip];
 }

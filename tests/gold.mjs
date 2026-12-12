@@ -15,6 +15,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = k => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
 // --set kontrolle: Kontrollsatz (nicht zum Verbessern benutzt, nur zum Gegenpruefen)
 const gold = JSON.parse(fs.readFileSync(path.join(here, (arg("--set") || "gold") + ".json"), "utf8"));
+// --deep: Nachanalyse (Phase 2) aus tests/<set>-deep.json mitgeben, wie sie die App bei Fehlern rechnet
+// (erzeugt mit tests/werkzeuge/nachanalyse.mjs). Ohne --deep: Stand ohne Nachanalyse.
+const DEEP = process.argv.includes("--deep") ? JSON.parse(fs.readFileSync(path.join(here, (arg("--set") || "gold") + "-deep.json"), "utf8")).deep : null;
+const isRel = cls => ["mistake", "blunder", "miss"].includes(cls);
 
 // Zuordnung App-Tag -> Hauptkategorie
 export const CAT = {
@@ -38,7 +42,8 @@ for (const g of gold) {
   if (g.unclear) continue;     // von Hand als "nicht eindeutig" markiert: wird nicht bewertet
   const b = new Board(g.fen), m = Move.from_uci(g.uci);
   let r;
-  try { r = explainFull(b, m, g.p, g.q, g.cls, true); } catch (e) { r = { tag: "FEHLER: " + e.message, why: "" }; }
+  const deep = DEEP && isRel(g.cls) ? DEEP[g.id] : null;
+  try { r = explainFull(b, m, g.p, g.q, g.cls, true, deep); } catch (e) { r = { tag: "FEHLER: " + e.message, why: "" }; }
   const text = r.why ? explainText(r) : "";
   const E = g.expected, cat = catOf(r.tag);
   // 1. Hauptursache

@@ -132,17 +132,42 @@ export class Backend {
       if (!this.queue.length) continue;
       this.current = this.queue.shift(); this.progress = 0;
       try {
-        const g = this.store.get("games", this.current);
-        if (g && !this.analysisOf(g.id)) {
-          const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; });
-          await this.store.put("analysis", g.id, res);
-          this.bump();
+        if (this.current.startsWith("deep:")) await this.deepGame(this.current.slice(5));
+        else {
+          const g = this.store.get("games", this.current);
+          if (g && !this.analysisOf(g.id)) {
+            // Nachanalyse nur fuer die eigenen Fehler/Patzer (bei fremden Partien ohne Spieler: beide Seiten)
+            const side = g.me_white === undefined || g.me_white === null ? null : !!g.me_white;
+            const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; }, analysis.NODES, side);
+            await this.store.put("analysis", g.id, res);
+            this.bump();
+          }
         }
       } catch (e) { console.error("Analyse-Fehler", this.current, e); }
       this.current = null;
     }
   }
 
+  // Nachanalyse fuer eine schon analysierte Partie nachholen (aeltere Analysen ohne row.deep), nur eigene relevante Fehler
+  async deepGame(gid) {
+    const g = this.store.get("games", gid), a = this.analysisOf(gid);
+    if (!g || !a || !a.pos || !a.moves || a.dv === analysis.DEEP_VERSION) return;
+    const b = new Board(), rows = [];
+    g.moves.forEach((u, i) => {
+      const r = a.moves[i];
+      if (r && analysis.isRelevant(r) && (i % 2 === 0) === !!g.me_white && a.pos[i] && (!r.deep || r.deep.v !== analysis.DEEP_VERSION)) rows.push([i, b.copy(false), u]);
+      b.push_uci(u);
+    });
+    for (let k = 0; k < rows.length; k++) {
+      const [i, bb, u] = rows[k];
+      try { a.moves[i].deep = await analysis.deepen(this.engine, bb, Move.from_uci(u), a.pos[i]); } catch (e) { console.error("Nachanalyse", gid, i, e); }
+      this.progress = (k + 1) / rows.length;
+    }
+    a.dv = analysis.DEEP_VERSION; a.xv = null;
+    await this.store.put("analysis", gid, a);
+    this.deepDone = gid; this._cache = {};
+    this.bump();
+  }
   // Erklaerungen alter Analysen mit der aktuellen Regel-Version neu berechnen (nur im Speicher, kein Abgleich)
   fresh(g, a) {
     const key = `${EXPLAIN_VERSION}:${g.me_white ? 1 : 0}`;
@@ -153,7 +178,7 @@ export class Backend {
       g.moves.forEach((u, i) => {
         const r = a.moves[i], m = Move.from_uci(u);
         if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1])
-          [r.tag, r.text, r.tip] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white);
+          [r.tag, r.text, r.tip] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null);
         b.push(m);
       });
     } catch (e) { console.error("Erklärung", g.id, e); }
@@ -504,7 +529,7 @@ export class Backend {
   }
 
   // ---------- Allgemein ----------
-  status() { return { rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100 }; }
+  status() { return { deep_done: this.deepDone || null, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100 }; }
   games() {
     if (this._cache.games) return this._cache.games;
     return (this._cache.games = this.gamesAll().sort((a, b) => b.end_time - a.end_time).map(g => {
@@ -523,6 +548,7 @@ export class Backend {
     g.fens = [b.board_fen()]; g.sans = [];
     for (const u of g.moves) { g.sans.push(analysis.san_de(b, u)); b.push_uci(u); g.fens.push(b.board_fen()); }
     if (!g.analysis) this.enqueue(gid, true);
+    else if (g.analysis.dv !== analysis.DEEP_VERSION) this.enqueue("deep:" + gid, true);
     else try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); }
     const r = this.store.meta("why|" + gid);
     g.why_reason = r ? r.r : null;
