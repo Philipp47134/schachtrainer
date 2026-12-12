@@ -1346,7 +1346,12 @@ async function loadGoal() {
   const o = goalOpt;
   if (!o.edit && localStorage.getItem("eloGoal")) Object.assign(o, { target: +localStorage.getItem("eloGoal"), tc: localStorage.getItem("eloGoalTc") || "rapid",
     start: +localStorage.getItem("eloGoalStart") || 0 });   // kann von einem anderen Gerät kommen
-  try { goalData = await api(`goal?target=${o.target || 1000}&tc=${o.tc}`); } catch { if (view === "goal") $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
+  try { goalData = await api(`goal?target=${o.target || 1000}&tc=${o.tc}`); }
+  catch (e) {
+    console.error("Ziel", e);
+    if (view === "goal") $("#panel").innerHTML = `<h2>Elo-Ziel</h2><p>Das Ziel konnte nicht berechnet werden. Lade die App neu (am PC Strg+F5).</p><p class="dim">${esc(e && e.message || e)}</p>`;
+    return;
+  }
   if (!o.target) {   // erstes Öffnen: nächster sinnvoller Schritt, z. B. 800 -> 1000
     o.target = goalData.current ? Math.ceil((goalData.current + 150) / 100) * 100 : 1000;
     o.edit = true;
@@ -1368,9 +1373,9 @@ function goalPanel() {
   const opt = (v, t, c) => `<option value="${v}"${v === c ? " selected" : ""}>${t}</option>`;
   const tcName = { rapid: "Rapid", blitz: "Blitz", daily: "Täglich", all: "alle Formate" }[G.tc];
   let h = `<h2>Dein Weg zu ${G.target}</h2>`;
-  if (o.edit) h += `<div class="actions goalset"><label>Ziel <input type="number" id="g-target" min="400" max="3000" step="50" value="${G.target}"></label>
+  if (o.edit) h += `<div class="actions goalset"><label>Ziel <input type="text" inputmode="numeric" id="g-target" maxlength="5" value="${G.target}" aria-label="Ziel-Rating"></label>
     <select id="g-tc" aria-label="Format">${opt("rapid", "Rapid", o.tc)}${opt("blitz", "Blitz", o.tc)}${opt("daily", "Täglich", o.tc)}</select>
-    <button type="button" class="primary" id="g-save">Ziel speichern</button></div>`;
+    <button type="button" class="primary" id="g-save">Ziel speichern</button></div><p id="g-msg" class="bad-text" role="alert"></p>`;
   if (!o.edit) h += `<div class="actions"><button type="button" class="quiet" id="g-edit">Ziel ändern (${G.target}, ${tcName})</button></div>`;
   // Fortschritt Richtung Ziel
   let ratingChart = "";
@@ -1435,10 +1440,14 @@ function goalPanel() {
   $("#panel").scrollTop = top;
   if ($("#g-edit")) $("#g-edit").onclick = () => { o.edit = true; goalPanel(); };
   if ($("#g-save")) $("#g-save").onclick = () => {
-    const t = Math.round(+$("#g-target").value / 50) * 50;
-    if (!(t >= 400 && t <= 3000)) { $("#g-target").focus(); return; }
-    saveGoal(t, $("#g-tc").value);
+    // "1.000", "1000 Elo" usw. akzeptieren; ein ungültiges Zahlenfeld liefert value "" -> Hinweis statt nichts
+    const raw = String($("#g-target").value || $("#g-target").getAttribute("value") || "").replace(/[^0-9]/g, "");
+    const t = Math.round(+raw / 50) * 50;
+    if (!(t >= 400 && t <= 3000)) { $("#g-msg").textContent = "Bitte eine Zahl zwischen 400 und 3000 eingeben, z. B. 1000."; $("#g-target").focus(); return; }
+    $("#g-save").disabled = true; $("#g-save").textContent = "Wird gespeichert ...";
+    try { saveGoal(t, $("#g-tc").value); } catch (e) { console.error(e); $("#g-msg").textContent = "Speichern hat nicht geklappt: " + (e.message || e); $("#g-save").disabled = false; }
   };
+  if ($("#g-target")) $("#g-target").onkeydown = e => { if (e.key === "Enter") $("#g-save").click(); };
   if ($("#g-tc")) $("#g-tc").onchange = e => { o.tc = e.target.value; goalData = null; loadGoal(); };
   document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   if ($("#g-play")) $("#g-play").onclick = () => { setup.level = +$("#g-play").dataset.lv; setup.trainer = true; if (play && play.over) play = null; setView("play"); };
