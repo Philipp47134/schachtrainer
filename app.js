@@ -336,7 +336,7 @@ let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub
 const TIMES = [["", "Ohne"], ["60+0", "1 Min"], ["180+0", "3 Min"], ["180+2", "3 + 2"], ["300+0", "5 Min"], ["600+0", "10 Min"], ["900+10", "15 + 10"], ["1800+0", "30 Min"]];
 const THEME = { king: "Angriff auf deinen König", diag: "Weite Diagonale", fork: "Gabel", hang: "Angegriffene Figur" };
 const OFFLINE = "Der Trainer reagiert nicht. Lade die Seite neu.";
-const onMove = u => view === "train" ? (trainMode === "conv" ? convMove(u) : solve(u)) : board.pre ? setPremove(u) : playMove(u);
+const onMove = u => view === "learn" ? lessonMove(u) : view === "train" ? (trainMode === "conv" ? convMove(u) : solve(u)) : board.pre ? setPremove(u) : playMove(u);
 const num = (v, d = 1) => v.toFixed(d).replace(".", ",");
 let lastStatus = {};
 
@@ -362,7 +362,7 @@ const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") ==
 
 function setView(v) {
   view = v; idea = null;
-  for (const t of ["games", "play", "goal", "weak", "train", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
+  for (const t of ["games", "play", "goal", "weak", "train", "learn", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
   Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
   if (v === "games") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); listPanel(); }
   if (v === "play") showPlay();
@@ -372,9 +372,10 @@ function setView(v) {
   $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal");
   if (v === "prog") loadProgress();
   if (v === "goal") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadGoal(); }
+  if (v === "learn") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); lessonsPanel(); }
   if (v === "set") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
-  $("#controls").style.visibility = v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -964,6 +965,121 @@ function trainPanel(msg = "") {
   else { if (miss) $("#again").onclick = () => { z.state = "ask"; z.miss = null; trainPanel(); };
     $("#hint").onclick = () => { z.hinted = true; trainPanel(msg); }; $("#show").onclick = () => { z.after = null; endPuzzle(false, ""); }; }
 }
+// ---------- Lektionen: kurze Erklärung, dann Übung auf dem Brett ----------
+let lesson = null, lessonCat = "open";
+const lessonsDone = () => { try { return JSON.parse(localStorage.getItem("lessonsDone") || "[]"); } catch { return []; } };
+// Deine größten Lücken aus dem Schwächenprofil (Fehler pro Partie über dem Gegnerschnitt)
+function weakTop() {
+  if (!profile || !profile.themes) return [];
+  return profile.themes.filter(t => t.count && t.me > t.opp).sort((a, b) => (b.me - b.opp) - (a.me - a.opp)).slice(0, 4).map(t => t.id);
+}
+async function lessonsPanel() {
+  lesson = null;
+  $("main").classList.add("noboard");
+  if (!profile) api("profile").then(p => { profile = p; if (view === "learn" && !lesson) lessonsPanel(); }).catch(() => {});
+  const done = lessonsDone(), top = weakTop(), all = window.LESSONS || [];
+  const card = L => `<button type="button" class="row lesson" data-lesson="${L.id}"><i class="${done.includes(L.id) ? "win" : "open"}"></i>
+    <span>${esc(L.title)}<small>${L.steps.length} ${L.steps.length === 1 ? "Übung" : "Übungen"}${L.weak.some(w => top.includes(w)) ? ' · <b class="tip">passt zu deinen Schwächen</b>' : ""}</small></span>
+    <span class="acc">${done.includes(L.id) ? "erledigt" : ""}</span></button>`;
+  const rec = all.filter(L => !done.includes(L.id) && L.weak.some(w => top.includes(w))).slice(0, 3);
+  const list = all.filter(L => L.cat === lessonCat);
+  $("#panel").innerHTML = `<h2>Lektionen</h2>
+    <p class="dim">Kurze Erklärung, dann probierst du es auf dem Brett. ${done.length} von ${all.length} erledigt.</p>
+    ${rec.length ? `<h3 class="sub">Für dich empfohlen</h3>${rec.map(card).join("")}` : ""}
+    <div class="colors cats">${window.LESSON_CATS.map(([k, t]) => `<button type="button" data-cat="${k}" class="${k === lessonCat ? "on" : ""}">${t}</button>`).join("")}</div>
+    ${list.map(card).join("")}`;
+  document.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { lessonCat = b.dataset.cat; lessonsPanel(); });
+  document.querySelectorAll("[data-lesson]").forEach(b => b.onclick = () => openLesson(b.dataset.lesson));
+}
+function openLesson(id) {
+  const L = window.LESSONS.find(x => x.id === id);
+  if (!L) return lessonsPanel();
+  lessonCat = L.cat;
+  lesson = { L, i: -1, fen: null, state: "intro", wrong: 0, msg: "", hinted: false };
+  lessonStep(0);
+}
+function lessonStep(i) {
+  const z = lesson, s = z.L.steps[i];
+  z.i = i; z.state = "ask"; z.wrong = 0; z.hinted = false; z.msg = ""; z.last = null;
+  if (s.fen) z.fen = s.fen;
+  z.pos = window.lessonPos(z.fen);
+  z.color = z.pos.turn;
+  board.flip = z.color === "b";
+  lessonPanel();
+}
+function lessonBoard(pos, last, mine) {
+  Object.assign(board, { fen: pos.placement, last: last || null, check: pos.check, sel: null, mark: null, arrow: null, bad: null,
+    side: mine ? lesson.color : null, legal: mine ? pos.legal : [] });
+  draw();
+}
+function lessonPanel() {
+  const z = lesson, L = z.L, s = L.steps[z.i], end = z.state === "end", ask = z.state === "ask";
+  $("main").classList.remove("noboard");
+  if (!end) lessonBoard(z.pos, z.last, ask);
+  if (z.showArrow) { board.arrow = s.ok[0]; draw(); }
+  const cat = (window.LESSON_CATS.find(c => c[0] === L.cat) || [])[1] || "";
+  const prac = L.practice === "conv" ? "Konvertieren üben" : L.practice ? "Passende Aufgaben aus deinen Partien" : "";
+  $("#panel").innerHTML = `<button type="button" class="quiet" id="l-back">← Alle Lektionen</button>
+    <h2 style="margin-top:12px">${esc(L.title)}</h2>
+    <p class="dim">${cat} · Übung ${Math.min(z.i + 1, L.steps.length)} von ${L.steps.length}</p>
+    <p class="lesson-text">${esc(L.text)}</p>
+    ${end ? `<h3 class="good-text">Lektion geschafft!</h3>` : `<h3>${z.color === "w" ? "Weiß" : "Schwarz"} am Zug</h3><p>${esc(s.ask)}</p>`}
+    <div role="status">${z.msg}</div>
+    ${z.hinted && ask ? `<p class="dim">Tipp: ${esc(s.hint)}</p>` : ""}
+    <div class="actions">${end ? `${prac ? `<button type="button" class="primary" id="l-prac">${prac}</button>` : ""}<button type="button"${prac ? "" : ' class="primary"'} id="l-next">Nächste Lektion</button><button type="button" id="l-again">Nochmal</button>`
+      : z.state === "ok" ? `<button type="button" class="primary" id="l-go">${z.i + 1 < L.steps.length ? "Weiter" : "Fertig"}</button>`
+      : z.state === "ask" ? `<button type="button" id="l-hint"${z.hinted ? " disabled" : ""}>Tipp</button>${z.wrong ? '<button type="button" id="l-show">Lösung zeigen</button>' : ""}` : ""}</div>`;
+  $("#l-back").onclick = () => lessonsPanel();
+  if ($("#l-hint")) $("#l-hint").onclick = () => { z.hinted = true; lessonPanel(); };
+  if ($("#l-show")) $("#l-show").onclick = () => { z.showArrow = true; z.msg = `<p>Die Lösung ist der grüne Pfeil. Spiel ihn auf dem Brett.</p>`; lessonPanel(); };
+  if ($("#l-go")) $("#l-go").onclick = () => z.i + 1 < L.steps.length ? lessonStep(z.i + 1) : lessonEnd();
+  if ($("#l-again")) $("#l-again").onclick = () => openLesson(L.id);
+  if ($("#l-next")) $("#l-next").onclick = () => {
+    const all = window.LESSONS, done = lessonsDone(), k = all.indexOf(L);
+    const nx = all.slice(k + 1).concat(all.slice(0, k)).find(x => !done.includes(x.id)) || all[(k + 1) % all.length];
+    openLesson(nx.id);
+  };
+  if ($("#l-prac")) $("#l-prac").onclick = () => { if (L.practice === "conv") openConv(); else { trainTheme = L.practice; openPuzzle(); } };
+}
+function lessonEnd() {
+  const done = lessonsDone();
+  if (!done.includes(lesson.L.id)) { done.push(lesson.L.id); localStorage.setItem("lessonsDone", JSON.stringify(done)); }
+  lesson.state = "end"; lesson.msg = "";
+  playSound("end");
+  lessonPanel();
+}
+const nap = ms => new Promise(r => setTimeout(r, ms));
+async function lessonMove(u) {
+  const z = lesson;
+  if (!z || z.state !== "ask") return;
+  const s = z.L.steps[z.i], also = s.also || {}, bad = s.bad || {};
+  const after = window.lessonPos(z.fen, u);
+  const snd = () => playSound(after.check ? "check" : after.capture ? "capture" : "move"), from = z.fen;
+  if (s.ok.includes(u) || also[u]) {
+    z.fen = after.fen; z.pos = after; z.last = u; z.showArrow = false;
+    z.state = s.reply ? "wait" : "ok";
+    z.msg = `<p class="good-text">${esc(also[u] || s.good)}</p>`;
+    if (also[u] && s.ok.length) z.msg += `<p class="dim">Am besten passt hier: ${s.ok.map(m => esc(window.lessonPos(from, m).san)).join(", ")}</p>`;
+    snd(); lessonPanel();
+    if (s.reply) {
+      await nap(700);
+      if (lesson !== z) return;
+      const r = window.lessonPos(z.fen, s.reply);
+      z.fen = r.fen; z.pos = r; z.last = s.reply; z.state = "ok";
+      playSound(r.check ? "check" : r.capture ? "capture" : "move"); lessonPanel();
+    }
+    return;
+  }
+  // falscher Zug: kurz zeigen, dann zurück
+  z.wrong++; z.state = "wrong";
+  z.msg = `<p class="bad-text">${esc(bad[u] || (after.stalemate ? "Patt! Der Gegner hat keinen Zug und steht nicht im Schach. Das ist Remis." : "Nicht ganz. Versuch es nochmal."))}</p>`;
+  if (!bad[u] && z.wrong >= 1) z.hinted = true;
+  lessonBoard(after, u, false); snd();
+  $("#panel [role=status]").innerHTML = z.msg;
+  await nap(1200);
+  if (lesson !== z) return;
+  z.state = "ask"; lessonPanel();
+}
 // ---------- Konvertieren: Gewinnstellung gegen Stockfish in voller Staerke ----------
 let trainMode = localStorage.getItem("trainMode") || "tasks", cv = null;
 const CONV_LEVELS = [[1000, "Leicht", "ca. 1000"], [1200, "Mittel", "ca. 1200"], [1500, "Schwer", "ca. 1500"], [1800, "Sehr schwer", "ca. 1800"], [3500, "Maximum", "Stockfish voll"]];
@@ -1523,6 +1639,7 @@ $("#tab-weak").onclick = () => { weakSub = ""; setView("weak"); };
 $("#tab-train").onclick = () => { trainTheme = ""; if (trainMode !== "conv") return openPuzzle(); if (cv && !cv.over) { setView("train"); convPanel(); } else openConv(); };
 $("#tab-prog").onclick = () => setView("prog");
 $("#tab-goal").onclick = () => setView("goal");
+$("#tab-learn").onclick = () => setView("learn");
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
 function settingsPanel() {

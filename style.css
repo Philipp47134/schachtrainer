@@ -263,3 +263,8 @@ main.wide #panel { max-height: none; }
 .whyr .dim { width: 100%; }
 .whyr .chip { background: var(--panel); padding: 4px 10px; font-size: .9rem; border-radius: 14px; }
 .whyr .chip[aria-pressed="true"] { background: #c0392b; color: #fff; border-color: #c0392b; }
+/* Lektionen */
+.colors.cats { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin: 16px 0 6px; }
+h3.sub { font-size: 15px; margin: 16px 0 4px; }
+.row small b.tip { color: #e0b252; font-weight: 600; }
+.lesson-text { background: var(--raised); border-radius: 6px; padding: 10px 12px; line-height: 1.45; }
