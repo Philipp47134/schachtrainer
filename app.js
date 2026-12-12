@@ -402,6 +402,18 @@ function listPanel() {
   document.querySelectorAll(".row").forEach(b => b.onclick = () => openGame(b.dataset.id));
 }
 
+// Game Rating: geschätzte Spielstärke einer Partie. Genauigkeit -> Elo über Stützpunkte
+// (Durchschnitts-Genauigkeit je Rating), bei kurzen Partien zum bekannten Rating hingezogen.
+const GR_CURVE = [[30, 100], [45, 250], [55, 450], [63, 700], [68, 900], [73, 1150], [78, 1500], [83, 1900], [87, 2250], [91, 2600], [95, 2950], [100, 3300]];
+function gameRating(acc, elo, n) {
+  if (acc == null || n < 5) return null;
+  const c = GR_CURVE;
+  let est = acc <= c[0][0] ? c[0][1] : c[c.length - 1][1];
+  for (let i = 1; i < c.length; i++) if (acc <= c[i][0]) { const [x0, y0] = c[i - 1], [x1, y1] = c[i]; est = y0 + (y1 - y0) * (acc - x0) / (x1 - x0); break; }
+  if (elo) { const w = n / (n + 20); est = w * est + (1 - w) * elo; }
+  return Math.max(100, Math.min(3300, Math.round(est / 10) * 10));
+}
+
 // ---------- Analyse ----------
 async function openGame(id, at = 0) {
   review = await api("game?id=" + encodeURIComponent(id));
@@ -421,7 +433,8 @@ function reviewPanel() {
     <div class="dim">${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf chess.com ansehen</a>` : ""}</div>`;
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
-    h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong></div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong></div></div>${graph(a.pos)}`;
+    const gr = (acc, elo, side) => { const v = gameRating(acc, elo, Math.ceil((a.moves.length - side) / 2)); return `<span class="gr" title="Geschätzte Spielstärke in dieser Partie (aus Genauigkeit und Rating)">Game Rating <b>${v == null ? "–" : v}</b></span>`; };
+    h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(a.acc_white, g.white_elo, 0)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(a.acc_black, g.black_elo, 1)}</div></div>${graph(a.pos)}`;
   } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
   h += `<div id="explain" aria-live="polite"></div>`;
   h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
