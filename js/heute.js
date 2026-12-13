@@ -10,6 +10,8 @@
 //   done:    { puzzles, ok, by: { thema: n }, bot, conv, lessons: [Lektions-ids, heute erledigt] }
 //   lessons: [{ id, title, weak: [...], steps: n }]  (weak "collapse" = Thema "conv")
 //   lessonsDone: [ids]   level: Bot-Stufe fuer die Trainingspartie   open: nicht ausgewertete Partien
+//   openings: wiederholte Eroeffnungsfehler (I7), wichtigster zuerst:
+//            [{ family, color, n, moveNo, san, best, puzzle, later: Aufgabe erst spaeter wieder faellig, today: heute geuebt }]
 //
 // Ausgang: { focus, items: [{ kind, text, n, of, optional, theme?, lesson?, level? }], progress: { n, of, pct, all }, today }
 
@@ -37,6 +39,17 @@ export function pickLesson(themes, lessons, lessonsDone, today) {
   return null;
 }
 
+// Eroeffnung (I7): ein wiederholter Eroeffnungsfehler pro Tag als Aufgabe. Heute geuebt = abgehakt;
+// sonst der wichtigste, dessen Aufgabe nicht erst spaeter wieder faellig ist.
+const COLOR = { w: "Weiß", b: "Schwarz" };
+export function openingItem(list) {
+  const c = (list || []).filter(x => x.puzzle);
+  const x = c.find(o => o.today) || c.find(o => !o.later);
+  if (!x) return null;
+  return { kind: "opening", text: `Eröffnung üben: ${x.family} mit ${COLOR[x.color] || x.color}, Zug ${x.moveNo} (${x.san} kam ${x.n}× vor)`,
+    n: x.today ? 1 : 0, of: 1, puzzle: x.puzzle, theme: "opening" };
+}
+
 export function plan(inp) {
   const konto = inp.konto || { themes: [] }, done = inp.done, avail = inp.avail || {};
   const focusList = focusThemes(konto);
@@ -48,6 +61,8 @@ export function plan(inp) {
   const les = pickLesson(focusList.length ? focusList : focus ? [focus] : [], inp.lessons, inp.lessonsDone, done.lessons);
   if (les) items.push({ kind: "lesson", text: `Lektion: ${les.L.title}${les.repeat ? " (wiederholen)" : ""}`, n: les.done ? 1 : 0, of: 1,
     optional: les.repeat, lesson: les.L.id, theme: les.theme.id });
+  const op = openingItem(inp.openings);
+  if (op) items.push(op);
   let k = 0;
   for (const t of focusList) {
     if (t.id === "conv") { items.push({ kind: "conv", text: `${CONV_PLAN} Gewinnstellungen verwerten`, n: Math.min(done.conv, CONV_PLAN), of: CONV_PLAN, theme: "conv" }); continue; }

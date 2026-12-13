@@ -157,6 +157,7 @@ function todayPanel() {
     : i.kind === "lesson" ? `<button type="button" data-tgo="lesson" data-id="${i.lesson}">Öffnen</button>`
     : i.kind === "puzzles" ? `<button type="button" data-tgo="puzzles" data-id="${i.theme}">Üben</button>`
     : i.kind === "conv" ? `<button type="button" data-tgo="conv">Konvertieren</button>`
+    : i.kind === "opening" ? `<button type="button" data-tgo="opening" data-id="${esc(i.puzzle)}">Üben</button>`
     : `<button type="button" data-tgo="bot" data-id="${i.level}">Spielen</button>`;
   h += `<div class="weak"><h3>Dein Plan für heute${P.all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${T.items.map(i =>
     `<li class="${i.n >= i.of ? "done" : ""}"><span class="tick">${i.n >= i.of ? "✓" : `${i.n}/${i.of}`}</span><span>${esc(i.text)}${i.optional ? ' <small class="dim">(freiwillig)</small>' : ""}</span>${btn(i)}</li>`).join("")}</ul>
@@ -171,6 +172,7 @@ function todayPanel() {
     else if (k === "puzzles") { trainTheme = id; openPuzzle(); }
     else if (k === "lesson") { setView("learn"); openLesson(id); }
     else if (k === "conv") openConv();
+    else if (k === "opening") openPuzzle("id=" + encodeURIComponent(id));
     else { setup.level = +id; setup.trainer = true; if (play && play.over) play = null; setView("play"); }
   });
   if ($("#t-more")) $("#t-more").onclick = async () => { $("#t-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };

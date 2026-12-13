@@ -741,7 +741,17 @@ export class Backend {
   lernkonto() {
     const r = konto.account(this.lernkontoDaten());   // ohne Cache: Aufgaben und Uebungen aendern sich ohne bump()
     r.open = this.openCount();
+    // Eroeffnung (I7): wiederholte Fehler in deinen Eroeffnungen als erster Tipp beim Thema "Fehler in der Eroeffnung"
+    const op = this.openingErrors()[0], th = op && r.themes.find(t => t.id === "opening");
+    if (th) (th.tips = th.tips || []).unshift({ text: `In ${op.family} (${op.color === "w" ? "Weiß" : "Schwarz"}) spielst du in Zug ${op.moveNo} immer wieder ${op.san} (${op.n}×)${op.best ? `, besser ist ${op.best}` : ""}.`, gid: op.game, ply: op.ply });
     return r;
+  }
+  // Wiederholte Eroeffnungsfehler mit Aufgabe (aus der Eroeffnungsstatistik, Phase I), wichtigster zuerst
+  openingErrors() {
+    let s;
+    try { s = this.openings(""); } catch (e) { console.error("Eröffnungen", e); return []; }
+    if (!s || s.loading || !s.typical) return [];
+    return s.typical.filter(x => x.puzzle).map(x => ({ family: x.family, color: x.color, n: x.n, moveNo: x.moveNo, san: x.san, best: x.best, puzzle: x.puzzle, game: x.game, ply: x.ply }));
   }
   // ---------- Startseite "Heute" ----------
   // Tagesplan aus dem Lernkonto (heute.js) + was heute schon erledigt ist. target = Elo-Ziel (für die Stufe der Bot-Partie).
@@ -778,7 +788,9 @@ export class Backend {
     target = Math.max(400, Math.min(3000, Math.round(+target || 1000)));
     const lv = bots.LEVELS.map(l => l.id).filter(l => l <= 1200).reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a, 800);
     const konto = this.lernkonto();
-    return { target, ...heute.plan({ konto, due: dueIds.size, reps: [...repIds].filter(pid => !dueIds.has(pid)).length, avail, availAll, done, level: lv, open: konto.open,
+    const solvedToday = new Set(log.filter(r => r.ts >= day).map(r => r.pid));
+    const openings = this.openingErrors().map(x => ({ ...x, later: seen.has(x.puzzle) && seen.get(x.puzzle) > t, today: solvedToday.has(x.puzzle) }));
+    return { target, ...heute.plan({ konto, due: dueIds.size, openings, reps: [...repIds].filter(pid => !dueIds.has(pid)).length, avail, availAll, done, level: lv, open: konto.open,
       lessons: LESSONS.map(L => ({ id: L.id, title: L.title, weak: L.weak, steps: L.steps.length })),
       lessonsDone: [...new Set([...lessonsDone, ...LESSONS.filter(L => this.store.meta("lesson|" + L.id)).map(L => L.id)])] }) };
   }
