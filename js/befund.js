@@ -52,11 +52,15 @@ export function decide(F) {
   if (!valid.length) return { ...F[F.length - 1], side: [], findings: F, dropped };
   // 2. Hauptursache: wichtigste Ursachen-Art (grp), darin der beste Beleg
   const g0 = Math.min(...valid.map(f => f.grp));
-  const main = valid.filter(f => f.grp === g0).sort(better)[0];
+  let main = valid.filter(f => f.grp === g0).sort(better)[0];
+  // Phase B5b: Material aus einer Nebenvariante (alt) ersetzt nur einen unbelegten Stellungstext. Gibt es keinen,
+  // bleibt die allgemeine Aussage (Bewertung faellt, kein sicheres Motiv): Die Hauptvariante holt das Material ja nicht.
+  if (main.alt && !valid.some(f => f.kind === "pos")) main = valid.find(f => f.kind === "none") || main;
   // 3. Folgen und Nebenursachen
   const side = [], folgen = [];
   // Bei Matt und Remis (Dauerschach/Patt) gibt es keine Nebenursachen: alles andere in der Variante ist Folge
-  if (main.grp > 1 && main.kind !== "matev" && main.kind !== "matez" && main.kind !== "remis" && main.kind !== "none") {
+  // Phase B5b: Neben einer unsicheren Nebenvarianten-Ursache keine Nebenursachen (sie beschreiben die Hauptvariante, nicht diese)
+  if (main.grp > 1 && !main.alt && main.kind !== "matev" && main.kind !== "matez" && main.kind !== "remis" && main.kind !== "none") {
     const cand = [];
     for (const f of valid) {
       if (f === main || f.kind === "none" || f.tag === main.tag) continue;

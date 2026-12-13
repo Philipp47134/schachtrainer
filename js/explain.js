@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 10;  // 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
+export const EXPLAIN_VERSION = 11;  // 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -956,7 +956,38 @@ function collect(b, m, p, q, cls, own, deep) {
       RP(tag, stratText(x, w), { refute: line_de(after, rawQ, Math.max(x.plyA - 1, 1)), label: "Variante", ev: { proof: true, strat: x.area } });
     }
   }
+  // Phase B5b: Material in einer fast gleich starken Nebenvariante. Die Hauptvariante der Engine verliert nichts, aber eine
+  // andere Antwort der Nachanalyse (MultiPV, hoechstens 0,6 Bauern schwaecher) holt Material, und es bleibt bis zum Ende
+  // der langen Variante weg. Das ist ein Beleg dafuer, dass der Zug Material stehen laesst; ohne ihn bliebe nur ein
+  // unbelegter Stellungstext. Darum Gruppe 4.8: nach allem Material und den belegten Strategie-Befunden (4.5), vor den
+  // unbelegten Stellungsbefunden (5). Immer "Unsicher" (die Hauptvariante nimmt das Material nicht) und nie Nebenursache.
+  grp = 4.8;
+  if (deep && deep.q && deep.q.alt && deep.q.mate === null && q.mate === null) {
+    const mainN = net(b, [m.uci(), ...(q.pv || [])]), mainF = net(b, [m.uci(), ...rawQ], 99);
+    for (const l of deep.q.alt) {
+      if (l.mate !== null || !l.pv || !l.pv.length || Math.abs(l.cp - deep.q.cp) > 60) continue;
+      const lS = settle(after, l.pv);
+      const altN = net(b, [m.uci(), ...lS]);
+      if (altN > mainN - 1 || net(b, [m.uci(), ...l.pv], 99) > mainF - 1) continue;
+      // Gewinnt die beste Variante mindestens so viel, erklaert der verpasste Gewinn den Unterschied, nicht ein eigener Verlust
+      if (mainN - altN <= Math.max(dBest, 0) && dBest > 0) continue;
+      // Bilanz muss aufgehen (kein ausstehender Rueckschlag am Ende der Variante), sonst waeren die genannten Steine unsicher
+      const L0 = ledger(b, [m.uci(), ...lS]);
+      if (L0.sum !== altN) continue;
+      const La = netOf(L0);
+      if (!La.lost.length) continue;
+      const pawns = La.lost.every(([t]) => t === PAWN);
+      const won = La.won.length ? ` und ${V.get} nur ${list(La.won.map(([t, sq]) => pcS(t, sq)))}` : "";
+      const last = Math.max(...La.lost.map(x => x[2]), ...La.won.map(x => x[2]));
+      ev({ pieces: La.lost.map(([t, sq]) => [t, sq]), proof: true, generic: true, alt: true, mat: 1, ply: Math.min(...La.lost.map(x => x[2])) });
+      R(pawns ? "Bauer verloren" : "Taktik des Gegners übersehen",
+        `Nach ${san} lässt du Material stehen: Mit ${san_de(after, Move.from_uci(l.pv[0]))}, fast so stark wie die Engine-Antwort${rSan ? ` ${rSan}` : ""}, ${V.lose} ${list(La.lost.map(([t, sq]) => pcS(t, sq)))}${won}. Unsicher: Die Hauptvariante der Engine holt das Material nicht sofort, der genaue Grund ist nicht sicher erkannt`,
+        { refute: line_de(after, l.pv, Math.max(last, 4)), label: "Variante", sure: false });
+      break;
+    }
+  }
   // 4. Stellungsfehler
+  grp = 5;
   const ph = phase(b);
   if (q.pv && q.pv.length) {
     const { list: l } = pvBoards(after, q.pv, 6);

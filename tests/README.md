@@ -10,6 +10,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Phase B5 (Materialverlust in klar besserer Stellung, richtiger Stein in der Bilanz):** Vergleichsstand `gold-phaseB5.json`, `kontrolle-phaseB5.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseB5.json`). Einzeltests in `explain-unit.mjs` (#1038, #1042, #1045, #1102 aus dem Kontrollsatz). Ergebnis: `ergebnis-phase-b5.md`.
 
+**Phase B5b (unbelegte Stellungstexte, Material in fast gleich starker Nebenvariante):** Vergleichsstand `gold-phaseB5b.json`, `kontrolle-phaseB5b.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseB5b.json`). Einzeltests in `explain-unit.mjs` (#182, #221, #250, #1100). Ergebnis: `ergebnis-phase-b5b.md`.
+
 **Phase I (Eröffnungen):** `node tests/eroeffnung-unit.mjs` prüft `js/eroeffnung.js` (Erkennung auch nach Zugumstellung, Buchtiefe, Abweichung, Statistik, typische Fehler, Vorschläge). Browser: `node tests/eroeffnung-browser.mjs [import_analysis*.json ...] [--shots Ordner]`. Liste neu bauen: `node tests/werkzeuge/eroeffnungen-bauen.mjs`. Ergebnis: `ergebnis-phase-i.md`.
 
 **Aufgaben (F7/F8):** `node tests/aufgaben-unit.mjs` prüft die Aufgabenprüfung mit einer Suche (MultiPV) und mehrzügige Aufgaben (`regeln.puzzleContinues`), mit einer Engine-Attrappe.

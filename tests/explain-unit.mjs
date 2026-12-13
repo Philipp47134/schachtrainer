@@ -205,5 +205,26 @@ for (const ph of ["open", "mid"])
   t("#1045 kein verpasster Gewinn als Nebenursache", !d.side.some(x => x.tag === "Materialgewinn verpasst"), JSON.stringify(d.side));
 }
 
+// Phase B5b: Material in einer fast gleich starken Nebenvariante statt unbelegtem Stellungstext
+{
+  const load = set => [JSON.parse(fs.readFileSync(path.join(here, set + ".json"), "utf8")), JSON.parse(fs.readFileSync(path.join(here, set + "-deep.json"), "utf8")).deep];
+  const [G, GD] = load("gold"), [K, KD] = load("kontrolle");
+  const run = (S, D, id) => { const g = S.find(x => x.id === id); return explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, D[id]); };
+  // #1100 Sd4: Hauptvariante h2+ holt nichts, die fast gleich starke Antwort Th8 holt den Laeufer h5 (vorher "Königsangriff zugelassen")
+  const a = run(K, KD, 1100);
+  t("#1100 Material aus Nebenvariante", kindOf(a.tag) === "lost" && /Th8/.test(a.why) && /Läufer h5/.test(a.why), a.tag + " " + a.why);
+  t("#1100 als unsicher markiert, ohne Nebenursachen", a.sure === false && a.side.length === 0, JSON.stringify(a.side));
+  // #182 Dd8: mit h4 faellt der Springer e2 (vorher "Schlagzug übersehen")
+  const b = run(G, GD, 182);
+  t("#182 Material aus Nebenvariante", b.tag === "Taktik des Gegners übersehen" && /Springer e2/.test(b.why), b.tag + " " + b.why);
+  // #221: Ohne unbelegten Stellungstext bleibt die allgemeine Aussage (Nebenvariante ersetzt nur Stellungstexte)
+  t("#221 bleibt allgemein", run(G, GD, 221).tag === FALLBACK_TAG, run(G, GD, 221).tag);
+  // #250: Die beste Variante gewinnt selbst Material -> kein eigener Verlust aus der Nebenvariante
+  t("#250 kein Nebenvarianten-Verlust bei Gewinn in der besten Variante", run(G, GD, 250).tag === "Königsstellung geschwächt", run(G, GD, 250).tag);
+  // Ohne Nachanalyse (keine MultiPV) greift die Regel nie
+  const g = G.find(x => x.id === 182);
+  t("#182 ohne Nachanalyse unveraendert", !/Nebenvariante|fast so stark/.test(explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, null).why));
+}
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
