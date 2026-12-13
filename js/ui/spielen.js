@@ -10,7 +10,7 @@ function showPlay() {
     $("#panel").innerHTML = `<h2>Gegner wählen</h2><div class="levels">${levels.map(l => `<button type="button" data-l="${l.id}" class="${l.id === setup.level ? "on" : ""}"><span>${l.name}</span><span class="dim">${l.id === 3500 ? "Maximum" : "ca. " + l.id}</span></button>`).join("")}</div>
       <h2>Deine Farbe</h2><div class="colors">${[["w", "Weiß"], ["r", "Zufall"], ["b", "Schwarz"]].map(([c, t]) => `<button type="button" data-c="${c}" class="${c === setup.color ? "on" : ""}">${t}</button>`).join("")}</div>
       <h2>Bedenkzeit</h2><div class="times">${TIMES.map(([v, t]) => `<button type="button" data-t="${v}" class="${v === setup.time ? "on" : ""}">${t}</button>`).join("")}</div>
-      <label class="check"><input type="checkbox" id="trainer"${setup.trainer ? " checked" : ""}><span>Meine Schwächen testen<br><span class="dim">Der Bot baut Drohungen ein, die du oft übersiehst. Er spielt dadurch etwas stärker.</span></span></label>
+      <label class="check"><input type="checkbox" id="trainer"${setup.trainer ? " checked" : ""}><span>Meine Schwächen testen<br><span class="dim">Der Bot baut Drohungen ein, die du oft übersiehst, und lässt dir ab und zu eine Taktik-Chance. Er spielt dadurch etwas stärker.</span></span></label>
       <h2>Versteckte Fehler des Bots</h2><div class="times">${HIDDEN.map(([v, t]) => `<button type="button" data-h="${v}" class="${v === setup.hidden ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="dim">Ab und zu spielt der Bot einen Zug, der gut aussieht, aber an einer Taktik scheitert. Finde die Widerlegung.</div>
       <h2>Töne</h2><div class="times">${SOUNDS.map(([v, t]) => `<button type="button" data-s="${v}" class="${v === sound.level ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -141,7 +141,7 @@ async function playMove(u) {
     const fen = p.fen;
     Object.assign(p, d);
     moveSound(fen, p);
-    if (p.over) p.tests.filter(t => !("verdict" in t)).forEach(t => { t.verdict = p.over.result === "1/2-1/2" ? null : "pass"; });
+    if (p.over) p.tests.filter(t => !("verdict" in t)).forEach(t => { t.verdict = p.over.result === "1/2-1/2" || t.kind === "chance" ? null : "pass"; });
     refresh();
     if (!p.over) await botMove();
   } catch {

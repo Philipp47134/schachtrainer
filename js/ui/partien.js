@@ -13,7 +13,9 @@ setup.premove = localStorage.getItem("premove") !== "0";
 setup.botPremove = localStorage.getItem("botPremove") !== "0";
 let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub = "", whyStats = null, konto = null, kontoTheme = "";
 const TIMES = [["", "Ohne"], ["60+0", "1 Min"], ["180+0", "3 Min"], ["180+2", "3 + 2"], ["300+0", "5 Min"], ["600+0", "10 Min"], ["900+10", "15 + 10"], ["1800+0", "30 Min"]];
-const THEME = { king: "Angriff auf deinen König", diag: "Weite Diagonale", fork: "Gabel", hang: "Angegriffene Figur" };
+const THEME = { king: "Angriff auf deinen König", diag: "Weite Diagonale", fork: "Gabel", hang: "Angegriffene Figur",
+  threat: "Drohung des Bots", pin: "Fesselung oder Spieß", free: "Freies Material (deine Chance)", myfork: "Eigene Gabel (deine Chance)",
+  mypin: "Eigene Fesselung oder Spieß (deine Chance)", mymate: "Eigenes Matt (deine Chance)" };
 const OFFLINE = "Der Trainer reagiert nicht. Lade die Seite neu.";
 const onMove = u => view === "learn" ? lessonMove(u) : view === "train" ? (trainMode === "conv" ? convMove(u) : solve(u)) : board.pre ? setPremove(u) : playMove(u);
 const num = (v, d = 1) => v.toFixed(d).replace(".", ",");

@@ -128,6 +128,11 @@ export function puzzleContinues({ step, find, top, second = null, mate = null, r
 // bestWin = Gewinnchance des Bots mit seinem besten Zug; threatWin = Gewinnchance des Bots mit der Drohung.
 // pass: deine Chance ist (fast) so gut wie erwartet. fail: die Drohung ist der beste Zug des Bots.
 export const TRAP_MISSED = 0.08;
+// F10 Chance (eigene Taktik): chanceWin = Gewinnchance des Spielers mit der Taktik (beim Stellen gemessen),
+// nowWin = seine Gewinnchance nach seinem tatsaechlichen Zug. pass: (fast) so gut wie mit der Taktik.
+export function chanceVerdict(chanceWin, nowWin) {
+  return nowWin >= chanceWin - TRAP_MISSED ? "pass" : "fail";
+}
 export function trapVerdict(testWin, bestWin, threatWin = null) {
   if (testWin - (1 - bestWin) < TRAP_MISSED) return "pass";
   if (threatWin !== null && bestWin - threatWin < TRAP_MISSED) return "fail";
