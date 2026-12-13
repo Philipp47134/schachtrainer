@@ -1,7 +1,7 @@
 // Lektionen: kurze Erklärung, dann Übungen auf dem Brett. Alles lokal geschrieben, Stellungen mit Stockfish geprüft.
 // Schritt: fen (sonst weiter ab der Stellung davor), ask = Aufgabe, ok = richtige Züge (UCI),
 // also = auch gute Züge {uci: Text}, bad = typische Fehler {uci: Text}, hint = Tipp, reply = Antwort des Gegners, good = Lob.
-// weak = Schwächenthemen aus dem Profil, zu denen die Lektion passt; practice = Übungsmodus danach (Thema oder "conv").
+// weak = Schwächenthemen aus dem Profil, zu denen die Lektion passt ("collapse" = verspielte Gewinne, regeln.collapseGap); practice = Übungsmodus danach (Thema oder "conv").
 export const CATS = [
   ["open", "Eröffnungen"], ["mid", "Mittelspiel"], ["end", "Endspiele"], ["plan", "Strategie"], ["tac", "Taktik"],
 ];

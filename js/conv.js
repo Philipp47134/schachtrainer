@@ -2,6 +2,7 @@
 import { Board, Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, WHITE, file, rank, square, NULL } from "./pc.js";
 import { VAL, best_capture_gain, win, see, gain, san_de, line_de, explainFull, explainText, MISTAKE, BLUNDER, INACCURACY } from "./analysis.js";
 import { FALLBACK_TAG } from "./explain.js";
+import { turningPoint } from "./regeln.js";
 
 const CP_MIN = 500, CP_MAX = 1000, MAT_MIN = -3, MAT_MAX = 1, MATE_MIN = 5, ATTACK_MIN = 9, SANE = 60;
 const FAST = { nodes: 3000 }, PRE = { nodes: 150000 }, CHECK = { nodes: 600000 };
@@ -216,7 +217,9 @@ export async function review(moves, start, ev, progress = () => {}) {
     }
     p = q;
   }
-  // Wendepunkt: groesster Verlust
-  if (out.length) out.reduce((a, x) => x.loss > a.loss ? x : a).turn = true;
+  // Wendepunkt: gemeinsame Definition (regeln.turningPoint), wie bei "Warum verloren?" und den verspielten Gewinnen.
+  // Die Konvertieren-Stellung ist schon eine Gewinnstellung, also zaehlen alle Zuege ab dem Start.
+  const tp = turningPoint(out.map(e => ({ ...e, before: e.before / 100, ref: e })));
+  if (tp) tp.ref.turn = true;
   return out;
 }
