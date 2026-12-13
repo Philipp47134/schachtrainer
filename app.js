@@ -360,21 +360,58 @@ function evalBar(p) {
 const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp))));
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
+// Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
+const TAB_OF = { review: "games", learn: "train", goal: "stand", weak: "stand", prog: "stand" };
+const SUBNAV = {
+  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"]],
+  stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["prog", "Fortschritt"]],
+};
+let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
+function openTrain() {
+  trainTheme = "";
+  if (trainMode !== "conv") return openPuzzle();
+  if (cv && !cv.over) { setView("train"); convPanel(); } else openConv();
+}
+function subnav() {
+  const tab = TAB_OF[view] || view, el = $("#subnav"), items = SUBNAV[tab];
+  el.hidden = !items;
+  if (!items) { el.innerHTML = ""; return; }
+  const cur = tab === "train" ? (view === "learn" ? "learn" : trainMode) : view;
+  el.innerHTML = items.map(([k, t]) => `<button type="button" data-sub="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
+  el.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => {
+    const k = b.dataset.sub;
+    if (k === "learn") return setView("learn");
+    if (k === "tasks" || k === "conv") {
+      if (view === "train" && k === trainMode) return;
+      trainTheme = "";
+      if (k === "conv") { trainMode = "conv"; return openTrain(); }
+      return openPuzzle();
+    }
+    if (k === "weak") weakSub = "";
+    setView(k);
+  });
+}
+// Brett in Grundstellung, ohne Namen und Bewertung (für Ansichten ohne Partie)
+function blankBoard() { board.fen = START; board.flip = false; names(); evalBar(null); draw(); }
 function setView(v) {
   view = v; idea = null;
-  for (const t of ["today", "games", "play", "goal", "weak", "train", "learn", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
+  const tab = TAB_OF[v] || v;
+  for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
+  if (v === "learn" || v === "train") localStorage.setItem("lastPractice", lastPractice = v);
+  if (tab === "stand") localStorage.setItem("lastStand", lastStand = v);
+  subnav();
   Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
-  if (v === "games") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); listPanel(); }
+  if (v === "games") { blankBoard(); listPanel(); }
   if (v === "play") showPlay();
-  if (v === "weak") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadProfile(); }
+  if (v === "weak") { blankBoard(); loadProfile(); }
   if (v === "train") { names(); evalBar(null); draw(); }
   $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today");
   $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal" || v === "today");
   if (v === "prog") loadProgress();
-  if (v === "today") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadToday(); }
-  if (v === "goal") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadGoal(); }
-  if (v === "learn") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); lessonsPanel(); }
-  if (v === "set") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); settingsPanel(); }
+  if (v === "today") { blankBoard(); loadToday(); }
+  if (v === "goal") { blankBoard(); loadGoal(); }
+  if (v === "learn") { blankBoard(); lessonsPanel(); }
+  if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
   $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
@@ -1017,9 +1054,9 @@ async function openPuzzle(query) {
   if (view !== "train") return;
   if (z.none) {
     puzzle = null;
-    $("#panel").innerHTML = modeBar() + `<h2>Gerade keine Aufgabe</h2><p>Hier hast du alles gelöst, was fällig ist. Neue Aufgaben entstehen aus deinen nächsten Partien.</p>${trainTheme ? '<button type="button" id="all">Alle Themen üben</button>' : ""}`;
+    $("#panel").innerHTML = `<h2>Gerade keine Aufgabe</h2><p>Hier hast du alles gelöst, was fällig ist. Neue Aufgaben entstehen aus deinen nächsten Partien.</p>${trainTheme ? '<button type="button" id="all">Alle Themen üben</button>' : ""}`;
     if ($("#all")) $("#all").onclick = () => { trainTheme = ""; openPuzzle(); };
-    bindModes();
+   
     return;
   }
   puzzle = { ...z, state: "ask", wrong: 0, single: !!query };
@@ -1033,12 +1070,12 @@ function trainPanel(msg = "") {
     check: own ? (z.after.check ? (z.color === "w" ? "b" : "w") : null) : miss ? (z.miss.check ? z.color : null) : z.pos.check ? z.color : null, sel: null, mark: null,
     arrow: miss ? z.miss.reply : done && !own ? z.best : null, side: ask ? z.color : null, legal: ask ? z.pos.legal : [] });
   names(); draw();
-  $("#panel").innerHTML = modeBar() + `<h2>${done ? "Lösung" : `${z.color === "w" ? "Weiß" : "Schwarz"} am Zug: ${z.avoid ? "Finde einen Zug ohne Blunder" : "Finde einen guten Zug"}`}</h2>
+  $("#panel").innerHTML = `<h2>${done ? "Lösung" : `${z.color === "w" ? "Weiß" : "Schwarz"} am Zug: ${z.avoid ? "Finde einen Zug ohne Blunder" : "Finde einen guten Zug"}`}</h2>
     <p class="dim">Aus deiner Partie gegen ${esc(z.opponent)}, Zug ${Math.ceil(z.ply / 2)}. ${done ? "" : trainTheme === "collapse" ? `Du stehst auf Gewinn (${Math.round(z.chance * 100)} %). Hier hast du den Sieg verspielt. Bring ihn sicher nach Hause.` : "Hier ging es schief."}</p><div role="status">${msg}</div>
     ${done ? `<p>Du hast damals ${z.played} gespielt. ${esc(z.text)}</p><p>Beste Fortsetzung: ${z.line}</p>${z.themes.length ? `<p class="dim">Thema: ${z.themes.join(", ")}</p>` : ""}` : z.hinted ? `<p>${z.hint}</p>` : ""}
     <div class="actions">${done ? '<button type="button" class="primary" id="next">Nächste Aufgabe</button><button type="button" id="game">Partie ansehen</button>' + (z.after && z.pv && z.pv.length ? '<button type="button" id="idea">Idee nochmal zeigen</button>' : "")
       : `${miss ? '<button type="button" class="primary" id="again">Nochmal versuchen</button>' : ""}<button type="button" id="hint"${z.hinted ? " disabled" : ""}>Tipp</button><button type="button" id="show">Lösung zeigen</button>`}</div>`;
-  bindModes();
+ 
   if (done) { $("#next").onclick = () => openPuzzle(); $("#game").onclick = () => openGame(z.game, z.ply); ideaButton(); }
   else { if (miss) $("#again").onclick = () => { z.state = "ask"; z.miss = null; trainPanel(); };
     $("#hint").onclick = () => { z.hinted = true; trainPanel(msg); }; $("#show").onclick = () => { z.after = null; endPuzzle(false, ""); }; }
@@ -1160,16 +1197,6 @@ async function lessonMove(u) {
 let trainMode = localStorage.getItem("trainMode") || "tasks", cv = null;
 const CONV_LEVELS = [[1000, "Leicht", "ca. 1000"], [1200, "Mittel", "ca. 1200"], [1500, "Schwer", "ca. 1500"], [1800, "Sehr schwer", "ca. 1800"], [3500, "Maximum", "Stockfish voll"]];
 let convLevel = +localStorage.getItem("convLevel") || 1200;   // Gegnerstaerke, Standard: wehrhaft, aber schlagbar
-function modeBar() {
-  return `<div class="colors modes">${[["tasks", "Aufgaben"], ["conv", "Konvertieren"]].map(([k, t]) =>
-    `<button type="button" data-mode="${k}" class="${k === trainMode ? "on" : ""}">${t}</button>`).join("")}</div>`;
-}
-function bindModes() {
-  document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
-    if (b.dataset.mode === trainMode) return;
-    if (b.dataset.mode === "conv") openConv(); else { trainTheme = ""; openPuzzle(); }
-  });
-}
 async function openConv(id) {
   trainMode = "conv"; localStorage.setItem("trainMode", "conv");
   const skip = cv ? cv.id : "";
@@ -1178,13 +1205,13 @@ async function openConv(id) {
   try {
     z = await api("conv?" + (id ? "id=" + encodeURIComponent(id) : "skip=" + encodeURIComponent(skip)));
     if (!z.none) Object.assign(z, await api("position", { moves: z.moves }));
-  } catch { $("#panel").innerHTML = modeBar() + `<p>${OFFLINE}</p>`; bindModes(); return; }
+  } catch { $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
   if (view !== "train" || trainMode !== "conv") return;
   if (z.none) {
     cv = null;
     board.fen = START; board.legal = []; board.side = null; names(); draw();
-    $("#panel").innerHTML = modeBar() + `<h2>Stellungen werden gebaut ...</h2><p>Stockfish sucht gerade Stellungen, in denen du klar besser stehst. Das dauert beim ersten Mal etwa eine Minute.</p>`;
-    bindModes();
+    $("#panel").innerHTML = `<h2>Stellungen werden gebaut ...</h2><p>Stockfish sucht gerade Stellungen, in denen du klar besser stehst. Das dauert beim ersten Mal etwa eine Minute.</p>`;
+   
     setTimeout(() => { if (view === "train" && trainMode === "conv" && !cv) openConv(); }, 4000);
     return;
   }
@@ -1212,7 +1239,7 @@ function convPanel(msg = "") {
   const head = o ? { win: "Gewonnen! Stellung konvertiert.", draw: "Remis. Der Vorteil ist verpufft.", loss: "Verloren." }[res]
     : z.busy ? "Stockfish überlegt ..." : `Du spielst ${who}. Gewinne diese Stellung.`;
   const dots = st.last10.slice().reverse().map(r => `<i class="${r}" title="${{ win: "Gewonnen", draw: "Remis", loss: "Verloren" }[r]}"></i>`).join("");
-  $("#panel").innerHTML = modeBar() + `<h2>${head}</h2>
+  $("#panel").innerHTML = `<h2>${head}</h2>
     ${o ? `<div class="dim">${esc(o.reason)}</div>` : ""}
     <p class="dim">${z.mat < -1 ? `Du hast Material geopfert (${z.mat}), dafür starken Angriff` : `Material etwa gleich${z.mat ? ` (${z.mat > 0 ? "+" : ""}${z.mat})` : ""}, aber du hast viel Druck`}: Gewinnchance ${Math.round(z.chance * 100)} %. Nur ein Sieg zählt.</p>
     <h2>Gegner</h2><div class="colors">${CONV_LEVELS.map(([id, t, e]) => `<button type="button" data-cl="${id}" class="${id === z.level ? "on" : ""}" title="${e}">${t}</button>`).join("")}</div>
@@ -1227,7 +1254,7 @@ function convPanel(msg = "") {
     ${moveList(z.sans, null)}`;
   markMove(err ? err.ply + 1 : z.moves.length);
   if (o && z.review) markErrors(z);
-  bindModes();
+ 
   document.querySelectorAll("[data-cl]").forEach(b => b.onclick = () => {
     convLevel = +b.dataset.cl; localStorage.setItem("convLevel", convLevel);
     if (z.moves.length === z.start || z.over) z.level = convLevel;
@@ -1755,11 +1782,8 @@ $("#flip").onclick = () => {
 $("#tab-today").onclick = () => setView("today");
 $("#tab-games").onclick = () => setView("games");
 $("#tab-play").onclick = () => setView("play");
-$("#tab-weak").onclick = () => { weakSub = ""; setView("weak"); };
-$("#tab-train").onclick = () => { trainTheme = ""; if (trainMode !== "conv") return openPuzzle(); if (cv && !cv.over) { setView("train"); convPanel(); } else openConv(); };
-$("#tab-prog").onclick = () => setView("prog");
-$("#tab-goal").onclick = () => setView("goal");
-$("#tab-learn").onclick = () => setView("learn");
+$("#tab-train").onclick = () => lastPractice === "learn" ? setView("learn") : openTrain();
+$("#tab-stand").onclick = () => { weakSub = ""; setView(lastStand); };
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
 function settingsPanel() {
@@ -1775,6 +1799,7 @@ function settingsPanel() {
       `<button type="button" data-bt="${id}" class="${id === bt ? "on" : ""}"><span class="sw" style="background:conic-gradient(${d} 25%, ${l} 0 50%, ${d} 0 75%, ${l} 0) 0 0 / 50% 100%"></span><span>${t}</span></button>`).join("")}</div>
     <p class="dim">Gilt überall: Spielen, Üben, Konvertieren und Analyse. Wird gespeichert.</p><div id="syncbox"></div>`;
   window.syncPanel && window.syncPanel($("#syncbox"));
+  fetch("sw.js", { cache: "no-cache" }).then(r => r.text()).then(t => { const m = t.match(/VERSION = "([^"]+)"/); if (m && $("#syncbox")) $("#syncbox").insertAdjacentHTML("afterend", `<p class="dim">App-Version ${m[1]}</p>`); }).catch(() => {});
   $("#s-on").onchange = e => { setSound(e.target.checked ? "on" : "off"); settingsPanel(); };
   $("#s-vol").oninput = e => { sound.vol = +e.target.value; localStorage.setItem("soundVol", sound.vol); $("#s-pct").textContent = sound.vol + " %"; };
   $("#s-vol").onchange = () => playSound("move");
