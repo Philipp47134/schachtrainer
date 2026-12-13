@@ -18,6 +18,12 @@ h2 { font-size: 17px; margin: 0 0 12px; }
 nav { display: flex; gap: 4px; }
 nav button { background: none; border-color: transparent; color: var(--dim); }
 nav button.on { background: var(--raised); color: var(--text); }
+#tab-set { font-size: 18px; line-height: 1; }
+/* Unterknöpfe für Üben (Aufgaben/Konvertieren/Lektionen) und Mein Stand (Ziel/Schwächen/Fortschritt) */
+#subnav { order: 4; width: 100%; display: flex; gap: 6px; }
+#subnav[hidden] { display: none; }
+#subnav button { flex: 0 1 auto; padding: 5px 14px; font-size: 14px; background: none; color: var(--dim); border-radius: 999px; }
+#subnav button.on { border-color: var(--accent); background: #453c29; color: var(--text); }
 #status { margin-left: auto; color: var(--dim); font-size: 14px; }
 main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28px; justify-content: center; padding: 16px 24px; align-items: start; }
 #left { --size: min(calc(100vh - 190px), calc(100vw - 480px), 960px); --sq: calc(max(320px, var(--size)) / 8); }
@@ -191,7 +197,9 @@ main.wide #panel { max-height: none; }
   h1 { font-size: 16px; }
   nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
   nav::-webkit-scrollbar { display: none; }
-  nav button { padding: 6px 10px; white-space: nowrap; }
+  nav { gap: 2px; justify-content: space-between; }
+  nav button { padding: 6px 7px; white-space: nowrap; font-size: 14px; }
+  #subnav button { flex: 1 1 0; padding: 5px 6px; }
   #status { font-size: 13px; }
   main { gap: 12px; padding: 8px 8px max(12px, env(safe-area-inset-bottom)); }
   /* Brett nutzt die volle Breite; Bewertung als schmale Leiste links daneben (im Rand, Brett bleibt gleich gross) */
