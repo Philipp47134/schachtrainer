@@ -1,7 +1,9 @@
 // Offline-Fähigkeit: App-Dateien werden zwischengespeichert. chess.com und Supabase gehen immer ins Netz.
-const VERSION = "v29";
-const CACHE = "schach-" + VERSION;
-const CORE = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png",
+// Die Version muss nicht mehr hochgezählt werden: Dateien kommen immer zuerst aus dem Netz (siehe fetch unten),
+// jede Antwort erneuert den Zwischenspeicher. CORE ist nur die Vorab-Liste für offline; eine fehlende Datei
+// wird beim ersten Abruf trotzdem gespeichert. Alte Speicher (schach-v1 ... v29) werden beim Aktivieren gelöscht.
+const CACHE = "schach-app";
+const CORE = ["./", "index.html", "style.css", "app.js", "js/ui/brett.js", "js/ui/partien.js", "js/ui/spielen.js", "js/ui/schwaechen.js", "js/ui/ueben.js", "js/ui/stand.js", "manifest.webmanifest", "icons/icon-192.png",
   "js/main.js", "js/backend.js", "js/pc.js", "js/engine.js", "js/analysis.js", "js/explain.js", "js/befund.js", "js/endgame.js", "js/motive.js", "js/regeln.js", "js/weakness.js", "js/tactics.js",
   "js/collapse.js", "js/conv.js", "js/whylost.js", "js/konto.js", "js/heute.js", "js/lessons.js", "js/bots.js", "js/trainer.js", "js/store.js", "js/sync.js", "js/kompakt.js", "js/conv_import.json",
   "lib/chess.js", "lib/stockfish-19-lite-single.js", "lib/stockfish-19-lite-single.wasm"];

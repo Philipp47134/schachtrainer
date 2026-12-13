@@ -1,6 +1,6 @@
-// Game Rating kalibrieren (Phase F, vorbereitet). Die Stuetzpunkte GR_POINTS und GR_BLUNDER in app.js sind vorlaeufig.
+// Game Rating kalibrieren (Phase F, vorbereitet). Die Stuetzpunkte GR_POINTS und GR_BLUNDER in js/ui/partien.js sind vorlaeufig.
 // Sobald echte Paare aus chess.com Game Review vorliegen, rechnet dieses Skript daraus neue Werte aus.
-// Es aendert app.js NICHT, sondern zeigt nur Vorschlag und Abweichung (alt gegen neu).
+// Es aendert js/ui/partien.js NICHT, sondern zeigt nur Vorschlag und Abweichung (alt gegen neu).
 //
 // Eingabe: tests/gamerating-paare.json, Liste von Eintraegen (eine Seite einer Partie):
 //   { "partie": "https://www.chess.com/game/live/...", "farbe": "w"|"b",
@@ -20,8 +20,8 @@ const MIN = 20;
 if (pairs.length < MIN) console.log(`Achtung: nur ${pairs.length} Paare (Ziel mindestens ${MIN}). Ergebnis ist noch unsicher.`);
 if (pairs.length < 3) process.exit(0);
 
-// Aktuelle Werte aus app.js lesen (dieselbe Formel wie gameRating() dort)
-const src = fs.readFileSync(path.join(root, "app.js"), "utf8");
+// Aktuelle Werte aus js/ui/partien.js lesen (dieselbe Formel wie gameRating() dort)
+const src = fs.readFileSync(path.join(root, "js/ui/partien.js"), "utf8");
 const KN = JSON.parse(src.match(/const GR_POINTS = (\[.*?\]);/)[1]);
 const BL0 = +src.match(/const GR_BLUNDER = (\d+)/)[1];
 const interp = (pts, acc) => {
@@ -52,6 +52,6 @@ for (let round = 0; round < 40; round++) {
 }
 console.log(`Paare: ${pairs.length}`);
 console.log(`Mittlere Abweichung alt: ${mae(KN, BL0).toFixed(0)}  neu: ${mae(pts, bl).toFixed(0)} Rating-Punkte`);
-console.log(`Vorschlag fuer app.js:\nconst GR_POINTS = ${JSON.stringify(pts)};\nconst GR_BLUNDER = ${bl};`);
+console.log(`Vorschlag fuer js/ui/partien.js:\nconst GR_POINTS = ${JSON.stringify(pts)};\nconst GR_BLUNDER = ${bl};`);
 const unsupported = pts.filter(p => !near(p[0])).map(p => p[0]);
 if (unsupported.length) console.log(`Ohne Daten (unveraendert): Genauigkeit ${unsupported.join(", ")} %`);

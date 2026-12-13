@@ -1,7 +1,7 @@
 // Taktik-Statistik wie chess.com Insights (Port von tactics.py). Nur aus gespeicherten Analysen.
 import { Board, Move } from "./pc.js";
 import { win } from "./analysis.js";
-import { VAL, see as seeG, fork_targets, line_tactic, discovery, is_sac, trapped_target } from "./motive.js";
+import { VAL, material, see as seeG, fork_targets, line_tactic, discovery, is_sac, trapped_target } from "./motive.js";
 
 export const VERSION = 2;   // 2: Phase C (gemeinsame Motiverkennung motive.js)
 const MATE_N = 5, MIN_GAIN = 2, MIN_CP = 200, UNIQUE = 0.12, FOUND = 0.03, ALLOW = 0.05, DEPTH = 8;
@@ -22,7 +22,6 @@ function score(p, white) {
   const cp = (p.cp || 0) * s;
   return [win(cp), cp];
 }
-function material(b, color) { let m = 0; for (const [, p] of b.piece_map()) m += p.color === color ? VAL[p.type] : -VAL[p.type]; return m; }
 const see = (b, sq, color) => seeG(b.grid(), sq, color);
 function capture_gain(b, m) {
   if (!b.is_capture(m)) return 0;
