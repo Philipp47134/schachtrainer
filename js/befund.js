@@ -69,7 +69,8 @@ export function decide(F) {
       } else if (MATERIAL.has(f.kind)) {
         // andere Materialart (verloren <-> verpasst): nur mit Beleg in der Variante (genannte Steine fallen wirklich),
         // mindestens ein Bauer, nicht erst spaet und nicht selbst unsicher
-        if (f.proof === true && (f.mat ?? 0) >= 1 && !f.late && f.sure !== false) cand.push([f, 20 + f.mat]);
+        // Phase B5: nicht, wenn der Gewinn nur ueber den Bewertungsabfall bestaetigt ist (relOnly)
+        if (f.proof === true && (f.mat ?? 0) >= 1 && !f.late && f.sure !== false && !f.relOnly) cand.push([f, 20 + f.mat]);
         else folgen.push(f);
       } else if (f.kind === "remis") {
         // Phase 4: verpasstes Dauerschach/Patt neben einem Materialverlust ist ein eigener Punkt (Rettung war moeglich)

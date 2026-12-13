@@ -183,5 +183,27 @@ for (const ph of ["open", "mid"])
   t("Dauerschach nur bei Bewertung um 0", r4b.tag !== "Dauerschach zugelassen", r4b.tag);
 }
 
+
+// Phase B5: Bewertungs-Pruefung relativ (Bauernverlust in klar besserer Stellung) und Netto-Bilanz nach Zeitnaehe
+{
+  const K = JSON.parse(fs.readFileSync(path.join(here, "kontrolle.json"), "utf8"));
+  const KD = JSON.parse(fs.readFileSync(path.join(here, "kontrolle-deep.json"), "utf8")).deep;
+  const kx = id => { const g = K.find(x => x.id === id); return explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, KD[id]); };
+  // #1038 g5: Schwarz steht +5, nach g5 schlaegt Lxg5 den Bauern. Vorher "Rochade verpasst", jetzt der Bauernverlust,
+  // und genannt wird der Bauer g5 (nicht der spaeter getauschte e4-Bauer)
+  const a = kx(1038);
+  t("#1038 Bauernverlust trotz klarer Ueberlegenheit erkannt", a.tag === "Bauer verloren", a.tag);
+  t("#1038 nennt den Bauern g5", /g5/.test(a.why) && !/e4/.test(a.why), a.why);
+  // #1042 Ke3: Txa2 holt den a-Bauern; der b3-Bauer faellt erst nach einem Rueckgewinn und wird mit ihm verrechnet
+  const b2 = kx(1042);
+  t("#1042 nennt den Bauern a2", b2.tag === "Bauer verloren" && /a2/.test(b2.why) && !/b3/.test(b2.why), b2.why);
+  // Gegenprobe: Mit fast gleich starker Antwort ohne Materialverlust (altSafe) reicht der Bewertungsabfall nicht (#1102)
+  const c = kx(1102);
+  t("#1102 kein sicherer Materialbefund nur aus dem Bewertungsabfall", !(kindOf(c.tag) === "lost" && c.sure !== false), c.tag + " " + c.sure);
+  // Nur ueber den Bewertungsabfall belegter Gewinn ist keine Nebenursache (#1045)
+  const d = kx(1045);
+  t("#1045 kein verpasster Gewinn als Nebenursache", !d.side.some(x => x.tag === "Materialgewinn verpasst"), JSON.stringify(d.side));
+}
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

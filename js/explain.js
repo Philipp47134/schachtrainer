@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 9;   // 9: Phase H (strategische Befunde)
+export const EXPLAIN_VERSION = 10;  // 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -49,6 +49,7 @@ function pvBoards(b, pv, n) {
 // Gemessen (Phase 2): Bilanzen ueber 12 Halbzuege hinaus machen die Erklaerungen schlechter, weil spaete
 // Schlagzuege der Variante Folgen und nicht Ursache des Fehlers sind. Die Varianten selbst sind 16-20 Halbzuege lang.
 export const BILANZ_PLIES = 12;
+let EVREL = !globalThis.NOEVREL;
 export function settle(b, pv, plies = BILANZ_PLIES) {
   const c = b.copy(false);
   let n = 0;
@@ -252,9 +253,16 @@ function ledger(b, ucis, plies = PL) {
   return { lost, won, sum };
 }
 // Netto-Bilanz: gleichwertige Abtausche herausrechnen (wie ledgerText). -> { lost, won } mit [Typ, Feld, Halbzug]
+// Phase B5: Ein gewonnener Stein hebt den gleichartigen verlorenen Stein auf, der zeitlich am naechsten liegt
+// (Schlag und Rueckschlag gehoeren zusammen). Vorher war es der erste in der Liste, dadurch konnte ein spaeter
+// zurueckgewonnener Bauer statt des wirklich verlorenen genannt werden.
 function netOf(L0) {
   const lost = L0.lost.slice(), won = L0.won.slice();
-  for (const w of L0.won) { const i = lost.findIndex(([t]) => t === w[0]); if (i >= 0) { lost.splice(i, 1); won.splice(won.indexOf(w), 1); } }
+  for (const w of L0.won) {
+    let i = -1;
+    for (let k = 0; k < lost.length; k++) if (lost[k][0] === w[0] && (i < 0 || Math.abs(lost[k][2] - w[2]) < Math.abs(lost[i][2] - w[2]))) i = k;
+    if (i >= 0) { lost.splice(i, 1); won.splice(won.indexOf(w), 1); }
+  }
   return { lost, won };
 }
 // Beleg fuer eine konkrete Behauptung: Welche der genannten Steine [[Typ, Feld]] gehen in der Variante netto verloren
@@ -268,8 +276,7 @@ export function proofOf(pcs, net) {
 // Steht nach dem Ende der Variante noch ein Rueckschlag aus? Dann ist die Bilanz nicht fertig.
 function ledgerText(L0, V) {
   // Gleichwertige Abtausche herausrechnen, nur der Rest zaehlt
-  const L = { lost: L0.lost.slice(), won: [] };
-  for (const w of L0.won) { const i = L.lost.findIndex(([t]) => t === w[0]); if (i >= 0) L.lost.splice(i, 1); else L.won.push(w); }
+  const L = netOf(L0);
   if (!L.lost.length) return "";
   const lost = list(L.lost.map(([t, s]) => pcS(t, s))), won = list(L.won.map(([t, s]) => pcS(t, s)));
   return L.won.length ? `Unterm Strich ${V.lose} ${lost} und ${V.get} nur ${won}.` : `Dabei ${V.lose} ${lost}.`;
@@ -778,12 +785,16 @@ function collect(b, m, p, q, cls, own, deep) {
     // Bauernverlust nur, wenn der Gegner sofort (1. oder 2. Antwort) einen Bauern schlaegt und die Bilanz stimmt
     const early = earlyCapture(after, q.pv, me);
     // Engine-Bewertung muss den Bauernverlust bestaetigen (sonst nur voruebergehend, z. B. Gambit)
-    const evOk = q.mate !== null || q.cp * s <= (material(b, me) - 1) * 100 + 80;
+    // Phase B5: oder der Bewertungsabfall selbst bestaetigt den Verlust (wer schon vorher positionell klar besser stand,
+    // bleibt nach dem Bauernverlust ueber der Materialgrenze, obwohl der Bauer wirklich weg ist)
+    const evOk = q.mate !== null || q.cp * s <= (material(b, me) - 1) * 100 + 80 || (EVREL && !altSafe && evB - evA >= Math.min(-dPlayed, 3) * 100 - 30);
     // Bilanz ohne den geschaetzten Rueckschlag am Variantenende muss zur Schlagliste passen
     if (lg === 1 && Lp.sum === net(b, [m.uci(), ...(q.pv || [])], 8, false) && early && early[0] === PAWN && evOk) {
       Object.assign(ctx, { piece: pcN(PAWN, early[1]), pieceAcc: at(PAWN, early[1]) });
       ev(EVL([[PAWN, early[1]]]));
-      RL("Bauer verloren", pick([`Nach ${san} geht der Bauer auf ${sqName(early[1])} verloren.`, `${san} lässt den Bauern auf ${sqName(early[1])} im Stich.`, `Der Bauer auf ${sqName(early[1])} ist nach ${san} nicht mehr zu halten.`], key));
+      // Der gezogene Bauer selbst faellt: "Der Bauer auf g5 ist nach g5 ..." klingt doppelt
+      if (early[1] === m.to_square && pt === PAWN) RL("Bauer verloren", `Der Bauer auf ${sqName(early[1])} ist dort nicht ausreichend gedeckt: ${reply.to_square === m.to_square ? rSan : "der Gegner"} schlägt ihn.`);
+      else RL("Bauer verloren", pick([`Nach ${san} geht der Bauer auf ${sqName(early[1])} verloren.`, `${san} lässt den Bauern auf ${sqName(early[1])} im Stich.`, `Der Bauer auf ${sqName(early[1])} ist nach ${san} nicht mehr zu halten.`], key));
     }
     // Phase 3: Materialverlust ist in der Variante belegt, aber kein Mechanismus passt (bisher fiel das zur Stellungsregel durch).
     // Kommt der Verlust erst nach dem zweiten Gegenzug, ist er womoeglich nur eine Folge -> Unsicher.
@@ -827,15 +838,20 @@ function collect(b, m, p, q, cls, own, deep) {
   // 3. Verpasste Chance (der beste Zug gewinnt Material oder setzt matt)
   // Materialgewinn aus einer Variante (nicht direkt geschlagen) nur, wenn die Bewertung ihn bestaetigt
   grp = GW;
-  const solid = p.mate !== null || p.cp * s >= (material(b, me) + Math.min(dBest, 3)) * 100 - 80;
+  // Phase B5: oder der Bewertungsabfall gegenueber dem besten Zug bestaetigt den Gewinn (wer schon vorher schlechter stand,
+  // erreicht die Materialgrenze nicht, obwohl der Gewinn in der Variante echt ist)
+  const solidAbs = p.mate !== null || p.cp * s >= (material(b, me) + Math.min(dBest, 3)) * 100 - 80;
+  // Nur mit Bewertungsabfall belegt: mindestens zwei Bauern, und der Gewinn passiert frueh in der Variante (bis zum 3. eigenen Zug)
+  const relWon = !solidAbs && EVREL && bestOk && dBest >= 2 && evB - evA >= Math.min(dBest, 3) * 100 - 30 ? netOf(ledger(b, p.pv)).won : [];
+  const solidRel = relWon.length > 0 && Math.min(...relWon.map(x => x[2])) <= 4;
+  const solid = solidAbs || solidRel, nF = F.length;
   if (bm && diff >= 1 && (solid || bm.tag === "win" || bm.tag === "mate" || (bm.tag === "pawn" && b.is_capture(best) && gainG(g0, best) >= 1))) {
     const T = {
       mate: "Matt verpasst", win: "Freies Material übersehen", fork: "Gabel übersehen", pin: "Fesselung übersehen",
       skewer: "Spieß übersehen", disc: "Abzug übersehen", combo: "Taktik übersehen", pawn: "Bauerngewinn übersehen",
     };
     // Gleichwertige Abtausche (z. B. Dame gegen Dame) nicht aufzaehlen, nur was netto bleibt
-    const Lb = ledger(b, p.pv);
-    for (const w of Lb.won.slice()) { const i = Lb.lost.findIndex(([t]) => t === w[0]); if (i >= 0) { Lb.lost.splice(i, 1); Lb.won.splice(Lb.won.indexOf(w), 1); } }
+    const Lb0 = ledger(b, p.pv), Lb = { ...netOf(Lb0), sum: Lb0.sum };
     const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
     // Phase 4: Damenfesselung (gegnerische Dame an den Koenig gefesselt). Beleg: die Dame selbst wird gewonnen.
@@ -855,6 +871,8 @@ function collect(b, m, p, q, cls, own, deep) {
     if ((dPlayed >= 0 ? diff >= 2 : dBest >= 2) && bstory)
       ev({ ...proofOf(Lb.won.map(([t, q2]) => [t, q2]), Lb.won), generic: true }), R("Materialgewinn verpasst", `${bestSan} hätte Material gewonnen. ${bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt")}`, { better: "", refute: line_de(b, p.pv, 6), label: "Variante" });
   }
+  // Phase B5: nur ueber den Bewertungsabfall belegte Gewinne taugen als Hauptursache, nicht als Nebenursache (befund.js)
+  if (!solidAbs) for (let i = nF; i < F.length; i++) F[i].relOnly = true;
   // Phase 4: verpasste Motive des besten Zugs, jeweils an der besten Variante belegt
   if (bestOk && diff >= 1 && evB - evA >= 100) {
     const LbN = netOf(ledger(b, p.pv)), won = LbN.won.map(([t, sq]) => [t, sq]);
