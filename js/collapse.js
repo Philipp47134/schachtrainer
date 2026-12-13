@@ -5,6 +5,7 @@ import { THEMES, CONTEXT, is_aggressive } from "./weakness.js";
 import { isError, phase, clockData, lowTime, tooFast, turningPoint, firstWinning, WINNING, PHASE_NAME as PHASE } from "./regeln.js";
 
 const EVEN = [0.35, 0.65];
+export { WINNING };   // Schwelle aus regeln.js (konto.js nutzt collapse.WINNING)
 
 function reason(term, won) {
   const t = term.replace(/^\S+ /, "");
