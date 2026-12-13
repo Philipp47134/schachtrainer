@@ -3,7 +3,7 @@
 //
 // Weggelassen wird nur, was jedes Geraet ohne Verlust neu berechnet:
 //   san, best, best_san, line  -> aus den Zuegen (uci) und den gespeicherten Varianten (pos[i].pv)
-//   text, tip                  -> Erklaerungen, rechnet backend.fresh() mit der aktuellen Regel-Version neu
+//   text, tip, good            -> Erklaerungen, rechnet backend.fresh() mit der aktuellen Regel-Version neu
 //                                 (das passiert ohnehin vor jeder Anzeige, siehe backend.fresh)
 //   xv                         -> Merker, welche Regel-Version die Texte haben (neu berechnet)
 // Alles andere (Klassen, Verlust, Bewertungen, Varianten, Nachanalyse, Merkmal tag, Genauigkeit) bleibt exakt erhalten,
@@ -18,8 +18,8 @@ export const KIND = "analysis2";   // eigene Art im Abgleich: aeltere App-Versio
 export const FORMAT = 1;
 const CLS = { best: "b", great: "g", brilliant: "s", excellent: "e", good: "o", inaccuracy: "i", mistake: "m", blunder: "x", miss: "v" };
 const CLS_BACK = Object.fromEntries(Object.entries(CLS).map(([k, v]) => [v, k]));
-const DROP = new Set(["text", "tip"]);          // neu berechenbar
-const ROW_KEYS = new Set(["uci", "san", "cls", "loss", "best", "best_san", "line", "tag", "text", "tip", "deep"]);
+const DROP = new Set(["text", "tip", "good"]);  // neu berechenbar (good: Begruendung guter Zuege, Phase B6)
+const ROW_KEYS = new Set(["uci", "san", "cls", "loss", "best", "best_san", "line", "tag", "text", "tip", "good", "deep"]);
 const TOP_KEYS = new Set(["acc_white", "acc_black", "moves", "pos", "dv", "xv"]);
 
 // Varianten (pv: Liste von Zuegen) in Nachanalyse-Objekten als Text mit Leerzeichen

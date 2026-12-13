@@ -3,6 +3,7 @@ import { Board, Move } from "./pc.js";
 import { Engine } from "./engine.js";
 import * as analysis from "./analysis.js";
 import { EXPLAIN_VERSION, motive } from "./explain.js";
+import { goodText } from "./gut.js";
 import * as weakness from "./weakness.js";
 import * as tactics from "./tactics.js";
 import * as collapse from "./collapse.js";
@@ -61,6 +62,15 @@ function parseGame(g, user) {
     result: (g.pgn.match(/\[Result "([^"]*)"\]/) || [])[1] || "*",
     me_white: g.white.username.toLowerCase() === user.toLowerCase() ? 1 : 0,
     opening, moves, pgn: g.pgn, url: g.url };
+}
+
+// Phase B6: Begruendung fuer !!, ! und beste Zuege (js/gut.js); leer = kein belegter Grund, Feld entfaellt
+// Beste Zuege ohne ! nur bei eigenen Zuegen (Rechenzeit; beim Gegner zeigt die Seite die Klasse)
+function setGood(r, b, u, p, q, own) {
+  let t = "";
+  if (r.cls === "best" && !own) { delete r.good; return; }
+  try { t = goodText(b, u, p, q, r.cls); } catch (e) { console.error("Begründung", e); }
+  if (t) r.good = t; else delete r.good;
 }
 
 export class Backend {
@@ -269,11 +279,12 @@ export class Backend {
     if (!a || a.xv === key || !a.pos || !a.moves) return a;
     a.xv = key;
     try {
-      const b = new Board();
+      const b = new Board(), mem = new Map();   // Textgedaechtnis je Partie (Phase B8)
       g.moves.forEach((u, i) => {
         const r = a.moves[i], m = Move.from_uci(u);
         if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1])
-          [r.tag, r.text, r.tip] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null);
+          [r.tag, r.text, r.tip] = analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null, mem);
+        if (r && a.pos[i] && a.pos[i + 1]) setGood(r, b, u, a.pos[i], a.pos[i + 1], (i % 2 === 0) === !!g.me_white);
         b.push(m);
       });
     } catch (e) { console.error("Erklärung", g.id, e); }
@@ -295,12 +306,16 @@ export class Backend {
     for (const g of todo) {
       const a = this.analysisOf(g.id);
       if (!a || a.xv === key(g)) continue;          // inzwischen beim Oeffnen schon neu berechnet
-      const out = [], b = new Board();
+      const out = [], goods = [], b = new Board(), mem = new Map();
       let ok = true;
       for (let i = 0; i < g.moves.length; i++) {
         const r = a.moves[i], m = Move.from_uci(g.moves[i]);
+        if (r && a.pos[i] && a.pos[i + 1]) {
+          const x = { ...r }; setGood(x, b, g.moves[i], a.pos[i], a.pos[i + 1], (i % 2 === 0) === !!g.me_white); goods.push([r, x.good]);
+          if (x.good && goods.length % 4 === 0) await new Promise(res => setTimeout(res, 10));
+        }
         if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1]) {
-          try { out.push([r, analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null)]); }
+          try { out.push([r, analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null, mem)]); }
           catch (e) { console.error("Erklärung", g.id, e); ok = false; break; }
           await new Promise(res => setTimeout(res, 25));   // Oberflaeche zwischendurch arbeiten lassen
           if (a.xv === key(g) || this.analysisOf(g.id) !== a) { ok = false; break; }
@@ -309,6 +324,7 @@ export class Backend {
       }
       if (!ok) continue;
       for (const [r, [tag, text, tip]] of out) Object.assign(r, { tag, text, tip });
+      for (const [r, good] of goods) { if (good) r.good = good; else delete r.good; }
       a.xv = key(g);
       this._per.delete(g.id);
       await this.store.put("analysis", g.id, a, { sync: null });
@@ -836,7 +852,22 @@ export class Backend {
     else try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); }
     const r = this.store.meta("why|" + gid);
     g.why_reason = r ? r.r : null;
+    // Phase B8: persoenlicher Hinweis - wie oft kam dieser Fehlertyp in den eigenen analysierten Partien vor?
+    try { const tc = this.tagCounts(); g.tagCount = {}; for (const m of (g.analysis && g.analysis.moves) || []) if (m.tag && tc.n[m.tag]) g.tagCount[m.tag] = tc.n[m.tag]; g.tagGames = tc.games; } catch (e) { console.error("Fehlertypen", e); }
     return g;
+  }
+  // Eigene Fehler (Fehler, Patzer, verpasst) je Erklaerungs-Tag ueber alle analysierten Partien
+  tagCounts() {
+    if (this._cache.tagCount) return this._cache.tagCount;
+    const n = {};
+    let games = 0;
+    for (const g of this.gamesAll()) {
+      const a = this.analysisOf(g.id);
+      if (!a || !a.moves) continue;
+      games++;
+      a.moves.forEach((m, i) => { if (m.tag && (i % 2 === 0) === !!g.me_white && ["mistake", "blunder", "miss"].includes(m.cls)) n[m.tag] = (n[m.tag] || 0) + 1; });
+    }
+    return (this._cache.tagCount = { n, games });
   }
   // Eigener Grund fuer den Wendepunkt (optional, pro Partie); r = null loescht
   async why_reason(gid, r) {

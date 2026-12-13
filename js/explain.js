@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 11;  // 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
+export const EXPLAIN_VERSION = 12;  // 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -462,9 +462,21 @@ export function overload(st, side, firstMoves = 2) {
 }
 
 // Lerntipps (TIPS) und POS_TIP stehen in texte.js
-export function tipFor(tag, ctx, key) {
+// Phase B8: Textgedaechtnis. mem (Map Tag -> zuletzt benutzte Varianten, je Partie und Seite) sorgt dafuer, dass
+// derselbe Fehlertyp in einer Partie nicht zweimal denselben Lerntipp bekommt, solange es noch eine andere Formulierung gibt.
+// Ohne mem wie bisher: Formulierung nach Hash der Stellung.
+export function tipFor(tag, ctx, key, mem = null) {
   const arr = TIPS[tag] || (/Matt/.test(tag) ? TIPS[/verpasst|übersehen/.test(tag) ? "Matt verpasst" : "Matt zugelassen"] : null);
-  try { return arr ? pick(arr, key + tag)(ctx) : POS_TIP(ctx); } catch (e) { return POS_TIP(ctx); }
+  if (!arr) return POS_TIP(ctx);
+  let i = hashStr(key + tag) % arr.length;
+  if (mem) {
+    const used = mem.get(tag) || [];
+    const free = [...Array(arr.length).keys()].map(k => (i + k) % arr.length).find(k => !used.includes(k));
+    // alle schon benutzt: die am laengsten nicht benutzte Formulierung
+    i = free !== undefined ? free : used[0];
+    mem.set(tag, [...used.filter(k => k !== i), i]);   // zuletzt benutzte hinten
+  }
+  try { return arr[i](ctx); } catch (e) { return POS_TIP(ctx); }
 }
 
 // ---------- Hauptfunktion ----------
@@ -474,7 +486,13 @@ function explainCore(b, m, p, q, cls, own, deep) {
 }
 // b: Stellung vor dem Zug, m: Partiezug, p/q: Bewertung vor/nach dem Zug (Sicht Weiss), own: Zug des Nutzers
 // -> { tag, why, refute, better, tip, text }
-export function explainFull(b, m, p, q, cls, own = true, deep = null) {
+export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null) {
+  const r = explainDeep(b, m, p, q, cls, own, deep);
+  // Phase B8: Lerntipp mit Textgedaechtnis neu waehlen (nur eigene Fehler, gleicher Kontext wie beim Befund)
+  if (mem && own && r.tctx) r.tip = tipFor(r.tag, r.tctx, r.tkey, mem);
+  return r;
+}
+function explainDeep(b, m, p, q, cls, own, deep) {
   if (!deep || !deep.p || !deep.q) return explainCore(b, m, p, q, cls, own, null);
   // Nachanalyse: lange Varianten, Materialbilanz bis zur letzten ruhigen Stellung (hoechstens BILANZ_PLIES).
   // Bewertung (cp/Matt) bleibt die der Hauptanalyse, damit Text, Zugklasse und Bewertungsleiste zusammenpassen.
@@ -534,7 +552,7 @@ function collect(b, m, p, q, cls, own, deep) {
   const ev = x => { NX = x; };
   const R = (tag, why, o = {}) => {
     const f = { tag, why, refute: o.refute === undefined ? refLine : o.refute, label: o.label || "Widerlegung", better: o.better === undefined ? betterTxt : o.better,
-      tip: tipFor(tag, ctx, key), sure: o.sure === undefined ? tag !== FALLBACK_TAG : o.sure, kind: tag === FALLBACK_TAG ? "none" : kindOf(tag), rank: F.length, grp, ...(o.ev || NX || {}) };
+      tip: tipFor(tag, ctx, key), tctx: { ...ctx }, tkey: key, sure: o.sure === undefined ? tag !== FALLBACK_TAG : o.sure, kind: tag === FALLBACK_TAG ? "none" : kindOf(tag), rank: F.length, grp, ...(o.ev || NX || {}) };
     NX = null;
     F.push(f);
     return f;
@@ -775,7 +793,7 @@ function collect(b, m, p, q, cls, own, deep) {
       ev({ pieces: [[ol.tY, ol.Y]], proof: dPlayed <= -1 && Lp.lost.some(([t, sq]) => t === ol.tY && sq === ol.Y), mat: -dPlayed, ply: ol.z.i + 1 });
       RL(ol.over ? "Überlastung zugelassen" : "Ablenkung zugelassen", ol.over
         ? `${Cap(pcN(ol.Dt, ol.D))} ist überlastet: ${Cap(pr)} deckt ${at(ol.tX, ol.X)} und ${at(ol.tY, ol.Y)} zugleich. Nach ${ol.a.san} ${ol.r.san} fehlt die Deckung, und ${ol.z.san} holt ${ACC[ol.tY]}.`
-        : `${ol.a.san} lenkt ${pcN(ol.Dt, ol.D)} ab: Nach ${ol.r.san} deckt ${pr} ${at(ol.tY, ol.Y)} nicht mehr, und ${ol.z.san} schlägt zu.`,
+        : `${ol.a.san} lenkt ${at(ol.Dt, ol.D)} ab: Nach ${ol.r.san} deckt ${pr} ${at(ol.tY, ol.Y)} nicht mehr, und ${ol.z.san} schlägt zu.`,
         { refute: line_de(after, rawQ, Math.max(ol.z.i + 1, 5)) });
     }
     // Phase 4: Zwischenzug des Gegners. Nach dem eigenen Schlagzug haette der Gegner sofort zurueckschlagen koennen,
@@ -918,7 +936,7 @@ function collect(b, m, p, q, cls, own, deep) {
       ev({ pieces: [[olB.tY, olB.Y]], proof: dBest >= 1 && ledger(b, p.pv).won.some(([t, sq]) => t === olB.tY && sq === olB.Y), mat: dBest, ply: olB.z.i });
       R(olB.over ? "Überlastung übersehen" : "Ablenkung übersehen", olB.over
         ? `${Cap(pcN(olB.Dt, olB.D))} war überlastet: ${Cap(pr)} deckte ${at(olB.tX, olB.X)} und ${at(olB.tY, olB.Y)} zugleich. Nach ${olB.a.san} ${olB.r.san} hätte ${olB.z.san} ${ACC[olB.tY]} gewonnen.`
-        : `${olB.a.san} hätte ${pcN(olB.Dt, olB.D)} abgelenkt: Nach ${olB.r.san} deckt ${pr} ${at(olB.tY, olB.Y)} nicht mehr, und ${olB.z.san} gewinnt ${ACC[olB.tY]}.`,
+        : `${olB.a.san} hätte ${at(olB.Dt, olB.D)} abgelenkt: Nach ${olB.r.san} deckt ${pr} ${at(olB.tY, olB.Y)} nicht mehr, und ${olB.z.san} gewinnt ${ACC[olB.tY]}.`,
         { better: "", refute: line_de(b, rawP, Math.max(olB.z.i + 1, 5)), label: "Variante" });
     }
     // Zwischenzug verpasst: statt sofort zu schlagen erst Schach oder Schlag, zurueckgeschlagen wird danach auf demselben Feld
@@ -1074,7 +1092,7 @@ export function explainText(r, withBetter = true) {
   return `${dot(r.why)}${side}${r.refute ? ` ${r.label}: ${dot(r.refute)}` : ""}${withBetter && r.better ? ` Besser war ${dot(r.better)}` : ""}`;
 }
 // Kompatibel zu allen Aufrufern: [Tag, Text, Lerntipp]
-export function explain(b, m, p, q, cls, own = true, deep = null) {
-  const r = explainFull(b, m, p, q, cls, own, deep);
+export function explain(b, m, p, q, cls, own = true, deep = null, mem = null) {
+  const r = explainFull(b, m, p, q, cls, own, deep, mem);
   return [r.tag, explainText(r), r.tip];
 }
