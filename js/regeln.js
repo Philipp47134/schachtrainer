@@ -104,6 +104,25 @@ export function attemptOk({ uci, best, played = null, drop = 1, limit = PUZZLE_F
   if (uci === best || mate) return true;
   return uci !== played && drop < limit;
 }
+// F8: Pruefung mit einer Suche. Die Antwort wird mit den besten Linien derselben Suche verglichen (MultiPV),
+// nur ein Zug ausserhalb dieser Linien bekommt eine eigene Suche (searchmoves) in derselben Stellung.
+export const PUZZLE_MULTIPV = 4;
+// F7: Mehrzuegige Aufgaben ("Zug finden"): nach einer richtigen Antwort geht es weiter, wenn der naechste eigene Zug
+// eindeutig ist (bester Zug mindestens PUZZLE_NEXT_UNIQUE Gewinnchance vor dem zweitbesten), die Stellung danach noch
+// gewonnen bzw. klar besser ist und es kein reines Zurueckschlagen ist. Hoechstens PUZZLE_MAX_STEPS eigene Zuege.
+// Eindeutig heisst: Abstand in Gewinnchance >= PUZZLE_NEXT_UNIQUE ODER in Centipawns >= PUZZLE_NEXT_CP
+// (bei klar gewonnenen Stellungen liegen die Gewinnchancen eng beieinander, der Unterschied ist trotzdem eine Figur).
+export const PUZZLE_MAX_STEPS = 3, PUZZLE_NEXT_UNIQUE = 0.15, PUZZLE_NEXT_CP = 200, PUZZLE_NEXT_MIN = 0.7;
+// topCp/secondCp: Bewertung derselben Linien in Centipawns (Matt als grosse Zahl)
+// top/second: Gewinnchance (0..1) der besten/zweitbesten Linie fuer die Seite am Zug; mate: Matt fuer die Seite am Zug (Zuege) oder null
+export function puzzleContinues({ step, find, top, second = null, mate = null, recapture = false, legal = 2, topCp = null, secondCp = null }) {
+  if (!find || step >= PUZZLE_MAX_STEPS || recapture) return false;
+  if (legal <= 1) return false;                                   // erzwungen: kein Nachdenken noetig
+  if (mate !== null && mate > 0) return true;                     // Mattfuehrung: jeder Zug zaehlt
+  if (top < PUZZLE_NEXT_MIN) return false;
+  if (second === null || top - second >= PUZZLE_NEXT_UNIQUE) return true;
+  return topCp !== null && secondCp !== null && topCp - secondCp >= PUZZLE_NEXT_CP;
+}
 // Trainer-Falle ("Meine Schwaechen testen"): pass = Drohung erkannt, fail = Drohung zugelassen, null = unklar.
 // Nach der Antwort ist der Bot am Zug. testWin = deine Gewinnchance, wenn du die Falle richtig behandelst (beim Stellen gemessen);
 // bestWin = Gewinnchance des Bots mit seinem besten Zug; threatWin = Gewinnchance des Bots mit der Drohung.
