@@ -56,3 +56,16 @@ Geprüft an allen 1.352 Fehlern (Klasse „Fehler“) aus Gold, Kontrolle und 36
 - **Plan der besten Variante** (kein eigener Befund, ergänzt „Besser war …“ bei Stellungsbefunden): Die beste Variante führt eine eigene Figur in mind. zwei ruhigen Zügen auf ein starkes Feld (2. Reihe des Gegners, Vorposten, offene Linie), das vorher nicht stark war und das die Widerlegung nicht erreicht. Nicht, wenn der Partiezug sofort getauscht wird oder die Figur auf ihr Ausgangsfeld zurückkehrt. 9 Kandidaten, davon 3 gut (Sf6–d7–c5, Td1–g1–g2, Tg8–b8–b2), die Gegenproben (Turmtausch ins Bauernendspiel, Läufer kehrt zurück) sind jetzt ausgeschlossen. In der App sichtbar: 1 Fall (Tg8–b8–b2), weil der Plan nur bei Stellungsbefunden angehängt wird.
 - Gold 0 besser / 0 schlechter, Kontrolle 0 / 0 (gegen Phase B5b). EXPLAIN_VERSION 13. Tests: `strategie-unit.mjs` 63 (11 neu), `strategie-browser.mjs` prüft die Anzeige in der Partieanalyse.
 - **Grenzen:** Sehr selten (3 sichtbare Fälle in 1.352 Fehlern). Allgemeine „Figurenkoordination“ (z. B. unverbundene Türme, Figuren decken sich nicht) und längere Pläne über mehr als 12 Halbzüge bleiben offen: Dafür gibt es weiterhin keinen sauberen Beleg aus den Engine-Varianten.
+
+## Abschluss (13.12.): Was geprüft und bewusst nicht eingebaut ist
+Mit `node tests/werkzeuge/h-kandidaten.mjs [import_analysis*.json]` an denselben 1.352 Fehlern (231 ruhig mit gleichem Material) geprüft, gleiche Beleg-Regel:
+
+| Kandidat | Treffer | Urteil |
+|---|---|---|
+| Unverbundene Türme (Figurenkoordination) | 0 | nicht belegbar |
+| Hängende Bauern (c/d oder d/e ohne Nachbarn, vom Gegner angegriffen) | 0 | nicht belegbar |
+| Schwaches Feld ohne Figur (Loch auf 3./4. Reihe, Gegner kann es besetzen) | 6 | 2–3 plausibel (z. B. c4 → Loch d4), 3 fragwürdig oder eigentlich Material (#164). Zu unsicher, nicht eingebaut |
+| Lange Diagonale, Raum allgemein (vorher geprüft) | 1 / 0 | nicht belegbar |
+| Pläne über mehr als 12 Halbzüge | – | Grenze der Methode: Die Engine-Varianten der App sind höchstens ~20 Halbzüge lang, darüber gibt es keinen Beleg |
+
+**Phase H ist damit abgeschlossen.** Eingebaut ist alles, was sich an echten Partien belegen ließ (H1–H10). Die Punkte oben bleiben offen, weil sie in den Varianten nicht nachweisbar sind. Neu prüfen lohnt sich erst, wenn deutlich mehr Partien ausgewertet sind (Knopf „Mehr Partien analysieren“).
