@@ -28,17 +28,26 @@ export const CAT = {
     "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen",
     "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen", "Umwandlung zugelassen",
     // Phase 4
-    "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen"],
+    "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen",
+    // Phase F
+    "Quadratregel übersehen"],
   GEWINN_VERPASST: ["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen",
     "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen",
     // Phase 4
-    "Umwandlung verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen"],
+    "Umwandlung verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen",
+    // Phase F
+    "Freibauer-Lauf verpasst"],
   // Phase 4: Remis. Der Pruefer kennt nur "Remis zugelassen"; "Remis verpasst" ist eine eigene Kategorie und zaehlt sonst als falsch.
   REMIS_ZUGELASSEN: ["Dauerschach zugelassen", "Patt zugelassen"],
   REMIS_VERPASST: ["Dauerschach verpasst", "Patt verpasst"],
 };
-export function catOf(tag) {
+// Phase F: Opposition verloren / Falsche Abwicklung haben keine feste Kategorie. Der Befund traegt sie selbst
+// (kind: lost = Material geht in der Variante verloren, won = Gewinn verpasst, pos = nur die Bewertung kippt).
+const KIND_CAT = { lost: "MATERIAL_VERLOREN", won: "GEWINN_VERPASST" };
+const BY_KIND = new Set(["Opposition verloren", "Falsche Abwicklung"]);
+export function catOf(tag, kind = null) {
   if (tag === FALLBACK_TAG) return "UNSICHER";
+  if (BY_KIND.has(tag)) return KIND_CAT[kind] || "POSITIONELL";
   for (const [k, v] of Object.entries(CAT)) if (v.includes(tag)) return k;
   return "POSITIONELL";
 }
@@ -116,7 +125,7 @@ for (const g of gold) {
   try { r = explainFull(b, m, g.p, g.q, g.cls, true, deep); } catch (e) { r = { tag: "FEHLER: " + e.message, why: "" }; }
   const text = r.why ? explainText(r) : "";
   const mainText = r.why ? explainText({ ...r, side: [] }) : "";   // Feld-Treffer nur im Text der Hauptursache zaehlen
-  const E = g.expected, cat = catOf(r.tag);
+  const E = g.expected, cat = catOf(r.tag, r.kind);
   // 1. Hauptursache
   const okCats = [E.main, ...(E.accept || [])];
   let verdict = okCats.includes(cat) ? "richtig" : cat === "UNSICHER" ? "unsicher" : "falsch";

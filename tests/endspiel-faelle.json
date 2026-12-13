@@ -1,0 +1,112 @@
+[
+ {
+  "id": "opp3",
+  "fen": "8/4k3/8/3K4/4P3/8/8/8 w - - 0 1",
+  "uci": "d5d4",
+  "note": "Lehrbuch (auch Lektion e-opposition): Ke5 nimmt die Opposition und gewinnt, Kd4 laesst Schwarz mit Kd6 die Opposition nehmen, remis",
+  "main": "Opposition verloren",
+  "text": "Opposition"
+ },
+ {
+  "id": "opp5",
+  "fen": "8/8/8/4k3/8/8/4PK2/8 b - - 0 1",
+  "uci": "e5f5",
+  "note": "Patzer im Bauernendspiel ohne Oppositionsmotiv im besten Zug (Ke4 blockiert): darf keine Opposition behaupten",
+  "not": [
+   "Opposition verloren"
+  ]
+ },
+ {
+  "id": "sq1",
+  "fen": "7k/8/8/1p6/8/8/5K2/8 w - - 0 1",
+  "uci": "f2g2",
+  "note": "Kf2 steht im Quadrat b5-b1-f1-f5, Kg2 verlaesst es",
+  "main": "Quadratregel übersehen",
+  "text": "b5-b1-f1-f5"
+ },
+ {
+  "id": "sq2",
+  "fen": "8/5k2/8/8/1P6/8/8/7K b - - 0 1",
+  "uci": "f7g6",
+  "note": "gespiegelt fuer Schwarz",
+  "main": "Quadratregel übersehen"
+ },
+ {
+  "id": "sq3",
+  "fen": "8/8/8/6k1/8/8/1P6/7K b - - 0 1",
+  "uci": "g5h4",
+  "note": "Doppelschritt: Quadrat ab b3",
+  "main": "Quadratregel übersehen",
+  "text": "b3-b8-g8-g3"
+ },
+ {
+  "id": "run1",
+  "fen": "8/1k6/8/8/6P1/8/8/K7 w - - 0 1",
+  "uci": "a1b1",
+  "note": "Kb7 ausserhalb des Quadrats g4, g5 gewinnt, Kb1 laesst den Koenig herein",
+  "main": "Freibauer-Lauf verpasst"
+ },
+ {
+  "id": "run2",
+  "fen": "k7/8/8/8/1p6/8/5K2/8 b - - 0 1",
+  "uci": "a8a7",
+  "note": "gespiegelt fuer Schwarz",
+  "main": "Freibauer-Lauf verpasst"
+ },
+ {
+  "id": "ab1",
+  "fen": "3r4/5pkp/4p1p1/8/P7/6P1/3RKP1P/8 b - - 0 1",
+  "uci": "d8d2",
+  "note": "Turmtausch ins Bauernendspiel, Weiss hat den entfernten Freibauern (a-Bauer)",
+  "main": "Falsche Abwicklung"
+ },
+ {
+  "id": "ab2",
+  "fen": "8/p2rkp1p/6p1/8/8/4P1P1/5PKP/3R4 w - - 0 1",
+  "uci": "d1d7",
+  "note": "gespiegelt: Weiss tauscht, Schwarz hat den entfernten a-Freibauern",
+  "main": "Falsche Abwicklung"
+ },
+ {
+  "id": "rk2",
+  "fen": "8/r7/8/P5k1/8/8/6K1/7R w - - 0 1",
+  "uci": "h1h3",
+  "note": "Ra1 (hinter den Freibauern) war bester Zug; Rh3 ist laut Engine kein Fehler, der Befund erscheint nur als Nebeninfo",
+  "find": "Turm hinter den Freibauern verpasst"
+ },
+ {
+  "id": "rk3",
+  "fen": "8/8/2R5/6k1/1P6/8/6K1/r7 w - - 0 1",
+  "uci": "c6b6",
+  "note": "Rb6 stellt den Turm vor den eigenen b-Freibauern",
+  "find": "Turm vor den Freibauern"
+ },
+ {
+  "id": "neg1",
+  "fen": "4k3/8/8/8/8/4K3/4P3/8 b - - 0 1",
+  "uci": "e8e7",
+  "note": "bester Zug: keine Endspielbefunde",
+  "not": [
+   "Opposition verloren",
+   "Quadratregel übersehen",
+   "Freibauer-Lauf verpasst",
+   "Falsche Abwicklung",
+   "Turm vor den Freibauern",
+   "Turm hinter den Freibauern verpasst"
+  ]
+ },
+ {
+  "id": "neg2",
+  "fen": "7k/8/8/1p6/8/8/5K2/8 w - - 0 1",
+  "uci": "f2e2",
+  "note": "bester Zug: keine Endspielbefunde",
+  "not": [
+   "Opposition verloren",
+   "Quadratregel übersehen",
+   "Freibauer-Lauf verpasst",
+   "Falsche Abwicklung",
+   "Turm vor den Freibauern",
+   "Turm hinter den Freibauern verpasst"
+  ]
+ }
+]

@@ -6,10 +6,11 @@ import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, sqName, file, rank
 import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
 import { phase } from "./regeln.js";
+import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser } from "./endgame.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
 
-export const EXPLAIN_VERSION = 7;
+export const EXPLAIN_VERSION = 8;
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 export const FALLBACK_TAG = "Bessere Fortsetzung verpasst";
@@ -484,6 +485,12 @@ export const TIPS = {
   "Abzug übersehen": [c => "Steht eine eigene Figur vor deinem Läufer, Turm oder der Dame, prüf, was ein Abzug mit Angriff oder Schach bringt."],
   "Taktik übersehen": [c => "Schau vor jedem Zug nach Schachs, Schlägen und Drohungen, auch für Kombinationen über zwei, drei Züge."],
   "Umwandlung zugelassen": [c => "Zähle bei Freibauern die Züge bis zum Umwandlungsfeld, für beide Seiten. Ein Bauer auf der vorletzten Reihe ist so viel wert wie eine Figur.", c => "Halte gegnerische Freibauern mit dem König oder einer Figur vor dem Bauern auf, bevor sie loslaufen."],
+  "Quadratregel übersehen": [c => "Quadratregel: Zieh vom Bauern ein Quadrat bis zur Umwandlungsreihe. Steht dein König darin (und du bist am Zug), holt er den Bauern ein. Prüf vor jedem Königszug, ob er im Quadrat bleibt.", c => "Bei gegnerischen Freibauern im Bauernendspiel zuerst das Quadrat prüfen, dann erst den König woanders hinschicken."],
+  "Freibauer-Lauf verpasst": [c => "Quadratregel: Steht der gegnerische König außerhalb des Quadrats deines Freibauern, läuft der Bauer allein durch. Dann einfach schieben.", c => "Zähle im Bauernendspiel bei jedem Freibauern: Erreicht der gegnerische König das Umwandlungsfeld rechtzeitig? Wenn nicht, lauf."],
+  "Opposition verloren": [c => "Bei König gegen König mit Bauern: Stell deinen König so, dass zwischen den Königen ein Feld frei ist und der Gegner am Zug ist. Dann muss er weichen.", c => "Im Bauernendspiel zählt jedes Tempo. Prüf vor jedem Königszug, wer danach die Opposition hat."],
+  "Falsche Abwicklung": [c => "Vor jedem Tausch ins Bauernendspiel genau rechnen: Wer hat die Opposition, wer den entfernten Freibauern, wessen König ist aktiver? Ein Bauernendspiel lässt sich nicht mehr korrigieren.", c => "Tausch die letzte Figur nur, wenn du das Bauernendspiel sicher durchgerechnet hast. Im Zweifel die Figuren behalten."],
+  "Turm vor den Freibauern": [c => "Tarrasch-Regel: Türme gehören hinter Freibauern, die eigenen wie die gegnerischen. Vor dem Bauern versperrt der Turm ihm den Weg.", c => "Stell den Turm hinter deinen Freibauern. Dann wird er mit jedem Bauernschritt aktiver statt passiver."],
+  "Turm hinter den Freibauern verpasst": [c => "Tarrasch-Regel: Türme gehören hinter Freibauern. Hinter dem eigenen schiebt der Turm, hinter dem gegnerischen hält er auf.", c => "Im Turmendspiel zuerst fragen: Wo ist der Freibauer, und steht mein Turm dahinter?"],
   "Umwandlung verpasst": [c => "Zähle bei deinem Freibauern die Züge bis zur Umwandlung. Oft ist Durchlaufen stärker als jeder andere Plan.", c => "Prüf bei einem weit vorgerückten Bauern zuerst, ob der Gegner ihn noch aufhalten kann."],
   "Überlastung zugelassen": [c => "Frag dich bei jeder Figur: Was deckt sie alles? Deckt eine Figur zwei Dinge, kann sie nur eines davon halten.", c => "Wenn ein Verteidiger zwei Aufgaben hat, gib ihm Hilfe oder zieh eines der gedeckten Ziele weg."],
   "Überlastung übersehen": [c => "Such gegnerische Figuren, die zwei Dinge gleichzeitig decken. Schlag auf das eine Ziel, dann fällt das andere."],
@@ -552,7 +559,9 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null) {
   try { r = explainCore(b, m, p2, q2, cls, own, deep); } finally { PL = 8; }
   // Zweitmeinung: Kommt die kurze Variante (8 Halbzuege) zu einer anderen Art von Ursache, ist die Erklaerung unsicher.
   const r0 = explainCore(b, m, p, q, cls, own, null);
-  if (r.sure !== false && r.tag !== FALLBACK_TAG && kindOf(r0.tag) !== kindOf(r.tag)) {
+  // Art der Ursache: Endspiel-Befunde (Phase F) tragen ihre Art selbst (Material verloren/verpasst oder Stellung)
+  const K = x => x.tag === FALLBACK_TAG ? "pos" : (x.kind && x.kind !== "none" ? x.kind : kindOf(x.tag));
+  if (r.sure !== false && r.tag !== FALLBACK_TAG && K(r0) !== K(r)) {
     r.sure = false;
     r.why = `${r.why.replace(/\.?$/, ".")} Unsicher: Die kurze und die lange Prüfung finden verschiedene Ursachen${kindOf(r0.tag) === "pos" || r0.tag === FALLBACK_TAG ? "" : ` (kurz: ${r0.tag})`}`;
   }
@@ -561,9 +570,9 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null) {
 // Art der Ursache eines Tags: Matt, Material verloren, Gewinn verpasst oder Stellung
 const KIND_MATE = /Matt|matt|Doppelschach/, KIND_LOST = new Set(["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
   "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen",
-  "Umwandlung zugelassen", "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen"]);
+  "Umwandlung zugelassen", "Quadratregel übersehen", "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen"]);
 const KIND_WON = new Set(["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen",
-  "Umwandlung verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen"]);
+  "Umwandlung verpasst", "Freibauer-Lauf verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen"]);
 const KIND_REMIS = new Set(["Dauerschach zugelassen", "Patt zugelassen", "Dauerschach verpasst", "Patt verpasst"]);
 export function kindOf(tag) {
   if (KIND_REMIS.has(tag)) return "remis";
@@ -685,6 +694,45 @@ function collect(b, m, p, q, cls, own, deep) {
   // Gruppen (Rang der Ursachen-Art): Matt verpasst 0, Matt zugelassen 1, dann der groessere Materialanteil, dann Stellung.
   // Der Verlust-Zweig laeuft jetzt auch, wenn der verpasste Gewinn groesser ist (fuer Nebenursachen).
   const GL = lostFirst ? 2 : 3, GW = lostFirst ? 3 : 2;
+  // Phase F: Endspiel. Opposition und Abwicklung ins Bauernendspiel. Beleg: Die Bewertung kippt (Gewinn -> Remis oder Remis -> Verlust).
+  // Geht dabei Material verloren (oder wird Gewinn verpasst), ist der Endspiel-Befund der Mechanismus dafuer (nicht generisch).
+  {
+    const kippt = Number.isFinite(evB) && Number.isFinite(evA) && ((evB >= 150 && evA < 100) || (evB > -150 && evA <= -150 && evB - evA >= 150));
+    // Gruppe 1.9: vor jedem Materialbefund (der Materialverlust/-gewinn ist hier die Folge des Endspielfehlers), nach Matt und Remis
+    // Umwandlung in der Variante zaehlt als Material (der Bauer wird zur Dame)
+    const prA = promotionOf(stQ, !me), prB = promotionOf(stP, me);
+    const endEv = () => dPlayed <= -1 || (prA && !prB) ? { grp: 1.9, kind: "lost", generic: false, mat: Math.max(-dPlayed, 1), ply: NL.lost.length ? Math.min(...NL.lost.map(x => x[2])) : null, proof: true }
+      : dBest >= 1 || (prB && !prA) ? { grp: 1.9, kind: "won", generic: false, mat: Math.max(dBest, 1), ply: 0, proof: true } : { grp: 4, kind: "pos", proof: true };
+    const lostNow = q.mate !== null || evA <= -500, wonBefore = p.mate !== null || evB >= 500;
+    const kipText = evB >= 150 && evA > -150 ? `Aus ${wonBefore ? "dem Gewinn" : "dem Vorteil"} wird ${evA >= -50 ? "ein Remis" : "eine schlechtere Stellung"}.`
+      : evB > -150 && lostNow ? `Aus ${evB >= -50 && evB <= 50 ? "dem Remis" : "der Stellung"} wird eine verlorene Stellung.`
+      : `Die Bewertung fällt von ${evalStr(evB)} auf ${evalStr(evA)}.`;
+    if (kippt && bestOk && pawnsOnly(b) && pawnsOnly(after) && b.piece_type_at(best.from_square) === KING && !after.is_game_over()) {
+      const oB = opposition(play(b, best)), oA = opposition(after);
+      // Gegner nimmt die Opposition: mit der Engine-Antwort oder einer fast gleich starken Antwort der Nachanalyse (bis 0,6 Bauern)
+      const alts = deep && deep.q && deep.q.alt ? deep.q.alt.filter(l => l.pv && l.pv.length && (l.mate !== null ? deep.q.mate !== null && Math.sign(l.mate) === Math.sign(deep.q.mate) : Math.abs(l.cp - deep.q.cp) <= 60)).map(l => l.pv) : [];
+      const tkLine = [replyOk ? rawQ : null, ...alts].find(l => { if (!l || !l.length) return false; const x = Move.from_uci(l[0]); return after.is_legal(x) && after.piece_type_at(x.from_square) === KING && (opposition(play(after, x)) || {}).holder === !me; }) || null;
+      const tk = tkLine ? Move.from_uci(tkLine[0]) : null;
+      if (oB && oB.holder === me && !(oA && oA.holder === me) && tk) {
+        const oR = opposition(play(after, tk)), ART = { direkt: "", fern: "Fern-", diagonal: "diagonale " };
+        ev(endEv());
+        R("Opposition verloren", `Mit ${bestSan} ${own ? "hättest du" : `hätte ${who}`} die ${ART[oB.art]}Opposition gehabt: Die Könige stehen sich gegenüber und ${opp} muss ausweichen. Nach ${san} nimmt ${opp} mit ${san_de(after, tk)} selbst die ${ART[oR.art]}Opposition, jetzt muss ${own ? "dein" : "der eigene"} König weichen. ${kipText}`,
+          { refute: line_de(after, tkLine, 6) });
+      }
+    }
+    // Abwicklung: Partiezug fuehrt in hoechstens 4 Halbzuegen ins reine Bauernendspiel, die beste Variante nicht
+    if (kippt && !pawnsOnly(b) && replyOk && (b.is_capture(m) || after.is_capture(reply))) {
+      const pawnEnd = (ucis) => { const c = b.copy(false); for (let i = 0; i < Math.min(4, ucis.length); i++) { if (!tryPush(c, Move.from_uci(ucis[i]))) return -1; if (pawnsOnly(c)) return i; } return -1; };
+      const kA = pawnEnd([m.uci(), ...rawQ]), kB = bestOk ? pawnEnd(rawP) : -1;
+      // Der Tausch selbst muss ausgeglichen sein (sonst ist der Materialverlust die Ursache)
+      if (kA >= 0 && kB < 0 && net(b, [m.uci(), ...rawQ], kA + 1, false) >= 0) {
+        ev(endEv());
+        const tausch = []; { const c = b.copy(false); for (const u of [m.uci(), ...rawQ].slice(0, kA + 1)) { tausch.push(san_de(c, Move.from_uci(u))); c.push(Move.from_uci(u)); } }
+        R("Falsche Abwicklung", `${san} wickelt ins reine Bauernendspiel ab (${tausch.join(" ")}). ${kipText} Im Bauernendspiel zählt jedes Tempo, und hier hat ${opp} das bessere.`,
+          { refute: line_de(after, rawQ, Math.max(kA + 2, 6)) });
+      }
+    }
+  }
   grp = GL;
   if (replyOk && diff >= 1 && dPlayed <= -1) {
     const lg = Math.min(lineGain(after, q.pv), diff);
@@ -855,6 +903,15 @@ function collect(b, m, p, q, cls, own, deep) {
         const earlier = NL.lost.filter(x => x[2] < pr.i + 1).reduce((a, [t]) => a + VAL[t], 0);
         grp = Math.max(loss, -dPlayed) >= Math.max(0, dBest) ? 2 : 3;
         Object.assign(ctx, { sq: sqName(pr.to) });
+        // Phase F: Quadratregel. Der eigene Koenig stand vor dem Zug im Quadrat des Bauern, danach nicht mehr (der beste Zug haelt ihn drin).
+        const pawnThere = after.piece_type_at(pr.from) === PAWN && b.piece_type_at(pr.from) === PAWN;
+        const bestIn = () => { if (!bestOk) return true; const b2 = play(b, best); return b2.piece_type_at(pr.from) !== PAWN || inSquare(pr.from, !me, b2.king(me), false); };
+        if (pawnsOnly(after) && pawnThere && inSquare(pr.from, !me, b.king(me), true) && !inSquare(pr.from, !me, after.king(me), false) && bestIn()) {
+          const sqT = squareText(pr.from, !me, b.king(me));
+          ev({ pieces: [[PAWN, pr.from]], proof: true, mat: loss, ply: pr.i + 1, late: earlier >= 3 });
+          RL("Quadratregel übersehen", `${own ? "Dein" : "Der"} König stand im Quadrat des Bauern auf ${sqName(pr.from)}${sqT ? ` (${sqT})` : ""} und hätte ihn eingeholt. Nach ${san} ist er draußen und kommt zu spät: In der Variante wandelt der Bauer auf ${sqName(pr.to)} um.`,
+            { refute: line_de(after, rawQ, Math.max(pr.i + 1, 5)) });
+        }
         ev({ pieces: [[PAWN, pr.from]], proof: true, mat: loss, ply: pr.i + 1, late: earlier >= 3 });
         RL("Umwandlung zugelassen", `Nach ${san} ist der Bauer auf ${sqName(pr.from)} nicht mehr aufzuhalten: In der Variante wandelt er auf ${sqName(pr.to)} ${pr.promo === QUEEN ? "in eine Dame" : `in ${NAME[pr.promo] === "Turm" ? "einen Turm" : NAME[pr.promo] === "Läufer" ? "einen Läufer" : "einen Springer"}`} um.`,
           { refute: line_de(after, rawQ, Math.max(pr.i + 1, 5)) });
@@ -903,6 +960,13 @@ function collect(b, m, p, q, cls, own, deep) {
       const gain = net(b, rawP, prM.i + 3);
       if (gain >= 3) {
         Object.assign(ctx, { sq: sqName(prM.to) });
+        // Phase F: Quadratregel fuer den eigenen Freibauern. Der gegnerische Koenig steht ausserhalb des Quadrats, der beste Zug schiebt den Bauern.
+        if (pawnsOnly(b) && best.from_square === prM.from && b.piece_type_at(prM.from) === PAWN && !inSquare(prM.from, me, b.king(!me), false)) {
+          const sqT = squareText(prM.from, me, b.king(!me));
+          ev({ pieces: [[PAWN, prM.from]], proof: true, mat: gain, ply: prM.i });
+          R("Freibauer-Lauf verpasst", `Der gegnerische König stand außerhalb des Quadrats ${own ? "deines" : "des"} Freibauern auf ${sqName(prM.from)}${sqT ? ` (${sqT})` : ""}. Mit ${bestSan} läuft der Bauer durch: In der Variante wandelt er auf ${sqName(prM.to)} um.`,
+            { better: "", refute: line_de(b, rawP, Math.max(prM.i + 1, 5)), label: "Variante" });
+        }
         ev({ pieces: [[PAWN, prM.from]], proof: true, mat: gain, ply: prM.i });
         R("Umwandlung verpasst", `Mit ${bestSan} hättest du den Bauern auf ${sqName(prM.from)} durchgebracht: In der Variante wandelt er auf ${sqName(prM.to)} um.`,
           { better: "", refute: line_de(b, rawP, Math.max(prM.i + 1, 5)), label: "Variante" });
@@ -977,6 +1041,20 @@ function collect(b, m, p, q, cls, own, deep) {
     const ahead = material(b, me) >= 2;
     ev({ viaBest: true });
     RP("Abtausch verpasst", `${bestSan} ${bm.text}.${ahead ? " Mit Materialvorteil vereinfacht jeder Abtausch den Sieg." : " Damit verschwindet eine aktive Figur des Gegners."}`, { better: "" });
+  }
+  // Phase F: Turmendspiel. Tuerme gehoeren hinter Freibauern (eigene wie gegnerische).
+  if (rooksOnly(b)) {
+    const rp = pt === ROOK ? rookAndPasser(after, m.to_square) : null;
+    const rb = bestOk && b.piece_type_at(best.from_square) === ROOK ? rookAndPasser(play(b, best), best.to_square) : null;
+    if (rp && rp.own && !rp.behind && !(rb && rb.own && !rb.behind))
+      RP("Turm vor den Freibauern", `Der Turm auf ${sqName(m.to_square)} steht vor dem eigenen Freibauern auf ${sqName(rp.pawn)}. Dort versperrt er dem Bauern den Weg und wird mit jedem Bauernschritt passiver.`);
+    const rb0 = bestOk ? rookAndPasser(b, best.from_square) : null;
+    if (rb && rb.behind && !(rp && rp.behind) && !(rb0 && rb0.behind && rb0.pawn === rb.pawn)) {
+      ev({ viaBest: true });
+      RP("Turm hinter den Freibauern verpasst", rb.own
+        ? `${bestSan} stellt den Turm hinter den eigenen Freibauern auf ${sqName(rb.pawn)}. Von dort schiebt er den Bauern an und wird mit jedem Schritt aktiver.`
+        : `${bestSan} stellt den Turm hinter den gegnerischen Freibauern auf ${sqName(rb.pawn)}. Von dort hält er den Bauern auf, ohne passiv zu werden.`, { better: "" });
+    }
   }
   if (pt === KNIGHT && [0, 7].includes(file(m.to_square)) && ![0, 7].includes(file(m.from_square)))
     RP("Figur ins Abseits", `Der Springer auf ${sqName(m.to_square)} steht am Rand und kontrolliert nur ${attacksOn(g1, m.to_square).length} Felder.`);
