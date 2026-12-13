@@ -20,7 +20,7 @@ function weakPanel() {
     <div class="actions" style="margin:8px 0 0"><button type="button" id="col-open">Details</button><button type="button" data-train="collapse"${c.turns ? "" : " disabled"}>Wendepunkte üben</button></div></div>`;
   if (whyStats && whyStats.n) h += `<div class="weak"><h3>Deine eigenen Gründe bei Niederlagen</h3><p class="dim">Was du nach verlorenen Partien beim Wendepunkt angeklickt hast (${whyStats.n} Partien).</p><table>${whyStats.list.filter(x => x.count).sort((a, b) => b.count - a.count).map(x => `<tr><td>${x.name}</td><td>${x.count}</td></tr>`).join("")}</table></div>`;
   h += `<div class="weak"><h3>Taktiken</h3><p>Wie oft du Matts, freie Figuren, Opfer, Gabeln, Fesselungen, gefangene Figuren und Abzüge findest und zulässt, im Vergleich zu deinen Gegnern.</p><div class="actions" style="margin:8px 0 0"><button type="button" id="tac-open">Details</button></div></div>`;
-  if (p.open) h += `<div class="actions"><button type="button" id="more-ana"${lastStatus.queue ? " disabled" : ""}>${lastStatus.queue ? "Analyse läuft ..." : "50 weitere Partien auswerten"}</button></div>`;
+  h += moreBox(p.open);
   let ctx = false;
   for (const t of p.themes) {
     const s = t.tests, n = s.pass + s.fail;
@@ -38,7 +38,7 @@ function weakPanel() {
     <table><tr><th>Tempo in Rapid, ab Zug 9</th><th>Fehler pro Zug</th></tr><tr><td>Bis 3 Sekunden überlegt</td><td>${pct(p.speed.fast)}</td></tr><tr><td>Länger überlegt</td><td>${pct(p.speed.slow)}</td></tr></table></div>`;
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = top;
-  if ($("#more-ana")) $("#more-ana").onclick = async () => { $("#more-ana").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
+  bindMore(weakPanel);
   if ($("#col-open")) $("#col-open").onclick = () => { weakSub = "collapse"; $("#panel").scrollTop = 0; collapsePanel(); };
   if ($("#tac-open")) $("#tac-open").onclick = () => { weakSub = "tactics"; $("#panel").scrollTop = 0; tacticsPanel(true); };
   bindKonto();
@@ -170,14 +170,14 @@ async function tacticsPanel(reload) {
   const tcs = [["", "Alle"], ["rapid", "Rapid"], ["blitz", "Blitz"], ["daily", "Daily"]];
   $("#panel").innerHTML = `<h2>Taktiken</h2>
     <p class="dim">${d.games} ausgewertete Partien ohne Bullet. Verglichen wird mit deinen Gegnern in denselben Partien. Als Taktik zählt ein Zug, der Matt in höchstens 5 Zügen oder mindestens 2 Bauern Material gewinnt und klar besser ist als jeder andere Zug.${d.games < 100 ? " Unter 100 Partien ist das noch ungenau." : ""}</p>
-    <div class="actions"><button type="button" id="tac-back">Zurück</button>${d.open ? `<button type="button" id="tac-more"${lastStatus.queue ? " disabled" : ""}>${lastStatus.queue ? "Analyse läuft ..." : "50 weitere Partien auswerten"}</button>` : ""}</div>
+    <div class="actions"><button type="button" id="tac-back">Zurück</button></div>
     <div><span class="seg">${tcs.map(([k, l]) => `<button type="button" data-tc="${k}" class="${tacTc === k ? "on" : ""}">${l}</button>`).join("")}</span>
     <span class="seg"><button type="button" data-mode="found" class="${tacMode === "found" ? "on" : ""}">Gefunden</button><button type="button" data-mode="allowed" class="${tacMode === "allowed" ? "on" : ""}">Zugelassen</button></span></div>
     <table class="tac"><tr><th>Taktik</th><th>Note</th><th>${tacMode === "found" ? "Du" : "Du lässt zu"}</th><th>${tacMode === "found" ? "Gegner" : "Gegner lassen zu"}</th><th></th></tr>${rows}</table>
-    <p class="dim">${tacMode === "found" ? "Prozent: Wie oft die Taktik gefunden wurde, wenn sie auf dem Brett war." : "Zahl: Wie oft pro 10 Partien jemand dem anderen so eine Taktik geschenkt hat. Weniger ist besser."} Note: ★ deutlich besser als deine Gegner, ✓ gleich gut oder besser, ? etwas schlechter, ! deutlich schlechter, · zu wenig Fälle. Klick auf eine Zeile zeigt Beispiele.</p>`;
+    <p class="dim">${tacMode === "found" ? "Prozent: Wie oft die Taktik gefunden wurde, wenn sie auf dem Brett war." : "Zahl: Wie oft pro 10 Partien jemand dem anderen so eine Taktik geschenkt hat. Weniger ist besser."} Note: ★ deutlich besser als deine Gegner, ✓ gleich gut oder besser, ? etwas schlechter, ! deutlich schlechter, · zu wenig Fälle. Klick auf eine Zeile zeigt Beispiele.</p>${moreBox(d.open)}`;
   $("#panel").scrollTop = top;
   $("#tac-back").onclick = () => { weakSub = ""; $("#panel").scrollTop = 0; weakPanel(); };
-  if ($("#tac-more")) $("#tac-more").onclick = async () => { $("#tac-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
+  bindMore(() => tacticsPanel());
   document.querySelectorAll("[data-tc]").forEach(b => b.onclick = () => { tacTc = b.dataset.tc; tacticsPanel(true); });
   document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { tacMode = b.dataset.mode; tacticsPanel(); });
   document.querySelectorAll(".tac tr.r").forEach(r => r.onclick = () => { tacOpen = tacOpen === r.dataset.t ? "" : r.dataset.t; tacticsPanel(); });
@@ -193,7 +193,7 @@ function collapsePanel() {
   const med = a => a.length ? a[Math.floor(a.length / 2)] : 0;
   let h = `<h2>Gewinnstellung verspielt</h2>
     <p class="dim">Gezählt sind alle ausgewerteten Partien ohne Bullet (${c.games}). „Klar auf Gewinn“ heißt: Gewinnchance mindestens einmal über 75 %. Der Wendepunkt ist dein Zug, der danach aus noch guter Stellung (über 60 %) am meisten gekostet hat.${c.games < 100 ? " Unter 100 Partien ist das noch ungenau." : ""}</p>
-    <div class="actions"><button type="button" class="primary" data-train="collapse"${c.turns ? "" : " disabled"}>Wendepunkte üben (${c.turns})</button><button type="button" id="col-back">Zurück</button>${c.open ? `<button type="button" id="col-more"${lastStatus.queue ? " disabled" : ""}>${lastStatus.queue ? "Analyse läuft ..." : "50 weitere Partien auswerten"}</button>` : ""}</div>
+    <div class="actions"><button type="button" class="primary" data-train="collapse"${c.turns ? "" : " disabled"}>Wendepunkte üben (${c.turns})</button><button type="button" id="col-back">Zurück</button></div>${moreBox(c.open)}
     <div class="weak"><h3>Wie oft?</h3><table><tr><th></th><th>Du</th><th>Gegner</th></tr>
     <tr><td>Klar auf Gewinn (über 75 %)</td><td>${c.winning}</td><td>${c.opp_winning}</td></tr>
     <tr><td>Davon nicht gewonnen</td><td>${c.thrown} (${pc(c.thrown, c.winning)})</td><td>${c.opp_thrown} (${pc(c.opp_thrown, c.opp_winning)})</td></tr>
@@ -220,7 +220,7 @@ function collapsePanel() {
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = top;
   $("#col-back").onclick = () => { weakSub = ""; $("#panel").scrollTop = 0; weakPanel(); };
-  if ($("#col-more")) $("#col-more").onclick = async () => { $("#col-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
+  bindMore(collapsePanel);
   document.querySelectorAll("[data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => openGame(b.dataset.ex, +b.dataset.at));
 }

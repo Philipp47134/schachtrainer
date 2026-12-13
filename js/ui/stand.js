@@ -90,9 +90,8 @@ function progPanel() {
   const today = P.log.filter(([t]) => t >= now - DAY_S).length, week = P.log.filter(([t]) => t >= now - 7 * DAY_S).length;
   const theme = o.theme === "all" ? "alle Fehler" : P.themes[o.theme];
   let h = `<h2>Dein Fortschritt</h2>
-    <div class="actions"><select id="pg-tc" aria-label="Zeitformat">${opt("nobullet", "Ohne Bullet", o.tc)}${opt("rapid", "Rapid", o.tc)}${opt("blitz", "Blitz", o.tc)}${opt("bullet", "Bullet", o.tc)}${opt("daily", "Täglich", o.tc)}${opt("all", "Alle", o.tc)}</select>
-    ${lastStatus.queue ? '<button type="button" disabled>Analyse läuft ...</button>' : '<button type="button" id="pg-more">50 weitere Partien auswerten</button>'}</div>
-    <div class="tiles">${tiles.join("")}</div>
+    <div class="actions"><select id="pg-tc" aria-label="Zeitformat">${opt("nobullet", "Ohne Bullet", o.tc)}${opt("rapid", "Rapid", o.tc)}${opt("blitz", "Blitz", o.tc)}${opt("bullet", "Bullet", o.tc)}${opt("daily", "Täglich", o.tc)}${opt("all", "Alle", o.tc)}</select></div>
+    <div class="tiles">${tiles.join("")}</div>${moreBox(P.open)}
     <div class="weak"><h3>Rating</h3>${chart(rating, { label: "Ratingverlauf" })}</div>
     <div class="weak"><h3>Genauigkeit pro Partie</h3><p class="dim">Punkte: einzelne Partien, in Spielreihenfolge. Linie: Schnitt der letzten 10. ${acc.length} ausgewertete Partien.</p>
       ${chart([{ color: "#338ced", pts: acc, dots: true, line: false, op: .45 }, { color: "#338ced", pts: smooth(acc, 10) }], { unit: " %", label: "Genauigkeit", dates: accG.map(g => g.t) })}</div>
@@ -117,7 +116,7 @@ function progPanel() {
   $("#pg-avg").onchange = e => { o.avg = +e.target.value; progPanel(); };
   if ($("#pg-list-more")) $("#pg-list-more").onclick = () => { o.shown += 50; progPanel(); };
   document.querySelectorAll(".errlist tr[data-gid]").forEach(tr => tr.onclick = () => openGame(tr.dataset.gid));
-  if ($("#pg-more")) $("#pg-more").onclick = async () => { $("#pg-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
+  bindMore(progPanel);
 }
 
 // ---------- Heute (Startseite) ----------
@@ -161,8 +160,7 @@ function todayPanel() {
     : `<button type="button" data-tgo="bot" data-id="${i.level}">Spielen</button>`;
   h += `<div class="weak"><h3>Dein Plan für heute${P.all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${T.items.map(i =>
     `<li class="${i.n >= i.of ? "done" : ""}"><span class="tick">${i.n >= i.of ? "✓" : `${i.n}/${i.of}`}</span><span>${esc(i.text)}${i.optional ? ' <small class="dim">(freiwillig)</small>' : ""}</span>${btn(i)}</li>`).join("")}</ul>
-    <p class="dim">Der Plan kommt aus deinem Lernkonto: die Themen, die in deinen Partien immer wieder schiefgehen, zuerst. Die Aufgaben stammen aus deinen eigenen Partien. Nach jeder neuen Partie rechnet die App neu.${T.open ? ` ${T.open} Partien sind noch nicht ausgewertet.` : ""}</p>
-    ${T.open && !lastStatus.queue ? '<div class="actions"><button type="button" id="t-more">50 weitere Partien auswerten</button></div>' : ""}</div>`;
+    <p class="dim">Der Plan kommt aus deinem Lernkonto: die Themen, die in deinen Partien immer wieder schiefgehen, zuerst. Die Aufgaben stammen aus deinen eigenen Partien. Nach jeder neuen Partie rechnet die App neu.</p></div>${moreBox(T.open)}`;
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = top;
   document.querySelectorAll("#panel [data-konto]").forEach(b => b.onclick = () => { weakSub = "konto"; kontoTheme = b.dataset.konto; setView("weak"); });
@@ -175,7 +173,7 @@ function todayPanel() {
     else if (k === "opening") openPuzzle("id=" + encodeURIComponent(id));
     else { setup.level = +id; setup.trainer = true; if (play && play.over) play = null; setView("play"); }
   });
-  if ($("#t-more")) $("#t-more").onclick = async () => { $("#t-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
+  bindMore(todayPanel);
 }
 
 // ---------- Elo-Ziel ----------
@@ -238,7 +236,7 @@ function goalPanel() {
   h = "";
   const T = Object.fromEntries(G.themes.map(t => [t.id, t]));
   if (G.games < 5) {
-    h += `<div class="weak"><h3>Zu wenig ausgewertete Partien</h3><p>Für den Vergleich brauche ich mindestens 5 ausgewertete Partien, besser 20.</p><div class="actions"><button type="button" id="g-more">50 Partien auswerten</button></div></div>`;
+    h += `<div class="weak"><h3>Zu wenig ausgewertete Partien</h3><p>Für den Vergleich brauche ich mindestens 5 ausgewertete Partien, besser 20.</p></div>${moreBox(G.open, { title: "Partien analysieren" })}`;
   } else {
     const B = G.bench;
     h += `<div class="weak"><h3>Was dich von ${G.target} trennt</h3>
@@ -283,6 +281,6 @@ function goalPanel() {
   if ($("#g-tc")) $("#g-tc").onchange = e => { o.tc = e.target.value; goalData = null; loadGoal(); };
   document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   if ($("#g-today")) $("#g-today").onclick = () => setView("today");
-  document.querySelectorAll("#g-more").forEach(b => b.onclick = async () => { b.disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); });
+  bindMore(goalPanel);
 }
 
