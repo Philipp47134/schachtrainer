@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { Board, Move } from "../js/pc.js";
-import { pawnWeaknesses, outposts, badBishops, lines, center, kingSafety, passive, strategicFindings, track, quietEnd, STRAT_TAGS } from "../js/strategie.js";
+import { pawnWeaknesses, outposts, badBishops, lines, center, kingSafety, passive, strategicFindings, track, quietEnd, STRAT_TAGS, coordination, planOf, planText } from "../js/strategie.js";
 import { explainFull, explainText, TIPS } from "../js/explain.js";
 import { THEMES, withStrat, profile } from "../js/weakness.js";
 import { account } from "../js/konto.js";
@@ -97,6 +97,34 @@ for (const tag of STRAT_TAGS) t(`Tipp fuer ${tag}`, !!TIPS[tag]);
   const ks = K.themes.find(x => x.id === "strat");
   t("Lernkonto hat strat mit Wert", ks && ks.score != null && ks.recurring, JSON.stringify(ks && ks.sources.games));
   t("Lernkonto-Tipp nennt die Befunde", ks.tips.some(x => /Isolierter Bauer 2-mal, Vorposten für den Gegner 1-mal/.test(x.text)), JSON.stringify(ks.tips));
+}
+
+// H10: Koordination des Gegners (Schwerfiguren hintereinander) und Plan der besten Variante
+{
+  // Schwarz: Te8 + De7 auf der e-Linie ohne schwarzen e-Bauern, vorn steht der weisse Bauer e3
+  const c1 = coordination(G("4r1k1/p3qp1p/1p4p1/2p5/5P2/2PRP1P1/P1Q4P/1KN5 w - - 0 1"), true);
+  t("Verdopplung e-Linie erkannt", c1.length === 1 && c1[0].key === "hv:4" && c1[0].tgt === 20, JSON.stringify(c1));
+  t("keine Verdopplung mit eigenem Bauern der Figuren auf der Linie", !coordination(G("4r1k1/p3qp1p/1p2p1p1/2p5/5P2/2PRP1P1/P1Q4P/1KN5 w - - 0 1"), true).length);
+  t("keine Verdopplung, wenn etwas dazwischen steht", !coordination(G("4r1k1/p3np1p/1p4p1/2p1q3/5P2/2PRP1P1/P1Q4P/1KN5 w - - 0 1"), true).length);
+  t("keine Verdopplung ohne Ziel auf der Linie", !coordination(G("4r1k1/p3qp1p/1p4p1/2p5/5P2/2PR2P1/P1Q4P/1KN5 w - - 0 1"), true).length);
+  t("Tipp fuer Verdopplung zugelassen", !!TIPS["Verdopplung zugelassen"]);
+  // Echte Partie (import_analysis3, Zug 27...): Sxf4 statt Tb8 mit Tg8-b8-b2 in die 2. Reihe
+  const fen = "6r1/p4k1p/8/2Pn4/r4P2/PN2p1P1/7P/R4RK1 b - - 1 27", b = new Board(fen);
+  const pl = planOf(b.grid(), false, "g8b8 b3c1 a4d4 g1g2 d4d2 g2f3 b8b2 f1e1".split(" "), "d5f4 f1f3 f7e7 f3e3 e7d7 a1d1 d7c8 d1d4".split(" "));
+  t("Plan Tg8-b8-b2 gefunden", pl && pl.art === "r7" && planText(pl) === "mit dem Plan Tg8–b8–b2: Der Turm kommt in die zweite Reihe des Gegners (b2)", pl && planText(pl));
+  // Echte Partie (import_analysis, Zug 12...): Dd7 statt Sd7 mit Sf6-d7-c5 auf den Vorposten
+  const b2 = new Board("r2q1rk1/pbp1nppp/1p1p1n2/3Pp1B1/2B1P3/P1P2N2/2P1QPPP/R4RK1 b - - 2 12");
+  const p2 = planOf(b2.grid(), false, "f6d7 a1e1 h7h6 g5h4 d7c5 c4d3 b7c8 f3d2".split(" "), "d8d7 f3h4 g8h8 g5f6 g7f6 e2f3 f6f5".split(" "));
+  t("Plan Sf6-d7-c5 gefunden", p2 && p2.art === "op" && /Sf6–d7–c5: Der Springer kommt auf den Vorposten c5/.test(planText(p2)), p2 && planText(p2));
+  // Gegenproben: Partiezug wird sofort getauscht (Turmtausch ins Bauernendspiel) -> kein Plan; Figur kehrt auf ihr Feld zurueck -> kein Plan
+  const b3 = new Board("4k3/8/1r5R/5P1K/7P/8/8/8 b - - 0 56");
+  t("kein Plan bei sofortigem Tausch", !planOf(b3.grid(), false, "b6b4 h5g6 e8d7 g6f6 b4e4 h6h7 d7c6".split(" "), "b6h6 h5h6 e8f7 h6g5 f7e7 g5g6 e7f8 h4h5 f8e7".split(" ")));
+  const b4 = new Board("3r2k1/3r1pp1/7p/1N2p3/1R1Pb3/1P6/P5PP/3R2K1 b - - 0 27");
+  t("kein Plan, wenn die Figur zurueckkehrt", !planOf(b4.grid(), false, "f7f5 a2a4 e4a8 b4c4 a8d5 c4c3 d5e4 d4d5".split(" "), "e5d4 b4d4 e4f5 d4d7 f5d7 a2a4 g8f8 b3b4 f8e7".split(" ")));
+  // Ganze Erklaerung an echten Engine-Daten (gold #149): Verdopplung als Hauptursache mit Variante
+  const gold = JSON.parse(fs.readFileSync(path.join(here, "gold.json"), "utf8")), gd = JSON.parse(fs.readFileSync(path.join(here, "gold-deep.json"), "utf8")).deep;
+  const x = gold.find(y => y.id === 149), r = explainFull(new Board(x.fen), Move.from_uci(x.uci), x.p, x.q, x.cls, true, gd[149]);
+  t("#149 Verdopplung zugelassen", r.tag === "Verdopplung zugelassen" && /Dame auf e7 und den Turm auf e8/.test(r.why) && /Bauern auf e3/.test(r.why), r.tag + ": " + r.why);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);

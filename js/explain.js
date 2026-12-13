@@ -7,13 +7,13 @@ import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
 import { phase } from "./regeln.js";
 import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser } from "./endgame.js";
-import { strategicFindings, tagOf as stratTag, textOf as stratText } from "./strategie.js";
+import { strategicFindings, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 12;  // 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
+export const EXPLAIN_VERSION = 13;  // 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -961,8 +961,12 @@ function collect(b, m, p, q, cls, own, deep) {
   // Gruppe 4.5: vor den unbelegten Stellungsbefunden (5), hinter allem Material.
   grp = 4.5;
   // Nur bei Fehlern bis 20 % (mistake): Ein Patzer hat fast immer eine konkrete Ursache, die Struktur erklaert ihn nicht.
+  let planTxt = null;
   if (cls === "mistake" && bestOk && p.mate === null && q.mate === null && Math.abs(diff) < 1) {
     const SF = strategicFindings(g0, me, [m.uci(), ...rawQ], rawP);
+    // H10: Plan der besten Variante (mehrzuegiges Manoever auf ein starkes Feld) haengt an „Besser war“ der Stellungsbefunde
+    const pl = planOf(g0, me, rawP, [m.uci(), ...rawQ]);
+    if (pl) planTxt = `${betterTxt}, ${planText(pl)}`;
     const w = own ? { dein: "dein", deine: "deine", deinen: "deinen", deinem: "deinem", eigener: "eigener" }
       : { dein: `der ${me ? "weiße" : "schwarze"}`, deine: `die ${me ? "weißen" : "schwarzen"}`, deinen: `den ${me ? "weißen" : "schwarzen"}`, deinem: `dem ${me ? "weißen" : "schwarzen"}`, eigener: me ? "weißer" : "schwarzer" };
     Object.assign(w, { san, bestSan, opp, Opp });
@@ -1081,6 +1085,8 @@ function collect(b, m, p, q, cls, own, deep) {
   const ev0 = p.cp * s, ev1 = q.cp * s;
   R(FALLBACK_TAG, `Nach ${san} sinkt die Bewertung von ${evalStr(ev0)} auf ${evalStr(ev1)} (${own ? "aus deiner Sicht" : `aus Sicht von ${who}`}). Ein einzelnes Motiv ist nicht sicher zu erkennen, die Engine-Varianten zeigen den Unterschied.`,
     { label: "Engine-Antwort", refute: refLine, better: bestOk ? `${bestSan} mit der Idee ${line_de(b, p.pv, 5)}` : "" });
+  // H10: Stellungsbefunde (ab Gruppe 4.5) nennen den Plan der besten Variante, wenn er belegt ist
+  if (planTxt) for (const f of F) if (f.grp >= 4.5 && f.better && f.better.startsWith(bestSan)) f.better = planTxt;
   return F;
 }
 

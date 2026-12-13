@@ -112,6 +112,7 @@ Object.assign(TIPS, {
   "Vorposten für den Gegner": [c => "Bevor du einen Bauern vorschiebst, frag dich: Welche Felder kann er danach nie mehr decken? Ein gegnerischer Springer auf so einem Feld bleibt für immer.", c => "Ein Vorposten ist ein Feld, das kein Bauer mehr angreifen kann. Tausch die Figur dort ab oder verhindere, dass sie hinkommt."],
   "Schlechter Läufer": [c => "Stell deine Bauern auf die Farbe, die dein Läufer nicht braucht. Sonst sperrt er sich selbst ein.", c => "Ein schlechter Läufer gehört getauscht oder vor die eigene Bauernkette. Tausch nicht den guten Läufer ab und behalte den schlechten."],
   "Offene Linie abgegeben": [c => "Offene Linien gehören den Türmen. Besetze sie zuerst oder stell einen Turm dagegen, bevor der Gegner sie nimmt."],
+  "Verdopplung zugelassen": [c => "Zwei Schwerfiguren hintereinander auf einer Linie drücken doppelt. Stell rechtzeitig einen eigenen Turm dagegen oder nimm dem Ziel auf der Linie den Druck, bevor sie sich aufbauen."],
   "Turm auf der 2. Reihe zugelassen": [c => "Ein Turm auf der eigenen zweiten Reihe greift Bauern von der Seite an. Halte die offene Linie davor zu oder besetze sie selbst."],
   "Zentrum aufgegeben": [c => "Gib das Zentrum nicht kampflos auf. Wenn deine Mittelbauern verschwinden, brauchst du Figuren oder Bauernhebel, die die gegnerischen Zentrumsbauern angreifen."],
   "Königsangriff vorbereitet": [c => "Zähle die gegnerischen Figuren, die auf deinen König zielen. Sind es drei oder mehr, geht die Verteidigung vor jedem eigenen Plan."],
