@@ -14,6 +14,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Bot-Tests (F10):** `node tests/bottests-unit.mjs` prüft die neuen Bot-Themen: Fallen (Drohung, Fesselung) und Chancen für dich (Figur gratis, Gabel, Fesselung, Matt) inkl. Urteil `chanceVerdict`. Bei verpasster Chance spielt der Bot normal weiter.
 
+**Lektionen (F6):** `node tests/lektionen-unit.mjs` prüft Aufbau, Legalität aller Züge, 5 Lektionen je Kategorie und dass jedes Brett-Thema eine Lektion hat. Mit Engine: `python3 tests/werkzeuge/lektionen-pruefen.py [id ...]` (python-chess + Stockfish).
+
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
 **Phase C (gemeinsame Erkennungslogik):** `node tests/bereiche-unit.mjs` prüft `js/regeln.js` (Definitionen) und `js/motive.js` (Motive) sowie Analyse, Schwächenprofil, „Warum verloren?“, Verspielte Gewinne, Konvertieren und Aufgabenprüfung. Ergebnis: `ergebnis-phase-c.md`.
