@@ -332,7 +332,7 @@ const HIDDEN = [[0, "Aus"], [8, "Selten"], [6, "Ab und zu"], [4, "Öfter"]];
 setup.hidden = +(localStorage.getItem("hiddenRate") ?? 6);
 setup.premove = localStorage.getItem("premove") !== "0";
 setup.botPremove = localStorage.getItem("botPremove") !== "0";
-let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub = "", whyStats = null;
+let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub = "", whyStats = null, konto = null, kontoTheme = "";
 const TIMES = [["", "Ohne"], ["60+0", "1 Min"], ["180+0", "3 Min"], ["180+2", "3 + 2"], ["300+0", "5 Min"], ["600+0", "10 Min"], ["900+10", "15 + 10"], ["1800+0", "30 Min"]];
 const THEME = { king: "Angriff auf deinen König", diag: "Weite Diagonale", fork: "Gabel", hang: "Angegriffene Figur" };
 const OFFLINE = "Der Trainer reagiert nicht. Lade die Seite neu.";
@@ -795,8 +795,8 @@ async function finish(over) {
 // ---------- Schwaechen ----------
 async function loadProfile() {
   if (!profile) $("#panel").innerHTML = "<h2>Schwächen</h2><p>Deine Partien werden ausgewertet.</p>";
-  try { [profile, collapseData, whyStats] = await Promise.all([api("profile"), api("collapse"), api("why_stats")]); } catch { if (view === "weak") $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
-  if (view === "weak") (weakSub === "collapse" ? collapsePanel : weakSub === "tactics" ? () => tacticsPanel(true) : weakPanel)();
+  try { [profile, collapseData, whyStats, konto] = await Promise.all([api("profile"), api("collapse"), api("why_stats"), api("konto").catch(e => { console.error("Lernkonto", e); return null; })]); } catch { if (view === "weak") $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
+  if (view === "weak") (weakSub === "collapse" ? collapsePanel : weakSub === "tactics" ? () => tacticsPanel(true) : weakSub === "konto" ? kontoPanel : weakPanel)();
 }
 function weakPanel() {
   const p = profile, pct = ([n, b]) => n ? Math.round(b / n * 100) + " %" : "–", top = $("#panel").scrollTop;
@@ -804,6 +804,7 @@ function weakPanel() {
   const bar = (l, v, c) => `<span>${l}</span><div class="${c}" style="width:${v / max * 100}%"></div><span>${num(v, 2)}</span>`;
   let h = `<h2>Deine Schwächen aus ${p.games} Partien</h2>
     <p class="dim">Fehler pro Partie, ohne Bullet. Oben steht, was dich am meisten Gewinnchancen kostet. Ein Fehler kann bei mehreren Themen zählen.${p.games < 30 ? " Unter 30 Partien ist das noch ungenau." : ""}</p>`;
+  h += kontoCard();
   const c = collapseData;
   if (c && c.winning) h += `<div class="weak"><h3>Gewinnstellung verspielt</h3><p>In ${c.winning} Partien standest du klar auf Gewinn. ${c.thrown} davon hast du nicht gewonnen (${Math.round(c.thrown / c.winning * 100)} %). Deine Gegner: ${c.opp_winning ? Math.round(c.opp_thrown / c.opp_winning * 100) : 0} %.</p>
     <div class="actions" style="margin:8px 0 0"><button type="button" id="col-open">Details</button><button type="button" data-train="collapse"${c.turns ? "" : " disabled"}>Wendepunkte üben</button></div></div>`;
@@ -829,8 +830,80 @@ function weakPanel() {
   if ($("#more-ana")) $("#more-ana").onclick = async () => { $("#more-ana").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
   if ($("#col-open")) $("#col-open").onclick = () => { weakSub = "collapse"; $("#panel").scrollTop = 0; collapsePanel(); };
   if ($("#tac-open")) $("#tac-open").onclick = () => { weakSub = "tactics"; $("#panel").scrollTop = 0; tacticsPanel(true); };
+  bindKonto();
   document.querySelectorAll("[data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => openGame(b.dataset.ex, +b.dataset.at));
+}
+
+// ---------- Lernkonto je Thema ----------
+const LEVEL = { schwach: ["Schwäche", "lv-bad"], unsicher: ["Unsicher", "lv-mid"], gefestigt: ["Gefestigt", "lv-good"], unbekannt: ["Zu wenig Daten", "lv-none"] };
+const TREND = { 1: ['<span class="good-text" title="besser geworden">▲</span>'], "-1": ['<span class="bad-text" title="schlechter geworden">▼</span>'], 0: [""] };
+function kontoRow(t) {
+  const [lv, cls] = LEVEL[t.level];
+  const tag = t.recurring ? '<b class="rec">wiederkehrend</b>' : t.once ? '<span class="dim">einmaliger Fehler</span>' : "";
+  return `<button type="button" class="krow" data-konto="${t.id}"><span class="kname">${esc(t.name)} ${TREND[t.trend][0]}<small>${tag}</small></span>
+    <span class="kbar"><i class="${cls}" style="width:${t.score == null ? 0 : t.score}%"></i></span><span class="kval">${t.score == null ? "–" : t.score}</span><span class="klv ${cls}">${lv}</span></button>`;
+}
+function kontoCard() {
+  if (!konto) return "";
+  const list = konto.themes.filter(t => t.score != null).slice(0, 5);
+  if (!list.length) return `<div class="weak"><h3>Lernkonto</h3><p class="dim">Noch zu wenig ausgewertete Partien. Ab 5 Partien steht hier, wie sicher du jedes Thema beherrschst.</p></div>`;
+  return `<div class="weak"><h3>Lernkonto: deine wichtigsten Baustellen</h3><p class="dim">Beherrschung 0–100 aus Partien, Aufgaben und Bot-Tests. „Wiederkehrend“ heißt: passiert immer wieder, nicht nur einmal.</p>
+    <div class="klist">${list.map(kontoRow).join("")}</div><div class="actions" style="margin:8px 0 0"><button type="button" id="konto-open">Ganzes Lernkonto</button></div></div>`;
+}
+function bindKonto() {
+  if ($("#konto-open")) $("#konto-open").onclick = () => { weakSub = "konto"; kontoTheme = ""; $("#panel").scrollTop = 0; kontoPanel(); };
+  document.querySelectorAll("[data-konto]").forEach(b => b.onclick = () => { weakSub = "konto"; kontoTheme = b.dataset.konto; $("#panel").scrollTop = 0; kontoPanel(); });
+}
+function kontoPanel() {
+  if (!konto) { $("#panel").innerHTML = `<h2>Lernkonto</h2><p>Das Lernkonto konnte nicht berechnet werden. Lade die App neu (am PC Strg+F5).</p><div class="actions"><button type="button" id="k-back">Zurück</button></div>`; $("#k-back").onclick = () => { weakSub = ""; weakPanel(); }; return; }
+  if (kontoTheme) return kontoDetail(konto.themes.find(t => t.id === kontoTheme));
+  const known = konto.themes.filter(t => t.score != null), unk = konto.themes.filter(t => t.score == null);
+  const n = k => known.filter(t => t.level === k).length;
+  let h = `<h2>Lernkonto je Thema</h2><div class="actions"><button type="button" id="k-back">Zurück</button></div>
+    <p class="dim">Aus ${konto.games} ausgewerteten Partien (ohne Bullet), deinen Aufgaben, Bot-Tests, Lektionen und Konvertieren-Übungen. Klick auf ein Thema zeigt Verlauf, Wirkung deines Trainings und Tipps aus deinen eigenen Fehlern.</p>
+    <div class="tiles"><div class="tile"><span>Schwächen</span><b>${n("schwach")}</b><span>davon wiederkehrend: ${known.filter(t => t.level === "schwach" && t.recurring).length}</span></div>
+    <div class="tile"><span>Unsicher</span><b>${n("unsicher")}</b></div><div class="tile"><span>Gefestigt</span><b>${n("gefestigt")}</b></div></div>
+    <div class="klist">${known.map(kontoRow).join("")}</div>`;
+  if (unk.length) h += `<h3 style="margin-top:14px">Noch zu wenig Daten</h3><div class="klist">${unk.map(kontoRow).join("")}</div>`;
+  h += `<p class="dim">So wird gerechnet: Partien zählen 60 % (in wie vielen der letzten 20 Partien das Thema als Fehler vorkam), Aufgaben 25 % (letzte 20 Versuche), Bot-Tests 15 %. Unter 50 Schwäche, ab 75 gefestigt. Wiederkehrend: in 3 der letzten 20 oder 2 der letzten 10 Partien.</p>`;
+  $("#panel").innerHTML = h;
+  $("#k-back").onclick = () => { weakSub = ""; $("#panel").scrollTop = 0; weakPanel(); };
+  bindKonto();
+}
+function kontoDetail(t) {
+  if (!t) { kontoTheme = ""; return kontoPanel(); }
+  const s = t.sources, [lv, cls] = LEVEL[t.level], g = s.games;
+  const src = [];
+  src.push(`<tr><td>${g.winning ? "Partien mit Gewinnstellung" : "Eigene Partien"}</td><td>${g.window ? `${g.winning ? "nicht gewonnen" : "Fehler"} in ${g.hits} von ${g.window}` : "–"}</td><td>${g.score ?? "–"}</td></tr>`);
+  src.push(`<tr><td>${s.puzzles.conv ? "Konvertieren-Übungen" : "Aufgaben"}</td><td>${s.puzzles.recent ? `${s.puzzles.ok} von ${s.puzzles.recent} ${s.puzzles.conv ? "gewonnen" : "richtig"}` : "noch keine"}</td><td>${s.puzzles.score ?? "–"}</td></tr>`);
+  if (!s.puzzles.conv) src.push(`<tr><td>Bot-Tests</td><td>${s.tests.n ? `${s.tests.pass} von ${s.tests.n} gesehen` : "noch keine"}</td><td>${s.tests.score ?? "–"}</td></tr>`);
+  src.push(`<tr><td>Lektionen</td><td colspan="2">${s.lessons.length ? s.lessons.map(l => esc(l.title) + (l.ts ? ` (${fmtDate(l.ts)})` : "")).join(", ") : "keine erledigt"}</td></tr>`);
+  if (s.reasons) src.push(`<tr><td>Eigene Gründe</td><td colspan="2">${s.reasons} Niederlagen mit diesem Fehler begründet</td></tr>`);
+  if (s.convErrors) src.push(`<tr><td>Fehler beim Verwerten</td><td colspan="2">${s.convErrors} aus Übungen gespeichert</td></tr>`);
+  const kind = t.recurring ? `<p class="bad-text">Wiederkehrende Schwäche: kam in ${g.hits} der letzten ${g.window} Partien vor.</p>`
+    : t.once ? `<p>Einmaliger Fehler: nur in 1 der letzten ${g.window} Partien. Kein Grund zur Sorge, solange es so bleibt.</p>`
+    : g.window && !g.hits ? `<p class="good-text">In den letzten ${g.window} Partien kein Fehler zu diesem Thema.</p>` : "";
+  const trend = t.trend === 1 ? '<p class="good-text">Trend: besser als in den 10 Partien davor.</p>' : t.trend === -1 ? '<p class="bad-text">Trend: schlechter als in den 10 Partien davor.</p>' : "";
+  const blocks = t.blocks.length ? `<table><tr><th>Block</th><th>Training</th><th>Fehler pro Partie vorher → nachher</th></tr>${t.blocks.slice(-5).reverse().map(b => `<tr><td>${fmtDate(b.start)}${b.end - b.start > DAY_S ? "–" + fmtDate(b.end) : ""}</td>
+      <td>${[b.puzzles ? `${b.puzzles} ${s.puzzles.conv ? "Übungen" : "Aufgaben"}` : "", b.lessons ? `${b.lessons} Lektion` : "", b.tests ? `${b.tests} Bot-Tests` : ""].filter(Boolean).join(", ")}</td>
+      <td>${b.before == null ? "–" : num(b.before, 2)} → ${b.after == null ? "–" : num(b.after, 2)}<br><small class="${b.verdict === "weniger Fehler" ? "good-text" : b.verdict === "mehr Fehler" ? "bad-text" : "dim"}">${b.verdict}</small></td></tr>`).join("")}</table>`
+    : `<p class="dim">Noch kein Trainingsblock. Ein Block sind mindestens 8 Aufgaben (oder eine Lektion oder 2 Bot-Tests) zu diesem Thema innerhalb weniger Tage. Danach vergleicht das Lernkonto deine Fehler in 10 Partien davor und danach.</p>`;
+  const tips = t.tips.map(x => `<li>${esc(x.text)}${x.gid ? ` <button type="button" class="quiet" data-ex="${esc(x.gid)}" data-at="${x.ply}">Ansehen</button>` : ""}</li>`).join("");
+  const train = t.id === "conv" ? `<button type="button" id="k-conv">Konvertieren üben</button>` : `<button type="button" data-train="${t.id}"${g.errors ? "" : " disabled"}>Dazu üben</button>`;
+  const L = (window.LESSONS || []).find(x => x.weak.includes(t.id) || (t.id === "conv" && x.weak.includes("collapse")));
+  $("#panel").innerHTML = `<h2>${esc(t.name)}</h2><div class="actions"><button type="button" id="k-back">Zurück</button>${train}${L ? `<button type="button" class="quiet" data-lesson="${L.id}">Lektion: ${esc(L.title)}</button>` : ""}</div>
+    <div class="tiles"><div class="tile"><span>Beherrschung</span><b>${t.score ?? "–"}</b><span class="${cls}">${lv}</span></div><div class="tile"><span>Belege</span><b>${t.evidence}</b><span>Fehler, Aufgaben, Tests</span></div></div>
+    ${kind}${trend}
+    <div class="weak"><h3>Tipps aus deinen eigenen Partien</h3>${tips ? `<ul class="ktips">${tips}</ul>` : ""}<p class="dim">${esc(t.tip)}</p></div>
+    <div class="weak"><h3>Verlauf</h3><p class="dim">Beherrschung aus Partien, je 10 Partien zusammengefasst.</p>${t.history.length >= 2 ? chart([{ color: "#e0b252", pts: t.history }], { yMin: 0, yMax: 100, label: "Verlauf der Beherrschung" }) : '<p class="dim">Ab 15 ausgewerteten Partien gibt es hier einen Verlauf.</p>'}</div>
+    <div class="weak"><h3>Wirkt dein Training?</h3>${blocks}</div>
+    <div class="weak"><h3>Woher die Zahl kommt</h3><table><tr><th>Quelle</th><th>Stand</th><th>Wert</th></tr>${src.join("")}</table></div>`;
+  $("#k-back").onclick = () => { kontoTheme = ""; $("#panel").scrollTop = 0; kontoPanel(); };
+  if ($("#k-conv")) $("#k-conv").onclick = () => openConv();
+  document.querySelectorAll("#panel [data-lesson]").forEach(b => b.onclick = () => { setView("learn"); openLesson(b.dataset.lesson); });
+  document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
+  document.querySelectorAll("#panel [data-ex]").forEach(b => b.onclick = () => openGame(b.dataset.ex, +b.dataset.at));
 }
 
 
@@ -1048,6 +1121,7 @@ function lessonPanel() {
 function lessonEnd() {
   const done = lessonsDone();
   if (!done.includes(lesson.L.id)) { done.push(lesson.L.id); localStorage.setItem("lessonsDone", JSON.stringify(done)); }
+  api("lesson_done", { id: lesson.L.id }).catch(() => {});   // mit Datum fuers Lernkonto
   lesson.state = "end"; lesson.msg = "";
   playSound("end");
   lessonPanel();
@@ -1194,7 +1268,7 @@ async function convReview(z) {
     z.line = r.pv; z.plan = r.plan;
   } catch { z.line = null; }
   if (convLive(z) && !sol) z.line && z.line.length ? showSolution(z, CONV_IDEA) : convPanel();
-  try { z.review = (await api("conv_review", { moves: z.moves, start: z.start })).mistakes; }
+  try { z.review = (await api("conv_review", { moves: z.moves, start: z.start, id: z.id })).mistakes; }
   catch { z.review = []; z.reviewFail = true; }
   if (convLive(z) && !sol) convPanel();
   else if (convLive(z) && sol && sol.done) { sol = null; convPanel(); }

@@ -273,3 +273,18 @@ h3.sub { font-size: 15px; margin: 16px 0 4px; }
 /* Erklaerungen: Teile und Lerntipp */
 #explain .lbl, .cv-errs .lbl { font-weight: 600; }
 .tip { margin-top: .4em; padding: .35em .6em; border-left: 3px solid #e0a94a; background: rgba(224, 169, 74, .1); border-radius: 3px; }
+
+/* Lernkonto je Thema */
+.klist { display: flex; flex-direction: column; gap: 2px; }
+.krow { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 34px 96px; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 6px 4px; color: inherit; font: inherit; cursor: pointer; }
+.krow:hover, .krow:focus-visible { background: var(--raised); }
+.kname small { display: block; font-size: 12px; }
+.kname small .rec { color: #ff8a7d; font-weight: 600; }
+.kbar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.kbar i { display: block; height: 100%; border-radius: 4px; }
+.kval { text-align: right; font-variant-numeric: tabular-nums; }
+.klv { font-size: 12px; }
+.kbar i.lv-bad { background: #e06c5a; } .kbar i.lv-mid { background: #e0b252; } .kbar i.lv-good { background: #8bc34a; }
+.klv.lv-bad, .tile .lv-bad { color: #ff8a7d; } .klv.lv-mid, .tile .lv-mid { color: #e0b252; } .klv.lv-good, .tile .lv-good { color: #9ccc65; } .klv.lv-none { color: var(--dim); }
+.ktips { margin: 6px 0; padding-left: 20px; } .ktips li { margin: 4px 0; }
+@media (max-width: 600px) { .krow { grid-template-columns: minmax(0, 1fr) 70px 28px; } .klv { display: none; } }

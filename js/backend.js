@@ -11,6 +11,8 @@ import * as bots from "./bots.js";
 import * as trainer from "./trainer.js";
 import { Store } from "./store.js";
 import { whyLost, REASONS } from "./whylost.js";
+import * as konto from "./konto.js";
+import { LESSONS } from "./lessons.js";
 
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
@@ -329,9 +331,16 @@ export class Backend {
     }
     return { pv: out, plan: conv.plan(replay(moves), out) };
   }
-  async conv_review(moves, start) {
+  async conv_review(moves, start, cid = "") {
     if (!Number.isInteger(start) || start < 0 || start > moves.length) throw new Error("start");
-    return { mistakes: await conv.review(moves, start, bb => analysis.evaluate(this.engine, bb, 120000)) };
+    const mistakes = await conv.review(moves, start, bb => analysis.evaluate(this.engine, bb, 120000));
+    // Fuers Lernkonto merken (Thema "Gewinn verwerten"): welche Fehlerarten beim Verwerten passieren
+    if (cid) {
+      const id = uid();
+      await this.store.put("meta", "convrev|" + id, { ts: now(), cid: String(cid), tags: mistakes.filter(m => m.cls !== "inaccuracy").map(m => m.tag || "Ungenau").slice(0, 10) }, { sync: "convrev" });
+      this.bump();
+    }
+    return { mistakes };
   }
   async conv_result(cid, result, plies) {
     const r = this.store.get("conv", cid);
@@ -528,6 +537,46 @@ export class Backend {
       levels: bots.LEVELS.map(l => l.id) };
   }
 
+  // ---------- Lernkonto je Thema ----------
+  // Kleine Schnittstelle: sammelt die Belege fuer konto.account(). Fehlerthemen kommen heute aus weakness.game_themes;
+  // nach der gemeinsamen Erkennung (Phase C) wird nur dieser Teil umgestellt.
+  lernkontoDaten() {
+    const pid2 = pid => { const k = pid.lastIndexOf(":"); return [pid.slice(0, k), +pid.slice(k + 1)]; };
+    const themed = new Map(this.themed().map(([gid, t]) => [gid, t]));
+    const partien = this.gamesAll().filter(g => g.source === "chess.com" && themed.has(g.id)).sort((a, b) => a.end_time - b.end_time)
+      .map(g => ({ gid: g.id, t: g.end_time, opp: g.me_white ? g.black : g.white,
+        errors: themed.get(g.id).errors.filter(e => e.me).map(e => ({ ply: e.ply, themes: e.themes, loss: e.loss, attack: !!e.attack })) }));
+    const themesAt = (gid, ply) => { const t = themed.get(gid), e = t && t.errors.find(x => x.ply === ply); return e ? e.themes : []; };
+    const aufgaben = this.store.all("puzzle_log").filter(r => r.pid).sort((a, b) => a.ts - b.ts)
+      .map(r => ({ ts: r.ts, ok: !!r.ok, themes: themesAt(...pid2(r.pid)) }));
+    const tests = [];
+    for (const g of this.gamesAll()) if (g.tests) for (const x of g.tests) if (x.verdict === "pass" || x.verdict === "fail") tests.push({ ts: g.end_time, theme: x.theme, verdict: x.verdict });
+    let done = [];
+    try { done = JSON.parse(localStorage.getItem("lessonsDone") || "[]"); } catch { /* leer */ }
+    const lektionen = LESSONS.filter(L => done.includes(L.id) || this.store.meta("lesson|" + L.id))
+      .map(L => { const m = this.store.meta("lesson|" + L.id); return { id: L.id, title: L.title, ts: m ? m.ts : null, themes: L.weak.map(w => w === "collapse" ? "conv" : w) }; });
+    const gruende = [];
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r) gruende.push({ gid: k.slice(4), r: v.r });
+    const konvPartien = this.collapse_games().filter(c => c.peak >= collapse.WINNING).sort((a, b) => a.t - b.t)
+      .map(c => ({ gid: c.id, t: c.t, thrown: c.res < 1, ply: c.turn ? c.turn.ply : (c.first_ply || 0) }));
+    const fehler = [];
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("convrev|") && v && Array.isArray(v.tags)) fehler.push({ ts: v.ts, tags: v.tags });
+    return { partien, aufgaben, tests, lektionen, gruende, themen: weakness.THEMES, gruendeNamen: Object.fromEntries(REASONS),
+      konv: { partien: konvPartien, log: this.store.all("conv_log").sort((a, b) => a.ts - b.ts).map(r => ({ ts: r.ts, result: r.result })), fehler } };
+  }
+  // { themes: [{ id, name, tip, score, level, recurring, evidence, trend, ...Details }] } (Form mit der Startseite "Heute" abgestimmt)
+  lernkonto() {
+    const r = konto.account(this.lernkontoDaten());   // ohne Cache: Aufgaben und Uebungen aendern sich ohne bump()
+    r.open = this.openCount();
+    return r;
+  }
+  // Lektion erledigt: mit Datum merken (fuer Trainingsbloecke im Lernkonto), abgeglichen
+  async lesson_done(id) {
+    if (!LESSONS.some(L => L.id === id)) throw new Error("lesson");
+    if (!this.store.meta("lesson|" + id)) await this.store.put("meta", "lesson|" + id, { ts: now() }, { sync: "lesson" });
+    return { ok: true };
+  }
+
   // ---------- Allgemein ----------
   status() { return { deep_done: this.deepDone || null, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100 }; }
   games() {
@@ -588,6 +637,7 @@ export class Backend {
       case "games": return this.games();
       case "profile": return this.profile();
       case "why_stats": return this.why_stats();
+      case "konto": return this.lernkonto();
       case "conv": return this.conv_next(q.skip || "", q.id || "");
       case "tactics": return this.tactic_stats(q.tc || "");
       case "collapse": return this.collapse();
@@ -613,11 +663,12 @@ export class Backend {
       case "more": this.more(Math.max(1, Math.min(200, +d.n))); return this.status();
       case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null);
       case "conv_line": return this.conv_line(d.moves);
-      case "conv_review": return this.conv_review(d.moves, +d.start);
+      case "conv_review": return this.conv_review(d.moves, +d.start, d.id || "");
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
       case "rate": return this.rate(d.id, !!d.ok);
       case "why_reason": return this.why_reason(String(d.id), d.r ?? null);
       case "save": return this.save(d);
+      case "lesson_done": return this.lesson_done(String(d.id));
     }
     throw new Error("not found: " + p);
   }
