@@ -71,10 +71,10 @@ export class Backend {
     this.bot = new bots.Bot(this.botEngine);
     this.queue = []; this.current = null; this.progress = 0;
     this.sync_state = "idle"; this.sync_text = ""; this.conv_busy = false;
-    this._cache = {};
+    this._cache = {}; this._per = new Map();
     this.convSeed();
     this.work();
-    setTimeout(() => this.refreshTexts(), 3000);
+    setTimeout(() => this.warmUp(), 1500);
     this.loadOpenings(base);
     return this;
   }
@@ -258,7 +258,7 @@ export class Backend {
       try { a.moves[i].deep = await analysis.deepen(this.engine, bb, Move.from_uci(u), a.pos[i]); } catch (e) { console.error("Nachanalyse", gid, i, e); }
       this.progress = (k + 1) / rows.length;
     }
-    a.dv = analysis.DEEP_VERSION; a.xv = null;
+    a.dv = analysis.DEEP_VERSION; a.xv = null; this._per.delete(gid);
     await this.store.put("analysis", gid, a);
     this.deepDone = gid; this._cache = {};
     this.bump();
@@ -277,15 +277,43 @@ export class Backend {
         b.push(m);
       });
     } catch (e) { console.error("Erklärung", g.id, e); }
+    if (this._per) this._per.delete(g.id);   // Tags haben sich evtl. geaendert (Verspielt-Auswertung nutzt sie)
+    // lokal speichern (ohne Abgleich), damit es beim naechsten Start nicht wieder anfaellt
+    if (this.store && this.analysisOf(g.id) === a) this.store.put("analysis", g.id, a, { sync: null });
     return a;
   }
+  // Erklaerungen aller Partien im Hintergrund auf die aktuelle Regel-Version bringen.
+  // Leistung (Ruckeln beim Start): Eine Erklaerung kostet ~0,1 s Rechenzeit im Haupt-Thread. Deshalb
+  //  - Zug fuer Zug mit Pause dazwischen (die Oberflaeche bleibt bedienbar, statt pro Partie ~1-3 s zu haengen),
+  //  - neueste Partien zuerst,
+  //  - Ergebnis lokal speichern (ohne Abgleich): beim naechsten Start ist nichts mehr zu tun.
   async refreshTexts() {
+    const key = g => `${EXPLAIN_VERSION}:${g.me_white ? 1 : 0}`;
+    const todo = this.gamesAll().filter(g => { const a = this.analysisOf(g.id); return a && a.pos && a.moves && a.xv !== key(g); })
+      .sort((x, y) => (y.end_time || 0) - (x.end_time || 0));
     let n = 0;
-    for (const g of this.gamesAll()) {
+    for (const g of todo) {
       const a = this.analysisOf(g.id);
-      if (!a || a.xv === `${EXPLAIN_VERSION}:${g.me_white ? 1 : 0}`) continue;
-      this.fresh(g, a); n++;
-      await new Promise(r => setTimeout(r, 20));
+      if (!a || a.xv === key(g)) continue;          // inzwischen beim Oeffnen schon neu berechnet
+      const out = [], b = new Board();
+      let ok = true;
+      for (let i = 0; i < g.moves.length; i++) {
+        const r = a.moves[i], m = Move.from_uci(g.moves[i]);
+        if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1]) {
+          try { out.push([r, analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null)]); }
+          catch (e) { console.error("Erklärung", g.id, e); ok = false; break; }
+          await new Promise(res => setTimeout(res, 25));   // Oberflaeche zwischendurch arbeiten lassen
+          if (a.xv === key(g) || this.analysisOf(g.id) !== a) { ok = false; break; }
+        }
+        b.push(m);
+      }
+      if (!ok) continue;
+      for (const [r, [tag, text, tip]] of out) Object.assign(r, { tag, text, tip });
+      a.xv = key(g);
+      this._per.delete(g.id);
+      await this.store.put("analysis", g.id, a, { sync: null });
+      n++;
+      if (n % 10 === 0) this._cache = {};
     }
     if (n) this._cache = {};
   }
@@ -353,9 +381,35 @@ export class Backend {
     this.themed();
     const out = [];
     for (const g of this.withAnalysis()) {
-      try { out.push(collapse.one_game({ ...g, analysis: this.analysisOf(g.id) })); } catch (e) { console.error(e); }
+      const r = this.perGame(g, "col");
+      if (r) out.push(r);
     }
     return (this._cache.collapse = out);
+  }
+  // Ergebnis je Partie (Taktik-Ereignisse, Verspielt-Auswertung) im Speicher halten, solange sich die Analyse nicht aendert.
+  // Leistung: vorher wurde das bei jedem Leeren von _cache fuer alle Partien neu gerechnet (mehrere Sekunden Haenger).
+  perGame(g, kind) {
+    const a = this.analysisOf(g.id);
+    if (!a) return null;
+    let e = this._per.get(g.id);
+    if (!e || e.a !== a) { e = { a }; this._per.set(g.id, e); }
+    if (!(kind in e)) {
+      try { e[kind] = kind === "tac" ? tactics.game_events(g.moves, a) : collapse.one_game({ ...g, analysis: a }); }
+      catch (err) { console.error(err); e[kind] = null; }
+    }
+    return e[kind];
+  }
+  // Beim Start im Hintergrund vorrechnen (neueste Partien zuerst, mit Pausen), damit spaetere Anzeigen nichts mehr rechnen muessen.
+  // Danach die Erklaerungstexte (refreshTexts).
+  async warmUp() {
+    const pause = () => new Promise(r => setTimeout(r, 15));
+    for (const g of this.withAnalysis().sort((a, b) => b.end_time - a.end_time)) {
+      if (!this.store.get("games", g.id)) continue;
+      this.themesOf(g); await pause();
+      this.perGame(g, "tac"); await pause();
+      this.perGame(g, "col"); await pause();
+    }
+    await this.refreshTexts();
   }
   collapse() { const s = collapse.summarize(this.collapse_games()); s.open = this.openCount(); return s; }
   // Anteil verspielter Gewinnstellungen (du / Gegner), erst ab 10 Gewinnstellungen
@@ -367,7 +421,8 @@ export class Backend {
     if (!this._cache.tactics) {
       const out = [];
       for (const g of this.withAnalysis().sort((a, b) => b.end_time - a.end_time)) {
-        try { out.push([g.id, g.me_white, tactics.game_events(g.moves, this.analysisOf(g.id)), g.time_class]); } catch (e) { console.error(e); }
+        const ev = this.perGame(g, "tac");
+        if (ev) out.push([g.id, g.me_white, ev, g.time_class]);
       }
       this._cache.tactics = out;
     }
