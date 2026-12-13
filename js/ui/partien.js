@@ -40,10 +40,10 @@ const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
 // Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
-const TAB_OF = { review: "games", learn: "train", goal: "stand", weak: "stand", prog: "stand" };
+const TAB_OF = { review: "games", learn: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
   train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"]],
-  stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["prog", "Fortschritt"]],
+  stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
 };
 let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
 function openTrain() {
@@ -83,16 +83,17 @@ function setView(v) {
   if (v === "games") { blankBoard(); listPanel(); }
   if (v === "play") showPlay();
   if (v === "weak") { blankBoard(); loadProfile(); }
+  if (v === "open") { blankBoard(); openFam = null; loadOpenings(); }
   if (v === "train") { names(); evalBar(null); draw(); }
-  $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today");
-  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal" || v === "today");
+  $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today" || v === "open");
+  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today");
   if (v === "prog") loadProgress();
   if (v === "today") { blankBoard(); loadToday(); }
   if (v === "goal") { blankBoard(); loadGoal(); }
   if (v === "learn") { blankBoard(); lessonsPanel(); }
   if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
-  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -136,16 +137,17 @@ function reviewPanel() {
   const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
   let h = `<button type="button" class="quiet" id="back">← Alle Partien</button>
     <h2 style="margin-top:12px">${word} gegen ${esc(g.me_white ? g.black : g.white)}</h2>
-    <div class="dim">${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf chess.com ansehen</a>` : ""}</div>`;
+    <div class="dim">${g.eroeffnung && g.eroeffnung.eco ? esc(g.eroeffnung.eco) + " " : ""}${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf chess.com ansehen</a>` : ""}</div>`;
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
     const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
     h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>${graph(a.pos)}`;
   } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
+  h += bookLine(g);
   h += whyBox(g, true);
   h += `<div id="explain" aria-live="polite"></div>`;
   h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
-  h += moveList(g.sans, a && a.moves);
+  h += moveList(g.sans, a && a.moves, g.eroeffnung ? g.eroeffnung.book : 0);
   if (a) {
     const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
     h += `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${n(c, 0)}</td><td>${n(c, 1)}</td></tr>`).join("")}</table>`;
@@ -155,6 +157,7 @@ function reviewPanel() {
   $("#back").onclick = () => setView("games");
   $("#best").onclick = toggleBest;
   bindWhy(g, () => go(g.why.turn.ply));
+  if ($("#dev-go")) $("#dev-go").onclick = () => go(g.eroeffnung.dev.ply);
   bindMoves(go);
   if (a) {
     $("#err-prev").onclick = () => jumpError(-1);
@@ -197,11 +200,24 @@ function gameRating(acc, moves, white) {
   r -= GR_BLUNDER * Math.max(0, big - mine.length / 40);
   return Math.round(Math.max(100, Math.min(3000, r)) / 25) * 25;
 }
-function moveList(sans, info) {
+// Eroeffnung: wie lange im Buch, wer ist wann womit abgewichen
+function bookLine(g) {
+  const e = g.eroeffnung;
+  if (!e) return "";
+  const moves = Math.ceil(e.book / 2), d = e.dev;
+  let t = e.book ? `Im Eröffnungsbuch bis Zug ${moves}.` : "Gleich der erste Zug ist nicht im Eröffnungsbuch.";
+  if (d) t += ` Abweichung in Zug ${Math.floor((d.ply - 1) / 2) + 1}: ${d.mine ? "du" : "dein Gegner"} mit <b>${esc(d.san)}</b>${d.book.length ? `, im Buch steht ${d.book.map(esc).join(", ")}${d.more ? ` und ${d.more} weitere` : ""}` : ""}.`;
+  return `<p class="dim book-line">${t}${d ? ` <button type="button" class="quiet" id="dev-go">Zur Abweichung</button>` : ""}</p>`;
+}
+// book: so viele Halbzuege vom Anfang sind Buchzuege (Eroeffnungsliste). Sie zeigen das Buch-Zeichen statt der Zugklasse,
+// ausser die Analyse nennt den Zug einen Fehler. Zugklasse und Genauigkeit bleiben unveraendert.
+const BOOK_ICON = '<svg viewBox="0 0 24 24"><path d="M2 4c3-1 6.500-1 10 1.500C15.500 3 19 3 22 4v16c-3-1-6.500-1-10 1.500C8.500 19 5 19 2 20z"/></svg>';
+function moveList(sans, info, book = 0) {
   let h = '<div class="moves">';
   sans.forEach((s, i) => {
     if (i % 2 === 0) h += `<span>${i / 2 + 1}.</span>`;
-    h += `<button type="button" data-ply="${i + 1}">${info ? badge(info[i].cls) : ""}${s}</button>`;
+    const bk = i < book && !(info && BAD.includes(info[i].cls));
+    h += `<button type="button" data-ply="${i + 1}">${bk ? `<span class="badge book" title="Buchzug">${BOOK_ICON}</span>` : info ? badge(info[i].cls) : ""}${s}</button>`;
   });
   return h + "</div>";
 }

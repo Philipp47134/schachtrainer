@@ -296,3 +296,14 @@ h3.sub { font-size: 15px; margin: 16px 0 4px; }
 .klv.lv-bad, .tile .lv-bad { color: #ff8a7d; } .klv.lv-mid, .tile .lv-mid { color: #e0b252; } .klv.lv-good, .tile .lv-good { color: #9ccc65; } .klv.lv-none { color: var(--dim); }
 .ktips { margin: 6px 0; padding-left: 20px; } .ktips li { margin: 4px 0; }
 @media (max-width: 600px) { .krow { grid-template-columns: minmax(0, 1fr) 70px 28px; } .klv { display: none; } }
+/* Eröffnungen (Phase I) */
+.badge.book { background: #a2794f; }
+.book-line { margin: 6px 0 0; }
+.book-line button { padding: 2px 8px; font-size: 13px; margin-left: 4px; }
+table.otab tr.click { cursor: pointer; }
+table.otab tr.click:hover { background: var(--raised); }
+table.otab td:first-child { max-width: 220px; }
+.badge.book svg { width: 74%; height: 74%; }
+table.otab td:not(:first-child), table.otab th { white-space: nowrap; }
+table.otab th { white-space: normal; font-size: 12px; }
+@media (max-width: 600px) { table.otab .opt { display: none; } table.otab td, table.otab th { padding: 4px 3px; } }

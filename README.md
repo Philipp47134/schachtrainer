@@ -7,3 +7,4 @@ Abgleich zwischen Geräten über Supabase. URL und Schlüssel werden in der App 
 Einstellungen eingetragen und nur im Browser gespeichert. Die Tabelle legt `supabase-setup.sql` an.
 
 Engine: Stockfish 19 lite (stockfish.js, GPLv3, siehe lib/stockfish-LICENSE.txt). Figuren: Lichess-Sätze.
+Eröffnungsnamen und Buchzüge: Lichess „chess-openings“ (CC0, siehe lib/eroeffnungen-LICENSE.txt).
