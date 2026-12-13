@@ -186,9 +186,10 @@ function bindWhy(g, jump) {
   if ($("#why-go") && jump) $("#why-go").onclick = jump;
 }
 // Game Rating (Schaetzung): Spielstaerke in dieser einen Partie, aus Genauigkeit + groben Fehlern.
-// Stuetzpunkte Genauigkeit -> Rating sind vorlaeufig; sobald ~20 Paare aus chess.com Game Review da sind, hier anpassen.
-const GR_POINTS = [[40, 100], [50, 250], [60, 500], [70, 850], [80, 1300], [85, 1600], [90, 1950], [95, 2400], [98, 2750], [100, 3000]];
-const GR_BLUNDER = 60; // Abzug je grobem Patzer ueber 1 pro 40 eigene Zuege
+// Vorlaeufig aus 14 Werten chess.com Game Review (7 Partien, 13.12.): Rating ~ 35 x Genauigkeit - 1570 (mittlere Abweichung 184,
+// vorher 304). Patzer verbesserten die Schaetzung nicht, daher kein Abzug. Mit ~20 Werten neu rechnen: tests/werkzeuge/gamerating-kalibrieren.mjs
+const GR_POINTS = [[45, 100], [50, 180], [60, 530], [70, 880], [80, 1230], [90, 1580], [95, 1755], [98, 1860], [100, 2000]];
+const GR_BLUNDER = 0; // Abzug je grobem Patzer ueber 1 pro 40 eigene Zuege (aus den Daten: kein Effekt)
 function gameRating(acc, moves, white) {
   if (acc == null || !moves) return null;
   const mine = moves.filter((m, i) => (i % 2 === 0) === white);
