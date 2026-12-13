@@ -1,6 +1,6 @@
 # Phase H: Strategische Stellungsanalyse
 
-Neue Datei `js/strategie.js` (reine Brett-Logik) und neue Befunde in `js/explain.js` (Gruppe 4,5: hinter allen Material-, Matt- und Remis-Befunden, vor den bisherigen unbelegten Stellungsbefunden). EXPLAIN_VERSION 9, sw.js v30.
+Neue Datei `js/strategie.js` (reine Brett-Logik) und neue Befunde in `js/explain.js` (Gruppe 4,5: hinter allen Material-, Matt- und Remis-Befunden, vor den bisherigen unbelegten Stellungsbefunden). EXPLAIN_VERSION 9, strategie.js im Service Worker.
 
 ## Was erkannt wird
 | Bereich | Befund | Merkmal am Ende der Widerlegung |
