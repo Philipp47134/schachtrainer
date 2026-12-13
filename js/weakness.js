@@ -147,7 +147,8 @@ export function profile(rows, tests) {
 }
 
 export function weights(prof) {
-  const w = { king: 1.0, diag: 1.0, fork: 1.0, hang: 0.4 };
+  // Fallen (Drohung des Bots) und Chancen (eigene Taktik, F10); Chancen etwas seltener
+  const w = { king: 1.0, diag: 1.0, fork: 1.0, hang: 0.4, threat: 0.6, pin: 0.8, free: 0.6, myfork: 0.6, mypin: 0.6, mymate: 0.6 };
   for (const t of prof.themes) if (t.id in w) {
     const s = t.tests, total = s.pass + s.fail;
     w[t.id] += Math.min(1.5, t.me) + (total >= 3 ? s.fail / total : 0);

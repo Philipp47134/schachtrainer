@@ -1,11 +1,16 @@
 // Trainer-Bot (Port von trainer.py): Fallen zu den Schwaechen, menschliche Denkzeit, Vormerken.
 import { Move, NULL } from "./pc.js";
 import { MATE, gain, is_recapture, win } from "./analysis.js";
-import { fork_targets, is_long_diagonal } from "./motive.js";
-import { trapVerdict, TRAP_MISSED } from "./regeln.js";
+import { fork_targets, is_long_diagonal, line_tactic } from "./motive.js";
+import { trapVerdict, chanceVerdict, TRAP_MISSED } from "./regeln.js";
 import { style } from "./bots.js";
 
 const BAIT_COST = 0.10, BAIT_RATE = 0.85, HANG_RATE = 0.2, PREMOVE_BLIND = 0.35;
+// F10: Chancen-Tests (der Bot laesst eine eigene Taktik zu: freies Material, Gabel, Fesselung/Spiess, Matt).
+// Seltener als Fallen, weil der Bot dafuer bewusst etwas hergibt. Kosten fuer den Bot 12-45 % Gewinnchance,
+// die Taktik muss eindeutig sein (bester Zug mindestens CHANCE_UNIQUE vor dem zweitbesten).
+export const CHANCE_THEMES = ["free", "myfork", "mypin", "mymate"];
+const CHANCE_RATE = 0.12, CHANCE_MIN = 0.12, CHANCE_MAX = 0.45, CHANCE_UNIQUE = 0.12;
 const W = info => win(info.score);
 const uniform = (a, b) => a + Math.random() * (b - a);
 const lognorm = (mu, sigma) => { const u = 1 - Math.random(), v = Math.random(); return Math.exp(mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)); };
@@ -23,14 +28,50 @@ export function threats(after) {
     if ((wins || mate) && is_long_diagonal(n, m)) out.push(["diag", m]);
     else if (wins) out.push(["hang", m]);
     if (fork_targets(n, m).length) out.push(["fork", m]);
+    if (wins) out.push(["threat", m]);                                   // Drohung: Figur wird angegriffen und faellt
+    if (line_tactic(n, m)) out.push(["pin", m]);                         // Fesselung oder Spiess (Gewinn prueft find_bait)
   }
   return out;
+}
+// Art der eigenen Taktik des Spielers mit Zug u in Stellung a -> Thema | null
+export function chanceTheme(a, u, mate) {
+  if (mate !== null && mate > 0 && mate <= 3) return "mymate";
+  if (a.is_capture(u) && gain(a, u) >= 2) return "free";
+  if (fork_targets(a, u).length) return "myfork";
+  if (line_tactic(a, u)) return "mypin";
+  return null;
+}
+export async function find_chance(engine, b, weights) {
+  const want = CHANCE_THEMES.filter(t => weights[t] !== undefined);
+  if (!want.length) return null;
+  const infos = await engine.analyse(b.fen(), [], { depth: 10 }, 16);
+  const top = W(infos[0]), options = [];
+  for (const info of infos) {
+    const w = W(info), cost = top - w;
+    if (cost < CHANCE_MIN || cost > CHANCE_MAX) continue;
+    const move = Move.from_uci(info.pv[0]);
+    if (move.promotion || style(b, move) <= -30) continue;
+    const after = b.copy(false); after.push(move);
+    if (after.is_game_over()) continue;
+    const r = await engine.analyse(after.fen(), [], { depth: 10 }, 2);
+    if (!r[0] || !r[0].pv.length) continue;
+    const best = W(r[0]), second = r[1] ? W(r[1]) : 0;
+    if (best - second < CHANCE_UNIQUE) continue;
+    const u = Move.from_uci(r[0].pv[0]), theme = chanceTheme(after, u, r[0].mate);
+    if (!theme || !want.includes(theme)) continue;
+    options.push([weights[theme] * uniform(0.6, 1.4), theme, u, move, best]);
+    if (options.length >= 3) break;
+  }
+  if (!options.length) return null;
+  options.sort((a, b) => b[0] - a[0]);
+  const [, theme, u, move, best] = options[0];
+  return [move, { theme, uci: u.uci(), win: Math.round(best * 1000) / 1000, kind: "chance" }];
 }
 
 async function find_bait(engine, b, weights) {
   const infos = await engine.analyse(b.fen(), [], { depth: 10 }, 16);
   const top = W(infos[0]), options = [];
-  if (Math.random() > HANG_RATE) weights = Object.fromEntries(Object.entries(weights).filter(([t]) => t !== "hang"));
+  if (Math.random() > HANG_RATE) weights = Object.fromEntries(Object.entries(weights).filter(([t]) => t !== "hang" && t !== "threat"));
   for (const info of infos) {
     const w = W(info);
     if (top - w > BAIT_COST || !(1 - w >= 0.2 && 1 - w <= 0.95)) continue;
@@ -58,6 +99,8 @@ async function find_bait(engine, b, weights) {
 // Aufgabenpruefung der Falle: Urteil in regeln.trapVerdict (getestet in tests/regeln-unit.mjs)
 export async function judge(engine, b, test) {
   const best = W((await engine.analyse(b.fen(), [], { depth: 11 }, 1))[0]);
+  // Chance: b ist die Stellung nach dem Zug des Spielers (Bot am Zug). Hat er die Taktik genutzt?
+  if (test.kind === "chance") return chanceVerdict(+test.win, 1 - best);
   let threat = null;
   if (+test.win - (1 - best) >= TRAP_MISSED) {
     const m = Move.from_uci(test.uci);
@@ -135,9 +178,14 @@ export async function turn(bot, b, level, clock = null, weights = null, test = n
   } else think = await think_time(engine, b, clock);
   if (weights && !pre && test) {
     verdict = await judge(engine, b, test);
-    if (verdict === "fail") move = Move.from_uci(test.uci);
+    // Falle uebersehen: Bot bestraft sofort. Chance verpasst: test.uci ist DEIN Zug, Bot spielt normal weiter
+    if (verdict === "fail" && test.kind !== "chance") move = Move.from_uci(test.uci);
   }
   if (!move && hidden && (!clock || clock.left > 20)) { move = await bot.hidden(b); used = !!move; }
+  if (weights && !move && !test && Math.random() < CHANCE_RATE && (!clock || clock.left > 30)) {
+    const found = await find_chance(engine, b, weights);
+    if (found) [move, fresh] = found;
+  }
   if (weights && !move && Math.random() < BAIT_RATE && (!clock || clock.left > 30)) {
     const found = await find_bait(engine, b, weights);
     if (found) [move, fresh] = found;

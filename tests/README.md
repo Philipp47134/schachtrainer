@@ -12,6 +12,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Aufgaben (F7/F8):** `node tests/aufgaben-unit.mjs` prüft die Aufgabenprüfung mit einer Suche (MultiPV) und mehrzügige Aufgaben (`regeln.puzzleContinues`), mit einer Engine-Attrappe.
 
+**Bot-Tests (F10):** `node tests/bottests-unit.mjs` prüft die neuen Bot-Themen: Fallen (Drohung, Fesselung) und Chancen für dich (Figur gratis, Gabel, Fesselung, Matt) inkl. Urteil `chanceVerdict`. Bei verpasster Chance spielt der Bot normal weiter.
+
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
 **Phase C (gemeinsame Erkennungslogik):** `node tests/bereiche-unit.mjs` prüft `js/regeln.js` (Definitionen) und `js/motive.js` (Motive) sowie Analyse, Schwächenprofil, „Warum verloren?“, Verspielte Gewinne, Konvertieren und Aufgabenprüfung. Ergebnis: `ergebnis-phase-c.md`.
