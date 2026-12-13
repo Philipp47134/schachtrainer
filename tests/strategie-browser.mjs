@@ -82,6 +82,20 @@ async function run(viewport, name) {
     ok(pz && pz.themes.includes("Dauerhafte Schwächen zugelassen"), `${name}: Üben öffnet Aufgabe zum Thema ${pz && JSON.stringify(pz.themes)}`);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-aufgabe.png`) });
   }
+  // H10: Verdopplung / Plan der besten Variante in der Partieanalyse (nur wenn die Daten so einen Fall enthalten)
+  const h10 = await page.evaluate(() => {
+    for (const g of BACKEND.gamesAll()) { const a = BACKEND.analysisOf(g.id); if (!a) continue;
+      for (let i = 0; i < a.moves.length; i++) { const r = a.moves[i]; if (r && (r.tag === "Verdopplung zugelassen" || /mit dem Plan/.test(r.text || ""))) return { id: g.id, ply: i + 1, tag: r.tag }; } }
+    return null;
+  });
+  if (h10) {
+    await page.evaluate(([id, ply]) => openGame(id, ply), [h10.id, h10.ply]);
+    await page.waitForFunction(() => view === "review" && review && review.analysis, null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+    const rt = await page.textContent("#panel");
+    ok(/Verdopplung zugelassen|mit dem Plan/.test(rt), `${name}: Partieanalyse zeigt H10 (${h10.tag}, Halbzug ${h10.ply})`);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-h10.png`) });
+  } else console.log(`${name}: kein H10-Fall in diesen Partien`);
   ok(!errors.length, `${name}: keine Fehler in der Konsole ${errors.slice(0, 3).join(" | ")}`);
   await ctx.close();
 }
