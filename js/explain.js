@@ -7,10 +7,11 @@ import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
 import { phase } from "./regeln.js";
 import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser } from "./endgame.js";
+import { strategicFindings, tagOf as stratTag, textOf as stratText } from "./strategie.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
 
-export const EXPLAIN_VERSION = 8;
+export const EXPLAIN_VERSION = 9;   // 9: Phase H (strategische Befunde)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 export const FALLBACK_TAG = "Bessere Fortsetzung verpasst";
@@ -533,6 +534,20 @@ export const TIPS = {
       : c.cls === "mistake" ? "Ein deutlicher Fehler. Spiel die Engine-Antwort am Brett nach und such die Drohung, die du übersehen hast."
       : "Kein grober Fehler, aber ein Schritt in die falsche Richtung. Achte auf die aktivste Fortsetzung, nicht nur auf die sichere."],
 };
+// Phase H: strategische Befunde. Der Tipp nennt den Plan (was man selbst tun sollte und was der Gegner vorhat).
+Object.assign(TIPS, {
+  "Isolierter Bauer": [c => "Ein isolierter Bauer braucht Figuren als Schutz. Vermeide Bauernzüge und Tausche, die ihn entstehen lassen, wenn der Gegner ihn danach angreifen kann.", c => "Gegen einen isolierten Bauern blockiert man das Feld davor (am besten mit einem Springer) und greift ihn mit Türmen an. Gib dem Gegner diesen Plan nicht."],
+  "Doppelbauer": [c => "Doppelbauern sind schwach, wenn sie isoliert sind oder auf einer offenen Linie angegriffen werden. Prüf vor dem Abtausch, wie du zurückschlägst."],
+  "Rückständiger Bauer": [c => "Ein rückständiger Bauer kann nicht mehr vorrücken und das Feld davor wird zum Ziel. Zieh Nachbarbauern nicht vorschnell an ihm vorbei."],
+  "Vorposten für den Gegner": [c => "Bevor du einen Bauern vorschiebst, frag dich: Welche Felder kann er danach nie mehr decken? Ein gegnerischer Springer auf so einem Feld bleibt für immer.", c => "Ein Vorposten ist ein Feld, das kein Bauer mehr angreifen kann. Tausch die Figur dort ab oder verhindere, dass sie hinkommt."],
+  "Schlechter Läufer": [c => "Stell deine Bauern auf die Farbe, die dein Läufer nicht braucht. Sonst sperrt er sich selbst ein.", c => "Ein schlechter Läufer gehört getauscht oder vor die eigene Bauernkette. Tausch nicht den guten Läufer ab und behalte den schlechten."],
+  "Offene Linie abgegeben": [c => "Offene Linien gehören den Türmen. Besetze sie zuerst oder stell einen Turm dagegen, bevor der Gegner sie nimmt."],
+  "Turm auf der 2. Reihe zugelassen": [c => "Ein Turm auf der eigenen zweiten Reihe greift Bauern von der Seite an. Halte die offene Linie davor zu oder besetze sie selbst."],
+  "Zentrum aufgegeben": [c => "Gib das Zentrum nicht kampflos auf. Wenn deine Mittelbauern verschwinden, brauchst du Figuren oder Bauernhebel, die die gegnerischen Zentrumsbauern angreifen."],
+  "Königsangriff vorbereitet": [c => "Zähle die gegnerischen Figuren, die auf deinen König zielen. Sind es drei oder mehr, geht die Verteidigung vor jedem eigenen Plan."],
+  "Offene Linie vor dem König": [c => "Öffne keine Linie vor deinem eigenen König, solange der Gegner Dame und Türme hat. Kommt ein Turm darauf, stell einen eigenen dagegen."],
+  "Figur passiv": [c => "Frag bei jedem Plan: Welche meiner Figuren ist am schlechtesten? Bring sie auf ein Feld, auf dem sie mehr Felder kontrolliert.", c => "Eine Figur mit nur einem sicheren Feld spielt nicht mit. Zieh sie nicht dorthin, wo sie eingesperrt werden kann."],
+});
 const POS_TIP = c => "Spiel die bessere Variante einmal am Brett nach und frag dich, was sie anders macht.";
 export function tipFor(tag, ctx, key) {
   const arr = TIPS[tag] || (/Matt/.test(tag) ? TIPS[/verpasst|übersehen/.test(tag) ? "Matt verpasst" : "Matt zugelassen"] : null);
@@ -999,6 +1014,24 @@ function collect(b, m, p, q, cls, own, deep) {
   const big = cls === "blunder" || cls === "miss";
   grp = 5;
   const RP = (tag, why, o = {}) => R(tag, big ? `${why.replace(/\.?$/, ".")} Unsicher: Für einen so großen Fehler erklärt das vermutlich nicht alles, die Engine-Antwort zeigt den Rest` : why, { label: "Antwort", sure: !big, ...o });
+  // Phase H: strategische Befunde mit Beleg aus beiden Engine-Varianten (js/strategie.js): gleiches Material am Ende,
+  // Merkmal dauerhaft in der Widerlegung, nicht in der besten Variante, vorher nicht vorhanden, vom Gegner genutzt.
+  // Gruppe 4.5: vor den unbelegten Stellungsbefunden (5), hinter allem Material.
+  grp = 4.5;
+  // Nur bei Fehlern bis 20 % (mistake): Ein Patzer hat fast immer eine konkrete Ursache, die Struktur erklaert ihn nicht.
+  if (cls === "mistake" && bestOk && p.mate === null && q.mate === null && Math.abs(diff) < 1) {
+    const SF = strategicFindings(g0, me, [m.uci(), ...rawQ], rawP);
+    const w = own ? { dein: "dein", deine: "deine", deinen: "deinen", deinem: "deinem", eigener: "eigener" }
+      : { dein: `der ${me ? "weiße" : "schwarze"}`, deine: `die ${me ? "weißen" : "schwarzen"}`, deinen: `den ${me ? "weißen" : "schwarzen"}`, deinem: `dem ${me ? "weißen" : "schwarzen"}`, eigener: me ? "weißer" : "schwarzer" };
+    Object.assign(w, { san, bestSan, opp, Opp });
+    const seen = new Set();
+    for (const x of SF) {
+      const tag = stratTag(x);
+      if (seen.has(tag)) continue;
+      seen.add(tag);
+      RP(tag, stratText(x, w), { refute: line_de(after, rawQ, Math.max(x.plyA - 1, 1)), label: "Variante", ev: { proof: true, strat: x.area } });
+    }
+  }
   // 4. Stellungsfehler
   const ph = phase(b);
   if (q.pv && q.pv.length) {
