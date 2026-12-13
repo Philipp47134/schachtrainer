@@ -1046,11 +1046,8 @@ function trainPanel(msg = "") {
 // ---------- Lektionen: kurze Erklärung, dann Übung auf dem Brett ----------
 let lesson = null, lessonCat = "open";
 const lessonsDone = () => { try { return JSON.parse(localStorage.getItem("lessonsDone") || "[]"); } catch { return []; } };
-// Deine größten Lücken aus dem Schwächenprofil (Fehler pro Partie über dem Gegnerschnitt)
-function weakTop() {
-  if (!profile || !profile.themes) return [];
-  return profile.themes.filter(t => t.count && t.me > t.opp).sort((a, b) => (b.me - b.opp) - (a.me - a.opp)).slice(0, 4).map(t => t.id);
-}
+// Deine größten Lücken (gleiche Regel wie beim Elo-Ziel, berechnet in backend.profile mit regeln.gaps)
+function weakTop() { return profile && profile.weak ? profile.weak : []; }
 async function lessonsPanel() {
   lesson = null;
   $("main").classList.add("noboard");

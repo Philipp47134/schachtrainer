@@ -6,6 +6,7 @@ import { EXPLAIN_VERSION, motive } from "./explain.js";
 import * as weakness from "./weakness.js";
 import * as tactics from "./tactics.js";
 import * as collapse from "./collapse.js";
+import * as regeln from "./regeln.js";
 import * as conv from "./conv.js";
 import * as bots from "./bots.js";
 import * as trainer from "./trainer.js";
@@ -241,6 +242,10 @@ export class Backend {
     const rows = this.themed().filter(r => r[2] === "chess.com").map(([i, t]) => [i, t]);
     const tests = weakness.collect_tests(this.gamesAll().filter(g => g.tests).map(g => g.tests));
     const p = weakness.profile(rows, tests);
+    // Luecken fuer die Lektions-Empfehlung: dieselbe Regel wie beim Elo-Ziel (regeln.gaps), Vergleich = eigene Gegner
+    const cr = this.collapseRates();
+    p.weak = regeln.gaps(p.themes.map(t => ({ id: t.id, me: t.me, ref: t.opp })), 4);
+    if (regeln.collapseGap(cr.thrown, cr.opp_thrown)) p.weak.push("collapse");
     p.due = this.store.all("puzzles").filter(r => r.due <= now()).length;
     p.open = this.openCount();
     return p;
@@ -263,6 +268,11 @@ export class Backend {
     return (this._cache.collapse = out);
   }
   collapse() { const s = collapse.summarize(this.collapse_games()); s.open = this.openCount(); return s; }
+  // Anteil verspielter Gewinnstellungen (du / Gegner), erst ab 10 Gewinnstellungen
+  collapseRates() {
+    const col = collapse.summarize(this.collapse_games());
+    return { thrown: col.winning >= 10 ? col.thrown / col.winning : null, opp_thrown: col.opp_winning >= 10 ? col.opp_thrown / col.opp_winning : null };
+  }
   tactic_stats(tc = "") {
     if (!this._cache.tactics) {
       const out = [];
@@ -366,7 +376,7 @@ export class Backend {
     } else {
       for (const [gid, th] of this.themed()) for (const e of th.errors) {
         const pid = `${gid}:${e.ply}`;
-        if (!e.me || pid === skip || !(0.25 <= e.before) || (theme && !e.themes.includes(theme))) continue;
+        if (!e.me || pid === skip || !(regeln.PUZZLE_MIN_BEFORE <= e.before) || (theme && !e.themes.includes(theme))) continue;
         if (!seen.has(pid)) fresh.push([e.loss * (e.themes.some(x => !weakness.CONTEXT.has(x)) ? 1.5 : 0.5) * Math.random(), pid]);
         else if (seen.get(pid) <= t) due.push([seen.get(pid), pid]);
       }
@@ -387,13 +397,13 @@ export class Backend {
     const avoid = !ids.some(t => FIND_THEMES.has(t));
     const loss = m[i].loss || 0, pos = a.pos[i];
     const chance = analysis.win(pos.cp * (i % 2 === 0 ? 1 : -1));
-    const limit = avoid ? (loss >= 0.20 ? 0.20 : weakness.BAD) : 0.04;
+    const limit = regeln.puzzleLimit(avoid, loss);
     return { avoid, limit, id: pid, game: gid, ply: i + 1, moves: g.moves.slice(0, i), color: i % 2 ? "b" : "w",
       played: m[i].san, played_uci: m[i].uci, best: m[i].best, best_san: m[i].best_san, line: m[i].line, text: m[i].text || "",
       themes: names.map(n => n[0]), hint: names.length ? names[0][1] : "Prüfe zuerst alle Schachs, dann alle Schlagzüge, dann alle Drohungen.",
       opponent: g.me_white ? g.black : g.white, chance: Math.round(chance * 1000) / 1000 };
   }
-  async attempt(b, uci, best, limit = 0.04, played = null) {
+  async attempt(b, uci, best, limit = regeln.PUZZLE_FIND_LIMIT, played = null) {
     const ev = bb => analysis.evaluate(this.engine, bb);
     if (uci === best) {
       b.push_uci(uci);
@@ -403,10 +413,10 @@ export class Backend {
     const sign = b.turn ? 1 : -1;
     const before = (await ev(b)).cp;
     b.push_uci(uci);
-    if (b.is_checkmate()) return { ok: true };
+    if (b.is_checkmate()) return { ok: regeln.attemptOk({ uci, best, mate: true }) };
     const after = await ev(b);
     const drop = analysis.win(before * sign) - analysis.win(after.cp * sign);
-    const out = { ok: uci !== played && drop < limit };
+    const out = { ok: regeln.attemptOk({ uci, best, played, drop, limit }) };
     if (out.ok) out.pv = (after.pv || []).slice(0, IDEA_PLIES);
     if (!out.ok && after.pv && after.pv.length) {
       const r = Move.from_uci(after.pv[0]);
@@ -468,7 +478,7 @@ export class Backend {
     const count = (g, me) => {
       const c = { all: 0, big: 0 };
       for (const e of ids.get(g.id).errors) if (!!e.me === me) {
-        c.all++; if (e.loss >= 0.2) c.big++;
+        c.all++; if (e.loss >= regeln.BLUNDER) c.big++;
         for (const t of e.themes) c[t] = (c[t] || 0) + 1;
       }
       const a = this.analysisOf(g.id);
@@ -512,10 +522,10 @@ export class Backend {
     const half = Math.floor(recent.length / 2), last10 = me.slice(-10);
     const themes = Object.entries(weakness.THEMES).map(([id, [name, tip]]) => {
       const m = avg(me, id) || 0, b = bench ? bench.v[id] : null, l = avg(last10, id) || 0;
-      return { id, name, tip, me: m, bench: b, last10: l, gap: b == null ? m : m - b, older: half >= 5 ? avg(me.slice(0, half), id) : null,
+      return { id, name, tip, me: m, bench: b, last10: l, gap: regeln.gapOf({ me: m, ref: b }), older: half >= 5 ? avg(me.slice(0, half), id) : null,
         newer: half >= 5 ? avg(me.slice(half), id) : null, context: weakness.CONTEXT.has(id) };
     }).sort((a, b) => b.gap - a.gap);
-    const focus = themes.filter(t => t.me >= 0.15 && t.gap >= 0.08).slice(0, 3).map(t => t.id);
+    const focus = regeln.gaps(themes.map(t => ({ id: t.id, me: t.me, ref: t.bench })), 3);
     // Heute erledigt (Tagesbeginn in lokaler Zeit)
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
     const today = d0.getTime() / 1000, pidThemes = pid => {
@@ -530,12 +540,12 @@ export class Backend {
     }
     done.bot = this.gamesAll().filter(g => g.source === "bot" && g.end_time >= today && (g.me_white ? g.black_elo : g.white_elo) >= target - 100).length;
     done.conv = this.store.all("conv_log").filter(r => r.ts >= today).length;
-    const col = collapse.summarize(this.collapse_games());
+    const col = this.collapseRates();
     return { target, tc: tcs.length > 1 ? "all" : tcs[0], current, peak, month: month ? myElo(month) : null,
       ratings: rated.map(g => [g.end_time, myElo(g)]), games: recent.length, open: this.openCount(),
       me: { all: avg(me, "all"), big: avg(me, "big"), acc: avg(me, "acc"), last10: avg(last10, "all") },
       bench: bench && { n: bench.n, lo: Math.round(bench.lo), hi: Math.round(bench.hi), how: bench.how, all: bench.v.all, big: bench.v.big, acc: bench.v.acc },
-      themes, focus, done, thrown: col.winning >= 10 ? col.thrown / col.winning : null, opp_thrown: col.opp_winning >= 10 ? col.opp_thrown / col.opp_winning : null,
+      themes, focus, done, thrown: col.thrown, opp_thrown: col.opp_thrown, collapse_gap: regeln.collapseGap(col.thrown, col.opp_thrown),
       levels: bots.LEVELS.map(l => l.id) };
   }
 
@@ -581,12 +591,12 @@ export class Backend {
     const themesOf = pid => { const k = pid.lastIndexOf(":"), th = themed.get(pid.slice(0, k)), e = th && th.errors.find(x => x.ply === +pid.slice(k + 1)); return e ? e.themes : []; };
     const seen = new Map(this.store.all("puzzles").map(r => [r.id, r.due]));
     // Fällig: gespeicherte Aufgaben mit Termin bis jetzt, die es noch gibt (Partie ausgewertet)
-    const due = [...seen].filter(([pid, d]) => d <= t && themed.has(pid.slice(0, pid.lastIndexOf(":")))).length;
+    const dueIds = new Set([...seen].filter(([pid, d]) => d <= t && themed.has(pid.slice(0, pid.lastIndexOf(":")))).map(([pid]) => pid));
     // Verfügbare Aufgaben je Thema (neu oder fällig), wie next_puzzle sie auswählt
     const avail = {};
     let availAll = 0;
     for (const [gid, th] of themed) for (const e of th.errors) {
-      if (!e.me || !(0.25 <= e.before)) continue;
+      if (!e.me || !(regeln.PUZZLE_MIN_BEFORE <= e.before)) continue;
       const pid = `${gid}:${e.ply}`;
       if (seen.has(pid) && seen.get(pid) > t) continue;
       availAll++;
@@ -594,10 +604,11 @@ export class Backend {
     }
     const log = this.store.all("puzzle_log").filter(r => r.pid), before = new Set(log.filter(r => r.ts < day).map(r => r.pid));
     const done = { puzzles: 0, ok: 0, by: {}, bot: 0, conv: 0, lessons: [] };
-    let reps = 0;
+    // Wiederholungen heute: Aufgaben, die vor heute schon dran waren (jede nur einmal; wieder fällig = noch offen)
+    const repIds = new Set();
     for (const r of log) if (r.ts >= day) {
       done.puzzles++; if (r.ok) done.ok++;
-      if (before.has(r.pid)) reps++;
+      if (before.has(r.pid)) repIds.add(r.pid);
       for (const x of themesOf(r.pid)) done.by[x] = (done.by[x] || 0) + 1;
     }
     done.bot = this.gamesAll().filter(g => g.source === "bot" && g.end_time >= day).length;
@@ -606,7 +617,7 @@ export class Backend {
     target = Math.max(400, Math.min(3000, Math.round(+target || 1000)));
     const lv = bots.LEVELS.map(l => l.id).filter(l => l <= 1200).reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a, 800);
     const konto = this.lernkonto();
-    return { target, ...heute.plan({ konto, due, reps, avail, availAll, done, level: lv, open: konto.open,
+    return { target, ...heute.plan({ konto, due: dueIds.size, reps: [...repIds].filter(pid => !dueIds.has(pid)).length, avail, availAll, done, level: lv, open: konto.open,
       lessons: LESSONS.map(L => ({ id: L.id, title: L.title, weak: L.weak, steps: L.steps.length })),
       lessonsDone: [...new Set([...lessonsDone, ...LESSONS.filter(L => this.store.meta("lesson|" + L.id)).map(L => L.id)])] }) };
   }

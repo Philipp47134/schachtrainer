@@ -6,6 +6,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
+**Phase C (gemeinsame Erkennungslogik):** `node tests/bereiche-unit.mjs` prüft `js/regeln.js` (Definitionen) und `js/motive.js` (Motive) sowie Analyse, Schwächenprofil, „Warum verloren?“, Verspielte Gewinne, Konvertieren und Aufgabenprüfung. Ergebnis: `ergebnis-phase-c.md`.
+
 Alle Tests laufen mit Node (ab v18), ohne Installation und ohne Engine:
 
 ```
