@@ -83,6 +83,24 @@ async function run(viewport, name) {
   await page.click("#tab-games");
   const lst = await page.textContent("#panel");
   ok(/Game|Defense|Opening|Gambit|Attack/.test(lst), `${name}: Partienliste mit Eröffnungsnamen`);
+  // I7: Lernkonto zaehlt Fehler je Eroeffnung, Heute hat den Punkt "Eroeffnung ueben"
+  const k = await page.evaluate(() => BACKEND.call("konto"));
+  const kop = k.themes.find(t => t.id === "opening");
+  const jeN = st.jeEroeffnung.filter(o => o.errs).length;
+  ok(kop && Array.isArray(kop.openings) && kop.openings.length === Math.min(8, jeN), `${name}: Lernkonto-Thema Eröffnung mit ${kop && kop.openings ? kop.openings.length : 0} Eröffnungen (Statistik: ${jeN})`);
+  if (kop && kop.openings && kop.openings.length) {
+    await page.evaluate(() => { weakSub = "konto"; kontoTheme = "opening"; setView("weak"); });
+    await page.waitForSelector("table.kopen", { timeout: 20000 });
+    const kt = await page.textContent("#panel");
+    const o0 = kop.openings[0];
+    ok(/Fehler je Eröffnung/.test(kt) && kt.includes(o0.family) && kt.includes(`${o0.errs} in ${o0.games}`), `${name}: Tabelle Fehler je Eröffnung (${o0.family}: ${o0.errs} in ${o0.games})`);
+    if (SHOTS) { await page.$eval("table.kopen", t => t.scrollIntoView()); await page.screenshot({ path: path.join(SHOTS, `${name}-lernkonto.png`) }); }
+    await page.click("#k-open"); await page.waitForSelector("#panel h2");
+    ok(await page.evaluate(() => view === "open"), `${name}: Knopf führt zur Eröffnungsstatistik`);
+  }
+  const td = await page.evaluate(() => BACKEND.call("today?target=1000"));
+  const opItem = td.items.find(i => i.kind === "opening");
+  ok(!st.typical.some(t => t.puzzle) || !!opItem, `${name}: Heute: ${opItem ? opItem.text : "kein wiederholter Eröffnungsfehler mit Aufgabe"}`);
   ok(!(await page.$("#errbox")) && !errors.length, `${name}: keine Fehler (${errors.join(" | ").slice(0, 300)})`);
   await ctx.close();
   return st;

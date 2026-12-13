@@ -107,6 +107,7 @@ function kontoDetail(t) {
     <div class="tiles"><div class="tile"><span>Beherrschung</span><b>${t.score ?? "–"}</b><span class="${cls}">${lv}</span></div><div class="tile"><span>Belege</span><b>${t.evidence}</b><span>Fehler, Aufgaben, Tests</span></div></div>
     ${kind}${trend}
     <div class="weak"><h3>Tipps aus deinen eigenen Partien</h3>${tips ? `<ul class="ktips">${tips}</ul>` : ""}<p class="dim">${esc(t.tip)}</p></div>
+    ${opTable(t.openings)}
     <div class="weak"><h3>Verlauf</h3><p class="dim">Beherrschung aus Partien, je 10 Partien zusammengefasst.</p>${t.history.length >= 2 ? chart([{ color: "#e0b252", pts: t.history }], { yMin: 0, yMax: 100, label: "Verlauf der Beherrschung" }) : '<p class="dim">Ab 15 ausgewerteten Partien gibt es hier einen Verlauf.</p>'}</div>
     <div class="weak"><h3>Wirkt dein Training?</h3>${blocks}</div>
     <div class="weak"><h3>Woher die Zahl kommt</h3><table><tr><th>Quelle</th><th>Stand</th><th>Wert</th></tr>${src.join("")}</table></div>`;
@@ -115,6 +116,16 @@ function kontoDetail(t) {
   document.querySelectorAll("#panel [data-lesson]").forEach(b => b.onclick = () => { setView("learn"); openLesson(b.dataset.lesson); });
   document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   document.querySelectorAll("#panel [data-ex]").forEach(b => b.onclick = () => openGame(b.dataset.ex, +b.dataset.at));
+  if ($("#k-open")) $("#k-open").onclick = () => setView("open");
+}
+// I7: eigene Eroeffnungsfehler je Eroeffnung (nur beim Thema "Fehler in der Eroeffnung")
+function opTable(list) {
+  if (!list || !list.length) return "";
+  const rows = list.map(o => `<tr><td>${esc(o.family)}</td><td>${o.color === "w" ? "Weiß" : "Schwarz"}</td><td>${o.errs} in ${o.games}</td>
+    <td>${num(o.perGame, 1)}</td><td>${o.repeated ? `${o.repeated}×` : "–"}</td></tr>`).join("");
+  return `<div class="weak"><h3>Fehler je Eröffnung</h3><p class="dim">Deine Fehler bis Zug 12 in ausgewerteten chess.com-Partien (ohne Bullet). „Wiederholt“: wie viele Fehler du in dieser Eröffnung mindestens zweimal gleich gemacht hast.</p>
+    <table class="kopen"><tr><th>Eröffnung</th><th>Farbe</th><th>Fehler in Partien</th><th>je Partie</th><th>Wiederholt</th></tr>${rows}</table>
+    <div class="actions"><button type="button" class="quiet" id="k-open">Zur Eröffnungsstatistik</button></div></div>`;
 }
 
 

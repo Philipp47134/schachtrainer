@@ -743,14 +743,21 @@ export class Backend {
     r.open = this.openCount();
     // Eroeffnung (I7): wiederholte Fehler in deinen Eroeffnungen als erster Tipp beim Thema "Fehler in der Eroeffnung"
     const op = this.openingErrors()[0], th = op && r.themes.find(t => t.id === "opening");
+    // Fehler je Eroeffnung (I7) fuer die Tabelle im Lernkonto
+    const thO = r.themes.find(t => t.id === "opening");
+    if (thO) { const s = this.openingStats(); if (s && s.jeEroeffnung) thO.openings = s.jeEroeffnung.slice(0, 8); }
     if (th) (th.tips = th.tips || []).unshift({ text: `In ${op.family} (${op.color === "w" ? "Weiß" : "Schwarz"}) spielst du in Zug ${op.moveNo} immer wieder ${op.san} (${op.n}×)${op.best ? `, besser ist ${op.best}` : ""}.`, gid: op.game, ply: op.ply });
     return r;
   }
   // Wiederholte Eroeffnungsfehler mit Aufgabe (aus der Eroeffnungsstatistik, Phase I), wichtigster zuerst
-  openingErrors() {
+  openingStats() {
     let s;
-    try { s = this.openings(""); } catch (e) { console.error("Eröffnungen", e); return []; }
-    if (!s || s.loading || !s.typical) return [];
+    try { s = this.openings(""); } catch (e) { console.error("Eröffnungen", e); return null; }
+    return !s || s.loading ? null : s;
+  }
+  openingErrors() {
+    const s = this.openingStats();
+    if (!s || !s.typical) return [];
     return s.typical.filter(x => x.puzzle).map(x => ({ family: x.family, color: x.color, n: x.n, moveNo: x.moveNo, san: x.san, best: x.best, puzzle: x.puzzle, game: x.game, ply: x.ply }));
   }
   // ---------- Startseite "Heute" ----------
