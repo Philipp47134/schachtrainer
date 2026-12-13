@@ -4,6 +4,12 @@
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, file, rank, square, attacksOn, attackersOn } from "./pc.js";
 
 export const VAL = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9, [KING]: 0 };
+// Materialbilanz aus Sicht von color (in Bauerneinheiten)
+export function material(b, color) {
+  let m = 0;
+  for (const [, p] of b.piece_map()) m += p.color === color ? VAL[p.type] : -VAL[p.type];
+  return m;
+}
 // Wert fuer Vergleiche (Koenig hoeher als alles)
 export const val = t => t === KING ? 100 : VAL[t];
 const um = m => typeof m === "string" ? Move.from_uci(m) : m;

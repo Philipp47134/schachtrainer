@@ -48,6 +48,7 @@ function showError(msg, where) {
 addEventListener("error", e => showError(e.message || String(e.error), e.filename ? e.filename.split("/").pop() + ":" + e.lineno : ""));
 addEventListener("unhandledrejection", e => showError(e.reason && e.reason.message || String(e.reason), ""));
 
+export const UI_FILES = ["js/ui/brett.js", "js/ui/partien.js", "js/ui/spielen.js", "js/ui/schwaechen.js", "js/ui/ueben.js", "js/ui/stand.js", "app.js"];
 async function start() {
   Sync.takeLink();
   const backend = await new Backend().init(new URL("../", import.meta.url).href);
@@ -72,9 +73,8 @@ async function start() {
 
   window.syncPanel = el => syncPanel(el, sync, backend);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  const s = document.createElement("script");
-  s.src = "app.js";
-  document.body.append(s);
+  // Oberfläche: normale Skripte in fester Reihenfolge (async = false), app.js zuletzt
+  for (const src of UI_FILES) { const s = document.createElement("script"); s.src = src; s.async = false; document.body.append(s); }
 }
 
 // kleine ZIP-Leser: gespeicherte und komprimierte (deflate) Eintraege
