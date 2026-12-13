@@ -1,7 +1,12 @@
 // Abgleich zwischen Geraeten ueber Supabase (REST, ohne Bibliothek).
 // URL und Schluessel stehen nur im Browser (localStorage), nie im Code.
 const LS = localStorage;
-const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince"];
+// Einstellungen, die mit den anderen Geraeten abgeglichen werden (main.js nutzt dieselbe Liste)
+export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone"];
+// Listen, die nicht ueberschrieben, sondern vereinigt werden (sonst geht auf einem Geraet Erledigtes verloren)
+const UNION_KEYS = ["lessonsDone"];
+const parseList = s => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+export function unionList(a, b) { const out = parseList(a); for (const x of parseList(b)) if (!out.includes(x)) out.push(x); return out; }
 
 export class Sync {
   constructor(backend) {
@@ -50,10 +55,10 @@ export class Sync {
       const d = await this.auth("signup", { email, password });
       if (d.access_token) { this.keep(d); } else await this.login(email, password);
     } else this.keep(await this.auth("token?grant_type=password", { email, password }));
-    LS.removeItem("syncSince");
+    LS.removeItem("syncSince"); LS.removeItem("syncSinceN");
     this.soon(0);
   }
-  logout() { LS.removeItem("syncSession"); LS.removeItem("syncSince"); this.state = "off"; this.text = ""; }
+  logout() { LS.removeItem("syncSession"); LS.removeItem("syncSince"); LS.removeItem("syncSinceN"); this.state = "off"; this.text = ""; }
   async token() {
     let s = this.session();
     if (!s) return null;
@@ -117,14 +122,20 @@ export class Sync {
     }
     return n;
   }
+  // Abholen nach updated_at. Der Server setzt updated_at = now() je Transaktion, d. h. viele Zeilen koennen denselben
+  // Zeitstempel haben. Darum "gte" und die Zeilen mit genau diesem Zeitstempel, die schon verarbeitet sind, per offset ueberspringen
+  // (sonst gehen Zeilen an der 500er-Grenze verloren).
   async pull() {
-    let since = LS.getItem("syncSince") || "1970-01-01T00:00:00Z", n = 0;
+    let since = LS.getItem("syncSince") || "1970-01-01T00:00:00Z", skip = +(LS.getItem("syncSinceN") || 0), n = 0;
     for (;;) {
-      const rows = await this.rest("GET", `?select=kind,id,data,updated_at&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.asc&limit=500`);
-      for (const r of rows) { if (await this.merge(r.kind, r.id, r.data)) n++; since = r.updated_at; }
+      const rows = await this.rest("GET", `?select=kind,id,data,updated_at&updated_at=gte.${encodeURIComponent(since)}&order=updated_at.asc,kind.asc,id.asc&limit=500&offset=${skip}`);
+      for (const r of rows) {
+        if (await this.merge(r.kind, r.id, r.data)) n++;
+        if (r.updated_at === since) skip++; else { since = r.updated_at; skip = 1; }
+      }
+      LS.setItem("syncSince", since); LS.setItem("syncSinceN", skip);
       if (rows.length < 500) break;
     }
-    LS.setItem("syncSince", since);
     if (n) this.b.bump();
     return n;
   }
@@ -149,10 +160,20 @@ export class Sync {
       }
       case "why": { const o = st.meta("why|" + id); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("meta", "why|" + id, d, { sync: null }); return true; }
       case "settings": {
-        if ((d.ts || 0) <= +(LS.getItem("settingsTs") || 0)) return false;
-        for (const [k, v] of Object.entries(d.v || {})) LS.setItem(k, v);
-        LS.setItem("settingsTs", d.ts);
-        return true;
+        const v = d.v || {}, mine = {};
+        for (const k of UNION_KEYS) mine[k] = LS.getItem(k);
+        const newer = (d.ts || 0) > +(LS.getItem("settingsTs") || 0);
+        if (newer) { for (const [k, x] of Object.entries(v)) LS.setItem(k, x); LS.setItem("settingsTs", d.ts); }
+        // Listen immer vereinigen; hatte dieses Geraet etwas, das am Server fehlt, wieder hochschicken
+        let more = false;
+        for (const k of UNION_KEYS) {
+          if (mine[k] === null && v[k] === undefined) continue;
+          const u = unionList(mine[k], v[k]), s = JSON.stringify(u);
+          if (s !== LS.getItem(k)) LS.setItem(k, s);
+          if (u.length > parseList(v[k]).length) more = true;
+        }
+        if (more) this.settingsChanged();
+        return newer;
       }
     }
     return false;

@@ -3,9 +3,28 @@
 export const TABLES = ["games", "analysis", "puzzles", "puzzle_log", "conv", "conv_log", "meta", "outbox"];
 export const SYNCED = new Set(["analysis", "puzzles", "puzzle_log", "conv", "conv_log", "botgames", "settings"]);
 
+// Schreibfehler (z. B. Speicher voll) nicht verschlucken: in der Konsole melden und an Store.onError weitergeben
+// (main.js zeigt sie im roten Fehlerkasten). Die Rueckgabe bleibt ein Promise, das immer erfuellt wird (true = gespeichert).
+function done(tx, what) {
+  return new Promise(res => {
+    tx.oncomplete = () => res(true);
+    const fail = () => { if (!fail.seen) { fail.seen = true; Store.report(tx.error || tx._err, what); } res(false); };
+    tx.onerror = fail; tx.onabort = fail;
+  });
+}
 function req(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 
 export class Store {
+  static onError = null;
+  static report(e, what) {
+    const msg = `Speichern fehlgeschlagen (${what}): ${e && (e.name === "QuotaExceededError" ? "Speicher voll" : e.message || e.name) || "unbekannt"}`;
+    console.error(msg, e);
+    if (Store.onError) try { Store.onError(msg); } catch { /* Anzeige darf nicht stoeren */ }
+  }
+  // Transaktion anlegen; schlaegt schon das fehl (z. B. Datenbank geschlossen), wird das gemeldet statt geworfen
+  _tx(stores, what) {
+    try { return this.db.transaction(stores, "readwrite"); } catch (e) { Store.report(e, what); return null; }
+  }
   static async open(name = "schachtrainer") {
     const s = new Store();
     s.db = await new Promise((res, rej) => {
@@ -32,22 +51,32 @@ export class Store {
     const stores = [t];
     const ob = sync && !fromRemote ? `${sync}|${k}` : null;
     if (ob) { stores.push("outbox"); this.m.outbox.set(ob, 1); }
-    const tx = this.db.transaction(stores, "readwrite");
-    tx.objectStore(t).put(v, k);
-    if (ob) tx.objectStore("outbox").put(1, ob);
+    const tx = this._tx(stores, t);
+    if (!tx) return Promise.resolve(false);
+    const p = done(tx, t);
+    try {
+      tx.objectStore(t).put(v, k);
+      if (ob) tx.objectStore("outbox").put(1, ob);
+    } catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
     if (ob) this.listeners.forEach(f => f());
-    return new Promise(res => { tx.oncomplete = res; tx.onerror = res; });
+    return p;
   }
   putMany(t, rows) {   // [[k, v]] ohne Abgleich (z. B. chess.com-Partien)
-    const tx = this.db.transaction(t, "readwrite"), os = tx.objectStore(t);
-    for (const [k, v] of rows) { this.m[t].set(k, v); os.put(v, k); }
-    return new Promise(res => { tx.oncomplete = res; tx.onerror = res; });
+    for (const [k, v] of rows) this.m[t].set(k, v);
+    const tx = this._tx(t, t);
+    if (!tx) return Promise.resolve(false);
+    const p = done(tx, t);
+    try { const os = tx.objectStore(t); for (const [k, v] of rows) os.put(v, k); }
+    catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
+    return p;
   }
   del(t, k) {
     this.m[t].delete(k);
-    const tx = this.db.transaction(t, "readwrite");
-    tx.objectStore(t).delete(k);
-    return new Promise(res => { tx.oncomplete = res; tx.onerror = res; });
+    const tx = this._tx(t, t);
+    if (!tx) return Promise.resolve(false);
+    const p = done(tx, t);
+    try { tx.objectStore(t).delete(k); } catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
+    return p;
   }
   meta(k, d = null) { return this.m.meta.has(k) ? this.m.meta.get(k) : d; }
   setMeta(k, v) { return this.put("meta", k, v, { sync: null }); }

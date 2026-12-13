@@ -1,6 +1,7 @@
 // Startet den Trainer im Browser: Speicher, Stockfish, Abgleich, danach die Oberflaeche (app.js).
 import { Backend, userName } from "./backend.js";
-import { Sync } from "./sync.js";
+import { Sync, SETTING_KEYS as SYNC_KEYS } from "./sync.js";
+import { Store } from "./store.js";
 import { Board, Move } from "./pc.js";
 import { LESSONS, CATS } from "./lessons.js";
 
@@ -35,7 +36,7 @@ window.lessonPos = (fen, uci) => {
     legal: b.legal_moves().map(m => m.uci()), mate: b.is_checkmate(), stalemate: b.is_stalemate() };
 };
 
-const SETTING_KEYS = new Set(["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone"]);
+const SETTING_KEYS = new Set(SYNC_KEYS);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // Fehler sichtbar machen (roter Kasten unten), damit man sie per Screenshot melden kann
@@ -52,6 +53,8 @@ async function start() {
   const backend = await new Backend().init(new URL("../", import.meta.url).href);
   window.CUSTOM_PIECES = backend.store.meta("customPieces");
   if (localStorage.getItem("pieceSet") === "neo") localStorage.setItem("pieceSet", window.CUSTOM_PIECES ? "custom" : "cardinal");
+  Store.onError = msg => showError(msg, "");
+  backend.engine.onTrouble = msg => showError(msg, "");
   const sync = new Sync(backend);
   window.BACKEND = backend;
   window.SYNC = sync;
