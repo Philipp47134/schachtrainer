@@ -4,6 +4,8 @@ Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-pha
 
 Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lernkonto, js/heute.js).
 
+**Phase F (Endspiel):** `node tests/endgame-unit.mjs` prüft `js/endgame.js` und die Endspiel-Befunde an Lehrbuchstellungen (`endspiel-faelle.json`, Engine-Daten `endspiel-stellungen.json`, neu erzeugen: `node tests/werkzeuge/endspiel-stellungen.mjs`). Game Rating kalibrieren, sobald Paare da sind: `node tests/werkzeuge/gamerating-kalibrieren.mjs`. Ergebnis: `ergebnis-phase-f.md`.
+
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
 **Phase C (gemeinsame Erkennungslogik):** `node tests/bereiche-unit.mjs` prüft `js/regeln.js` (Definitionen) und `js/motive.js` (Motive) sowie Analyse, Schwächenprofil, „Warum verloren?“, Verspielte Gewinne, Konvertieren und Aufgabenprüfung. Ergebnis: `ergebnis-phase-c.md`.

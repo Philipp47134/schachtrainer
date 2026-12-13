@@ -11,7 +11,8 @@
 // decide() waehlt daraus eine Hauptursache und hoechstens zwei Nebenursachen. Reine Logik ohne Brett.
 
 // Stellungsbefunde, die als Nebenursache taugen (eigenstaendig, nicht nur Beschreibung der Widerlegung)
-const SIDE_POS = new Set(["Königsangriff zugelassen", "Königsstellung geschwächt", "Rochade verschenkt", "Rochade verpasst", "Dame zu früh", "Entwicklung vernachlässigt"]);
+const SIDE_POS = new Set(["Königsangriff zugelassen", "Königsstellung geschwächt", "Rochade verschenkt", "Rochade verpasst", "Dame zu früh", "Entwicklung vernachlässigt",
+  "Opposition verloren", "Falsche Abwicklung", "Turm vor den Freibauern"]);
 // Stellungsbefunde, die beschreiben, wie der Gegner einen Verlust einleitet (nur neben einer reinen Materialbilanz sinnvoll)
 const SIDE_HOW = new Set(["Tempo hergegeben", "Gegner wird aktiv", "Freibauer unterschätzt"]);
 const MATERIAL = new Set(["lost", "won"]);
