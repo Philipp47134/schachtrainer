@@ -8,7 +8,8 @@ const CP_MIN = 500, CP_MAX = 1000, MAT_MIN = -3, MAT_MAX = 1, MATE_MIN = 5, ATTA
 const FAST = { nodes: 3000 }, PRE = { nodes: 150000 }, CHECK = { nodes: 600000 };
 const WEIGHT = { [KNIGHT]: 2, [BISHOP]: 2, [ROOK]: 3, [QUEEN]: 5 };
 
-export function material(b, color) { let m = 0; for (const [, p] of b.piece_map()) m += p.color === color ? VAL[p.type] : -VAL[p.type]; return m; }
+import { material } from "./motive.js";
+export { material };
 
 export function attack(b, winner) {
   const loser = !winner, ks = b.king(loser);

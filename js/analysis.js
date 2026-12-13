@@ -2,8 +2,8 @@
 import { Board, Move, STARTFEN, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
 import { explain, explainFull, explainText } from "./explain.js";
-import { VAL, see, fork_targets, is_sac } from "./motive.js";
-export { VAL, see, fork_targets };
+import { VAL, see, fork_targets, is_sac, material } from "./motive.js";
+export { VAL, see, fork_targets, material };
 export { explain, explainFull, explainText };
 export { MATE };
 
@@ -35,11 +35,6 @@ export function best_capture_gain(b) {
 }
 export function is_recapture(prev, last, m) {
   return prev.is_capture(last) && m.to_square === last.to_square;
-}
-export function material(b, color) {
-  let m = 0;
-  for (const [, p] of b.piece_map()) m += p.color === color ? VAL[p.type] : -VAL[p.type];
-  return m;
 }
 
 // --- Deutsche Notation ---

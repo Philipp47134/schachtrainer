@@ -1,0 +1,290 @@
+"use strict";
+// Zustand, Reiter-Umschaltung, Partienliste, Partieanalyse, bester Zug.
+// Normales Skript (kein Modul): alle Dateien unter js/ui/ und app.js teilen sich die globalen Namen.
+// Ladereihenfolge steht in js/main.js (UI_FILES).
+// ---------- Zustand ----------
+let view = "games", games = [], levels = [], review = null, ply = 0, showBest = false;
+let filter = { tc: "", res: "" }, shown = 60;
+let play = null, setup = { level: 800, color: "w", time: "", trainer: true };
+// Versteckte Fehler: etwa jede n-te Partie baut der Bot einmal einen Fehler mit Taktik-Haken ein (0 = aus)
+const HIDDEN = [[0, "Aus"], [8, "Selten"], [6, "Ab und zu"], [4, "Öfter"]];
+setup.hidden = +(localStorage.getItem("hiddenRate") ?? 6);
+setup.premove = localStorage.getItem("premove") !== "0";
+setup.botPremove = localStorage.getItem("botPremove") !== "0";
+let puzzle = null, trainTheme = "", profile = null, collapseData = null, weakSub = "", whyStats = null, konto = null, kontoTheme = "";
+const TIMES = [["", "Ohne"], ["60+0", "1 Min"], ["180+0", "3 Min"], ["180+2", "3 + 2"], ["300+0", "5 Min"], ["600+0", "10 Min"], ["900+10", "15 + 10"], ["1800+0", "30 Min"]];
+const THEME = { king: "Angriff auf deinen König", diag: "Weite Diagonale", fork: "Gabel", hang: "Angegriffene Figur" };
+const OFFLINE = "Der Trainer reagiert nicht. Lade die Seite neu.";
+const onMove = u => view === "learn" ? lessonMove(u) : view === "train" ? (trainMode === "conv" ? convMove(u) : solve(u)) : board.pre ? setPremove(u) : playMove(u);
+const num = (v, d = 1) => v.toFixed(d).replace(".", ",");
+let lastStatus = {};
+
+function names(top, bottom) {
+  const h = p => p ? `<b>${esc(p[0])}</b>${p[1] ? `<span>${p[1]}</span>` : ""}${p[2] ? `<span class="clock" data-clock="${p[2]}"></span>` : ""}` : "";
+  $("#p-top").innerHTML = h(top);
+  $("#p-bottom").innerHTML = h(bottom);
+  showMaterial();
+}
+function evalBar(p) {
+  const bar = $("#evalbar");
+  bar.classList.toggle("off", !p);
+  if (!p) return;
+  bar.classList.toggle("flip", board.flip);
+  const w = winPct(p.cp), up = p.cp >= 0, n = $("#evalnum");
+  bar.style.setProperty("--w", w + "%");
+  n.textContent = p.mate != null ? "M" + Math.abs(p.mate) : Math.abs(p.cp) >= 9999 ? "#" : (Math.abs(p.cp) / 100).toFixed(1).replace(".", ",");
+  n.classList.toggle("top", up === board.flip);
+  n.classList.toggle("onDark", !up);
+}
+const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp))));
+const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
+
+// Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
+const TAB_OF = { review: "games", learn: "train", goal: "stand", weak: "stand", prog: "stand" };
+const SUBNAV = {
+  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"]],
+  stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["prog", "Fortschritt"]],
+};
+let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
+function openTrain() {
+  trainTheme = "";
+  if (trainMode !== "conv") return openPuzzle();
+  if (cv && !cv.over) { setView("train"); convPanel(); } else openConv();
+}
+function subnav() {
+  const tab = TAB_OF[view] || view, el = $("#subnav"), items = SUBNAV[tab];
+  el.hidden = !items;
+  if (!items) { el.innerHTML = ""; return; }
+  const cur = tab === "train" ? (view === "learn" ? "learn" : trainMode) : view;
+  el.innerHTML = items.map(([k, t]) => `<button type="button" data-sub="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
+  el.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => {
+    const k = b.dataset.sub;
+    if (k === "learn") return setView("learn");
+    if (k === "tasks" || k === "conv") {
+      if (view === "train" && k === trainMode) return;
+      trainTheme = "";
+      if (k === "conv") { trainMode = "conv"; return openTrain(); }
+      return openPuzzle();
+    }
+    if (k === "weak") weakSub = "";
+    setView(k);
+  });
+}
+// Brett in Grundstellung, ohne Namen und Bewertung (für Ansichten ohne Partie)
+function blankBoard() { board.fen = START; board.flip = false; names(); evalBar(null); draw(); }
+function setView(v) {
+  view = v; idea = null;
+  const tab = TAB_OF[v] || v;
+  for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
+  if (v === "learn" || v === "train") localStorage.setItem("lastPractice", lastPractice = v);
+  if (tab === "stand") localStorage.setItem("lastStand", lastStand = v);
+  subnav();
+  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
+  if (v === "games") { blankBoard(); listPanel(); }
+  if (v === "play") showPlay();
+  if (v === "weak") { blankBoard(); loadProfile(); }
+  if (v === "train") { names(); evalBar(null); draw(); }
+  $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today");
+  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal" || v === "today");
+  if (v === "prog") loadProgress();
+  if (v === "today") { blankBoard(); loadToday(); }
+  if (v === "goal") { blankBoard(); loadGoal(); }
+  if (v === "learn") { blankBoard(); lessonsPanel(); }
+  if (v === "set") { blankBoard(); settingsPanel(); }
+  $("#controls").classList.toggle("play", v !== "review" && v !== "play");
+  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+}
+
+// ---------- Partienliste ----------
+async function loadGames() { games = await api("games"); if (view === "games") listPanel(); }
+function listPanel() {
+  const f = games.filter(g => (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res));
+  const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
+  const top = $("#panel").scrollTop;
+  $("#panel").innerHTML = `<h2>${f.length} Partien</h2>
+    <div class="filters"><select id="f-tc" aria-label="Spielart">${opt("", "Alle Spielarten", filter.tc)}${Object.entries(TC).map(([k, t]) => opt(k, t, filter.tc)).join("")}</select>
+    <select id="f-res" aria-label="Ergebnis">${opt("", "Alle Ergebnisse", filter.res)}${opt("win", "Gewonnen", filter.res)}${opt("loss", "Verloren", filter.res)}${opt("draw", "Remis", filter.res)}</select></div>
+    ${f.slice(0, shown).map(g => {
+      const [opp, elo, acc] = g.me_white ? [g.black, g.black_elo, g.aw] : [g.white, g.white_elo, g.ab];
+      const o = outcomeOf(g), d = new Date(g.end_time * 1000);
+      return `<button type="button" class="row" data-id="${esc(g.id)}"><i class="${o}" title="${{ win: "Gewonnen", loss: "Verloren", draw: "Remis" }[o]}"></i>
+        <span>${esc(opp)} ${elo ? `<span class="dim">${elo}</span>` : ""}<small>${TC[g.time_class] || esc(g.time_class)}, ${d.toLocaleDateString("de-AT", { day: "numeric", month: "short" })}${g.opening ? ", " + esc(g.opening) : ""}</small></span>
+        <span class="acc">${acc != null ? acc.toFixed(1).replace(".", ",") + " %" : '<span class="dim">offen</span>'}</span></button>`;
+    }).join("")}
+    ${f.length > shown ? '<div class="actions"><button type="button" id="more">Mehr anzeigen</button></div>' : ""}
+    ${!games.length ? '<p class="dim">Deine Partien werden gerade geladen.</p>' : !f.length ? '<p class="dim">Keine Partie passt zu diesem Filter.</p>' : ""}`;
+  $("#panel").scrollTop = top;
+  $("#f-tc").onchange = e => { filter.tc = e.target.value; shown = 60; listPanel(); };
+  $("#f-res").onchange = e => { filter.res = e.target.value; shown = 60; listPanel(); };
+  if ($("#more")) $("#more").onclick = () => { shown += 100; listPanel(); };
+  document.querySelectorAll(".row").forEach(b => b.onclick = () => openGame(b.dataset.id));
+}
+
+// ---------- Analyse ----------
+async function openGame(id, at = 0) {
+  review = await api("game?id=" + encodeURIComponent(id));
+  setView("review");
+  board.flip = !review.me_white;
+  ply = 0; showBest = false; review.bestAt = {};
+  reviewPanel();
+  go(at);
+  poll();
+}
+function reviewPanel() {
+  const g = review, a = g.analysis;
+  const word = { win: "Gewonnen", loss: "Verloren", draw: "Remis" }[outcomeOf(g)];
+  const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
+  let h = `<button type="button" class="quiet" id="back">← Alle Partien</button>
+    <h2 style="margin-top:12px">${word} gegen ${esc(g.me_white ? g.black : g.white)}</h2>
+    <div class="dim">${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf chess.com ansehen</a>` : ""}</div>`;
+  if (a) {
+    const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
+    const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
+    h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>${graph(a.pos)}`;
+  } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
+  h += whyBox(g, true);
+  h += `<div id="explain" aria-live="polite"></div>`;
+  h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
+  h += moveList(g.sans, a && a.moves);
+  if (a) {
+    const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
+    h += `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${n(c, 0)}</td><td>${n(c, 1)}</td></tr>`).join("")}</table>`;
+  }
+  $("#panel").innerHTML = h;
+  $("#panel").scrollTop = 0;
+  $("#back").onclick = () => setView("games");
+  $("#best").onclick = toggleBest;
+  bindWhy(g, () => go(g.why.turn.ply));
+  bindMoves(go);
+  if (a) {
+    $("#err-prev").onclick = () => jumpError(-1);
+    $("#err-next").onclick = () => jumpError(1);
+    $("#graph").onclick = e => { const r = $("#graph").getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * g.moves.length)); };
+  }
+}
+// "Warum verloren?" (Regeln in js/whylost.js) + optionale eigene Gruende fuer den Wendepunkt
+const WHY_REASONS = [["seen", "Übersehen"], ["time", "Zeitnot"], ["plan", "Plan fehlte"], ["logic", "Nicht logisch für mich"], ["calc", "Rechenfehler"]];
+function whyBox(g, jump) {
+  const w = g && g.why;
+  if (!w) return "";
+  return `<div class="why" id="why"><h3>Warum verloren?</h3><ul>${w.points.map(p => `<li>${p}</li>`).join("")}</ul>${w.tip ? `<p class="dim">Tipp: ${esc(w.tip)}</p>` : ""}
+    ${w.turn ? `<div class="whyr"><span class="dim">Dein Grund für ${esc(w.turn.san)} (freiwillig):</span>${WHY_REASONS.map(([k, n]) => `<button type="button" class="chip" data-why="${k}" aria-pressed="${g.why_reason === k}">${n}</button>`).join("")}</div>
+    ${jump ? `<div class="actions" style="margin:8px 0 0"><button type="button" id="why-go">Zum Wendepunkt</button></div>` : ""}` : ""}</div>`;
+}
+function bindWhy(g, jump) {
+  document.querySelectorAll("[data-why]").forEach(b => b.onclick = async () => {
+    const r = g.why_reason === b.dataset.why ? null : b.dataset.why;
+    g.why_reason = r;
+    document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-pressed", x.dataset.why === r));
+    try { await api("why_reason", { id: g.id, r }); } catch { /* bleibt lokal sichtbar */ }
+  });
+  if ($("#why-go") && jump) $("#why-go").onclick = jump;
+}
+// Game Rating (Schaetzung): Spielstaerke in dieser einen Partie, aus Genauigkeit + groben Fehlern.
+// Stuetzpunkte Genauigkeit -> Rating sind vorlaeufig; sobald ~20 Paare aus chess.com Game Review da sind, hier anpassen.
+const GR_POINTS = [[40, 100], [50, 250], [60, 500], [70, 850], [80, 1300], [85, 1600], [90, 1950], [95, 2400], [98, 2750], [100, 3000]];
+const GR_BLUNDER = 60; // Abzug je grobem Patzer ueber 1 pro 40 eigene Zuege
+function gameRating(acc, moves, white) {
+  if (acc == null || !moves) return null;
+  const mine = moves.filter((m, i) => (i % 2 === 0) === white);
+  if (mine.length < 5) return null;
+  let r = GR_POINTS[0][1];
+  for (let i = 1; i < GR_POINTS.length; i++) {
+    const [a0, r0] = GR_POINTS[i - 1], [a1, r1] = GR_POINTS[i];
+    if (acc >= a0) r = acc >= a1 ? r1 : r0 + (acc - a0) / (a1 - a0) * (r1 - r0);
+  }
+  const big = mine.filter(m => m.cls === "blunder" || m.cls === "miss").length;
+  r -= GR_BLUNDER * Math.max(0, big - mine.length / 40);
+  return Math.round(Math.max(100, Math.min(3000, r)) / 25) * 25;
+}
+function moveList(sans, info) {
+  let h = '<div class="moves">';
+  sans.forEach((s, i) => {
+    if (i % 2 === 0) h += `<span>${i / 2 + 1}.</span>`;
+    h += `<button type="button" data-ply="${i + 1}">${info ? badge(info[i].cls) : ""}${s}</button>`;
+  });
+  return h + "</div>";
+}
+function bindMoves(fn) { document.querySelectorAll(".moves button").forEach(b => b.onclick = () => fn(+b.dataset.ply)); }
+function markMove(n) {
+  document.querySelectorAll(".moves button").forEach(b => b.classList.toggle("on", +b.dataset.ply === n));
+  const on = $(".moves .on"), box = $(".moves");
+  if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2;
+  else if (box) box.scrollTop = 0;
+}
+function graph(pos) {
+  const n = pos.length - 1, x = i => i / n * 500, y = p => 100 - winPct(p.cp);
+  const pts = pos.map((p, i) => `${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(" ");
+  const col = { miss: "#d9584c", mistake: "#cf7426", blunder: "#e04a44", great: "#6ea0d4", brilliant: "#22b8b1" };
+  const dots = review.analysis.moves.map((m, i) => col[m.cls] && (i % 2 === 0) === !!review.me_white
+    ? `<line x1="${x(i + 1)}" x2="${x(i + 1)}" y1="${y(pos[i + 1])}" y2="${y(pos[i + 1])}" stroke="${col[m.cls]}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : "").join("");
+  return `<svg id="graph" viewBox="0 0 500 100" preserveAspectRatio="none" role="img" aria-label="Bewertungsverlauf, oben ist Weiß besser"><polygon points="0,100 ${pts} 500,100" fill="#e6e2d6"/><line x1="0" x2="500" y1="50" y2="50" stroke="#8a969e" vector-effect="non-scaling-stroke"/>${dots}<line id="cursor" y1="0" y2="100" stroke="#e0a94a" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function jumpError(dir) {
+  const mine = review.me_white ? 0 : 1, m = review.analysis.moves;
+  for (let i = ply - 1 + dir; i >= 0 && i < m.length; i += dir)
+    if (i % 2 === mine && BAD.includes(m[i].cls)) return go(i + 1);
+  $("#explain").innerHTML = `<p>${dir > 0 ? "Keine weiteren Fehler von dir bis zum Ende der Partie." : "Davor gibt es keinen Fehler von dir."}</p>`;
+}
+// Erklaerung gegliedert: Warum / Widerlegung (bzw. Variante, Antwort) / Besser war
+function fmtExplain(t) {
+  return esc(t).replace(/ (Außerdem|Widerlegung|Variante|Antwort|Engine-Antwort): /g, '<br><span class="lbl">$1:</span> ').replace(/ Besser war /, '<br><span class="lbl">Besser war</span> ');
+}
+function go(n) {
+  const g = review, a = g.analysis;
+  ply = Math.max(0, Math.min(g.moves.length, n));
+  const m = ply && a ? a.moves[ply - 1] : null;
+  board.fen = g.fens[ply];
+  board.last = ply ? g.moves[ply - 1] : null;
+  board.mark = m ? { sq: m.uci.slice(2, 4), cls: m.cls } : null;
+  board.arrow = showBest ? null : m && m.best && m.loss >= .02 ? m.best : null;
+  draw();
+  const W = [g.white, g.white_elo], B = [g.black, g.black_elo];
+  board.flip ? names(W, B) : names(B, W);
+  evalBar(a && a.pos[ply]);
+  markMove(ply);
+  if ($("#cursor")) { const x = ply / g.moves.length * 500; $("#cursor").setAttribute("x1", x); $("#cursor").setAttribute("x2", x); }
+  let h = "";
+  if (m) {
+    const own = (ply % 2 === 1) === !!g.me_white;
+    h = `<div class="head">${badge(m.cls)}${m.san}: ${CLS[m.cls][1]}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
+    if (m.text) h += `<p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}`;
+    else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
+    else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
+    else if (m.best && m.loss >= .02) h += `<p>Noch besser: ${m.line}</p>`;
+  } else if (a && !showBest) h = "<p>Geh mit den Pfeiltasten durch die Partie oder spring direkt zu deinem nächsten Fehler. Der grüne Pfeil zeigt, was besser gewesen wäre. „Bester Zug“ zeigt den besten Zug in der aktuellen Stellung.</p>";
+  const own = (ply % 2 === 1) === !!g.me_white;
+  if (m && own && m.best && BAD.includes(m.cls)) h += `<div class="actions" style="margin-bottom:0"><button type="button" id="retry">Besseren Zug selbst finden</button></div>`;
+  if (showBest) h += '<div id="bestbox" class="bestbox"><p class="dim">Suche den besten Zug ...</p></div>';
+  $("#explain").innerHTML = h;
+  $("#explain").hidden = !h;
+  if ($("#retry")) $("#retry").onclick = () => openPuzzle("id=" + encodeURIComponent(g.id + ":" + ply));
+  if ($("#best")) { $("#best").classList.toggle("on", showBest); $("#best").setAttribute("aria-pressed", showBest); }
+  if (showBest) loadBest(ply);
+}
+// ---------- Bester Zug in der aktuellen Stellung ----------
+function toggleBest() {
+  if (view !== "review" || !review) return;
+  showBest = !showBest;
+  go(ply);
+}
+const evalText = (cp, mate) => mate != null ? (mate > 0 ? "Weiß setzt matt in " : "Schwarz setzt matt in ") + Math.abs(mate)
+  : Math.abs(cp) >= 9999 ? "Matt" : (cp > 0 ? "+" : cp < 0 ? "−" : "") + (Math.abs(cp) / 100).toFixed(1).replace(".", ",");
+async function loadBest(at) {
+  const g = review;
+  let r = g.bestAt[at];
+  if (!r) {
+    try { r = await api(`best?id=${encodeURIComponent(g.id)}&ply=${at}`); }
+    catch (e) { r = { none: true, text: "Bester Zug konnte nicht berechnet werden." }; }
+    g.bestAt[at] = r;
+  }
+  if (review !== g || ply !== at || !showBest || !$("#bestbox")) return;
+  if (r.none) { $("#bestbox").innerHTML = `<p class="dim">${esc(r.text)}</p>`; return; }
+  board.arrow = r.uci;
+  draw();
+  const side = r.white ? "Weiß" : "Schwarz";
+  $("#bestbox").innerHTML = `<div class="head">${badge("best")}Bester Zug für ${side}: ${esc(r.san)}</div>
+    <p>${r.motive ? `Der Zug ${esc(r.motive)}. ` : ""}Bewertung: ${evalText(r.cp, r.mate)}${r.mate != null ? "" : Math.abs(r.cp) < 50 ? " (ausgeglichen)" : r.cp > 0 ? " (Weiß steht besser)" : " (Schwarz steht besser)"}.</p>
+    <p class="dim">Idee: ${esc(r.line)}</p>`;
+}
+
