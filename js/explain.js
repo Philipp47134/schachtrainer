@@ -62,7 +62,19 @@ export function settle(b, pv, plies = BILANZ_PLIES) {
   return n ? pv.slice(0, n) : pv.slice(0, plies);
 }
 // Materialbilanz der Seite am Zug am Ende der Variante (gerade Halbzuege; ungerades Ende mit SEE)
+// Zwischenspeicher fuer net()/ledger(): dieselbe Variante wird je Erklaerung oft mehrfach durchgespielt (Leistung, Ergebnis gleich)
+const MEMO = new Map(), MEMO_MAX = 4000;
+function memo(key, fn) {
+  if (MEMO.has(key)) return MEMO.get(key);
+  const v = fn();
+  if (MEMO.size >= MEMO_MAX) MEMO.clear();
+  MEMO.set(key, v);
+  return v;
+}
 function net(b, ucis, plies = PL, evenSee = true) {
+  return memo(`n|${b.fen()}|${(ucis || []).slice(0, plies).join(" ")}|${evenSee ? 1 : 0}`, () => netRaw(b, ucis, plies, evenSee));
+}
+function netRaw(b, ucis, plies, evenSee) {
   const me = b.turn, c = b.copy(false), base = material(b, me);
   let n = 0, lastCap = false;
   for (let i = 0; i < Math.min(plies, ucis.length); i++) {
@@ -238,6 +250,10 @@ const pick = (arr, key) => arr[hashStr(key) % arr.length];
 
 // Was wird entlang einer Variante geschlagen? Sicht der Seite am Zug in b.
 function ledger(b, ucis, plies = PL) {
+  const r = memo(`l|${b.fen()}|${(ucis || []).slice(0, plies).join(" ")}`, () => ledgerRaw(b, ucis, plies));
+  return { lost: r.lost.slice(), won: r.won.slice(), sum: r.sum };   // Aufrufer veraendern die Listen
+}
+function ledgerRaw(b, ucis, plies) {
   const me = b.turn, c = b.copy(false), lost = [], won = [];
   for (let i = 0; i < Math.min(plies, ucis.length); i++) {
     const mv = Move.from_uci(ucis[i]);

@@ -71,10 +71,13 @@ export function move_themes(board, move, pos, nxt) {
   if (fork_targets(board, best).length) out.push("myfork");
   if (line_tactic(board, best)) out.push("mypin");
   if (board.move_stack.length && !best.eq(move)) {
-    const prev = board.peek(), b0 = board.copy();
-    b0.pop();
-    if (b0.is_capture(prev) && board.is_capture(move) && move.to_square === prev.to_square && best.to_square !== prev.to_square)
-      out.push("recap");
+    const prev = board.peek();
+    // Stellung vor dem Vorzug nur bauen, wenn der Rest passt (copy() spielt die ganze Partie nach: teuer)
+    if (board.is_capture(move) && move.to_square === prev.to_square && best.to_square !== prev.to_square) {
+      const b0 = board.copy();
+      b0.pop();
+      if (b0.is_capture(prev)) out.push("recap");
+    }
   }
   return out;
 }
