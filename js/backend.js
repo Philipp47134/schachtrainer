@@ -21,6 +21,8 @@ import * as eroeffnung from "./eroeffnung.js";
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
 const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
+// "Mehr Partien analysieren": nur auf Klick, in kleinen Haeppchen, nur solange die App sichtbar ist
+export const MORE_CHUNK = 10, MORE_MAX = 20, MORE_SEC = 90;   // MORE_SEC: Schaetzung je Partie, bis eine echte Messung da ist
 const CONV_POOL = 15, CONV_LINE_PLIES = 16;
 const now = () => Math.floor(Date.now() / 1000);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -239,16 +241,23 @@ export class Backend {
       try {
         if (this.current.startsWith("deep:")) await this.deepGame(this.current.slice(5));
         else {
-          const g = this.store.get("games", this.current);
+          const g = this.store.get("games", this.current), inBatch = this.batch && this.batch.ids.has(this.current);
+          if (inBatch) await this.waitVisible();
           if (g && !this.analysisOf(g.id)) {
             // Nachanalyse nur fuer die eigenen Fehler/Patzer (bei fremden Partien ohne Spieler: beide Seiten)
             const side = g.me_white === undefined || g.me_white === null ? null : !!g.me_white;
+            const t0 = Date.now();
             const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; }, analysis.NODES, side);
             await this.store.put("analysis", g.id, res);
+            await this.store.setMeta("anaSec", [...(this.store.meta("anaSec") || []), Math.round((Date.now() - t0) / 1000)].slice(-10));
             this.bump();
           }
         }
       } catch (e) { console.error("Analyse-Fehler", this.current, e); }
+      if (this.batch && this.batch.ids.has(this.current)) {
+        this.batch.ids.delete(this.current); this.batch.done++;
+        if (!this.batch.ids.size) this.batch = null;
+      }
       this.current = null;
     }
   }
@@ -384,10 +393,35 @@ export class Backend {
     p.open = this.openCount();
     return p;
   }
+  // Naechste n noch nicht ausgewertete Partien (Rapid zuerst, dann neueste). Laeuft nur nach Klick (api "more").
   more(n) {
-    this.gamesAll().filter(g => !this.analysisOf(g.id) && ["rapid", "blitz", "daily"].includes(g.time_class))
+    if (this.batch) return;   // ein Haeppchen nach dem anderen
+    const ids = this.gamesAll().filter(g => !this.analysisOf(g.id) && ["rapid", "blitz", "daily"].includes(g.time_class))
       .sort((a, b) => (a.time_class === "blitz") - (b.time_class === "blitz") || b.end_time - a.end_time)
-      .slice(0, n).forEach(g => this.enqueue(g.id));
+      .slice(0, n).map(g => g.id);
+    if (!ids.length) return;
+    this.batch = { ids: new Set(ids), total: ids.length, done: 0 };
+    ids.forEach(id => this.enqueue(id));
+  }
+  // Haeppchen anhalten: Die laufende Partie wird noch fertig, der Rest kommt aus der Warteschlange
+  stopMore() {
+    const b = this.batch;
+    if (!b) return;
+    this.queue = this.queue.filter(id => !b.ids.has(id));
+    if (!b.ids.has(this.current)) this.batch = null;
+    else b.ids = new Set([this.current]), b.total = b.done + 1;
+  }
+  // Gemessene Sekunden je Partie (Mittel der letzten 10), sonst Schaetzung
+  secPerGame() {
+    const t = this.store && this.store.meta("anaSec");
+    return Array.isArray(t) && t.length ? Math.round(t.reduce((a, x) => a + x, 0) / t.length) : MORE_SEC;
+  }
+  // Seite nicht sichtbar (andere App, Bildschirm aus): Haeppchen wartet, bis die App wieder offen ist
+  async waitVisible() {
+    if (typeof document === "undefined" || !document.hidden) return;
+    this.paused = true;
+    await new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", f); r(); } }; document.addEventListener("visibilitychange", f); });
+    this.paused = false;
   }
   withAnalysis(src = "chess.com") {
     return this.gamesAll().filter(g => this.analysisOf(g.id) && (!src || g.source === src) && g.time_class !== "bullet");
@@ -633,7 +667,7 @@ export class Backend {
     const pz = this.store.all("puzzles");
     return { games: out, themes: Object.fromEntries(Object.entries(weakness.THEMES).map(([k, v]) => [k, v[0]])),
       log: this.store.all("puzzle_log").sort((a, b) => a.ts - b.ts).map(r => [r.ts, r.ok]),
-      tries: pz.reduce((s, r) => s + r.tries, 0), solved: pz.filter(r => r.streak > 0).length };
+      tries: pz.reduce((s, r) => s + r.tries, 0), solved: pz.filter(r => r.streak > 0).length, open: this.openCount() };
   }
 
 
@@ -826,7 +860,11 @@ export class Backend {
   }
 
   // ---------- Allgemein ----------
-  status() { return { deep_done: this.deepDone || null, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100 }; }
+  status() {
+    const b = this.batch;
+    return { deep_done: this.deepDone || null, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100,
+      batch: b ? { total: b.total, done: b.done, paused: !!this.paused } : null, sec: this.secPerGame() };
+  }
   games() {
     if (this._cache.games) return this._cache.games;
     return (this._cache.games = this.gamesAll().sort((a, b) => b.end_time - a.end_time).map(g => {
@@ -928,7 +966,8 @@ export class Backend {
         b.push(mv);
         return { ...position(b), ...r };
       }
-      case "more": this.more(Math.max(1, Math.min(200, +d.n))); return this.status();
+      case "more": this.more(Math.max(1, Math.min(MORE_MAX, +d.n || MORE_CHUNK))); return this.status();
+      case "more_stop": this.stopMore(); return this.status();
       case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null,
         { find: d.avoid === false, step: Math.max(1, Math.min(regeln.PUZZLE_MAX_STEPS, +d.step || 1)) });
       case "conv_line": return this.conv_line(d.moves);

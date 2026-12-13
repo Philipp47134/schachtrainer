@@ -120,6 +120,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .check { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
 .weak { border-top: 1px solid var(--line); padding: 14px 0; }
+.more-warn { color: var(--bad, #c0392b); font-weight: 600; }
 .weak h3 { font-size: 16px; margin: 0 0 6px; }
 .weak p { margin: 6px 0; }
 .cmp { display: grid; grid-template-columns: 62px 1fr 40px; gap: 3px 8px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
