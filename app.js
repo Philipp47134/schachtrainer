@@ -362,20 +362,21 @@ const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") ==
 
 function setView(v) {
   view = v; idea = null;
-  for (const t of ["games", "play", "goal", "weak", "train", "learn", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
+  for (const t of ["today", "games", "play", "goal", "weak", "train", "learn", "prog", "set"]) $("#tab-" + t).classList.toggle("on", t === (v === "review" ? "games" : v));
   Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
   if (v === "games") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); listPanel(); }
   if (v === "play") showPlay();
   if (v === "weak") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadProfile(); }
   if (v === "train") { names(); evalBar(null); draw(); }
-  $("main").classList.toggle("wide", v === "prog" || v === "goal");
-  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal");
+  $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today");
+  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "set" || v === "goal" || v === "today");
   if (v === "prog") loadProgress();
+  if (v === "today") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadToday(); }
   if (v === "goal") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); loadGoal(); }
   if (v === "learn") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); lessonsPanel(); }
   if (v === "set") { board.fen = START; board.flip = false; names(); evalBar(null); draw(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
-  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -1569,13 +1570,68 @@ function progPanel() {
   if ($("#pg-more")) $("#pg-more").onclick = async () => { $("#pg-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
 }
 
+// ---------- Heute (Startseite) ----------
+// Tagesplan aus dem Lernkonto: fällige Wiederholungen, wichtigste Schwäche, passende Lektion und Aufgaben, optional eine Partie.
+let todayData = null;
+async function loadToday() {
+  if (!todayData) $("#panel").innerHTML = "<h2>Heute</h2><p>Wird geladen ...</p>";
+  try { todayData = await api(`today?target=${+localStorage.getItem("eloGoal") || 1000}&done=${encodeURIComponent(lessonsDone().join(","))}`); }
+  catch (e) {
+    console.error("Heute", e);
+    if (view === "today") $("#panel").innerHTML = `<h2>Heute</h2><p>Der Tagesplan konnte nicht berechnet werden. Lade die App neu (am PC Strg+F5).</p><p class="dim">${esc(e && e.message || e)}</p>`;
+    return;
+  }
+  if (view === "today") todayPanel();
+}
+function todayPanel() {
+  const T = todayData, P = T.progress, top = $("#panel").scrollTop, f = T.focus;
+  const date = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  let h = `<h2>Heute <span class="dim today-date">${esc(date)}</span></h2>`;
+  // Fortschritt des Tages
+  h += `<div class="goalbar" role="img" aria-label="Tagesplan ${P.pct} % erledigt"><div style="width:${P.pct}%"></div><span>${P.all ? "Alles geschafft!" : `${P.n} von ${P.of} erledigt`}</span><span>${P.pct} %</span></div>`;
+  const D = T.today;
+  h += `<div class="tiles"><div class="tile"><span>Aufgaben heute</span><b>${D.puzzles}</b><span>${D.puzzles ? `${Math.round(100 * D.ok / D.puzzles)} % richtig` : "noch keine"}</span></div>
+    <div class="tile"><span>Wiederholungen</span><b>${D.reps}</b><span>${T.items.some(i => i.kind === "rep") ? "heute fällig" : "keine fällig"}</span></div>
+    <div class="tile"><span>Lektionen</span><b>${D.lessons}</b><span>heute</span></div>
+    <div class="tile"><span>Partien</span><b>${D.bot}</b><span>gegen Bots</span></div></div>`;
+  // Wichtigste Schwäche
+  if (f) {
+    const lv = LEVEL[f.level][0], tip = f.tips && f.tips.length ? f.tips[0].text : f.tip;
+    h += `<div class="weak"><h3>Deine wichtigste Schwäche</h3>
+      <div class="klist">${kontoRow(f)}</div>
+      <p>${esc(tip)}</p>${f.tips && f.tips.length && tip !== f.tip ? `<p class="dim">${esc(f.tip)}</p>` : ""}
+      <p class="dim">${f.recurring ? "Kommt in deinen Partien immer wieder vor." : "Noch keine wiederkehrende Schwäche: das ist dein schwächstes Thema."} Beherrschung ${f.score} von 100 (${lv}).</p></div>`;
+  } else h += `<div class="weak"><h3>Deine wichtigste Schwäche</h3><p class="dim">${T.games < 5 ? `Noch zu wenig ausgewertete Partien (${T.games}). Ab 5 Partien zeigt das Lernkonto deine Schwächen.` : "Keine Schwäche erkannt. Weiter so: spielen, auswerten, Aufgaben lösen."}</p></div>`;
+  // Tagesplan
+  const btn = i => i.kind === "rep" ? `<button type="button" data-tgo="rep">Wiederholen</button>`
+    : i.kind === "lesson" ? `<button type="button" data-tgo="lesson" data-id="${i.lesson}">Öffnen</button>`
+    : i.kind === "puzzles" ? `<button type="button" data-tgo="puzzles" data-id="${i.theme}">Üben</button>`
+    : i.kind === "conv" ? `<button type="button" data-tgo="conv">Konvertieren</button>`
+    : `<button type="button" data-tgo="bot" data-id="${i.level}">Spielen</button>`;
+  h += `<div class="weak"><h3>Dein Plan für heute${P.all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${T.items.map(i =>
+    `<li class="${i.n >= i.of ? "done" : ""}"><span class="tick">${i.n >= i.of ? "✓" : `${i.n}/${i.of}`}</span><span>${esc(i.text)}${i.optional ? ' <small class="dim">(freiwillig)</small>' : ""}</span>${btn(i)}</li>`).join("")}</ul>
+    <p class="dim">Der Plan kommt aus deinem Lernkonto: die Themen, die in deinen Partien immer wieder schiefgehen, zuerst. Die Aufgaben stammen aus deinen eigenen Partien. Nach jeder neuen Partie rechnet die App neu.${T.open ? ` ${T.open} Partien sind noch nicht ausgewertet.` : ""}</p>
+    ${T.open && !lastStatus.queue ? '<div class="actions"><button type="button" id="t-more">50 weitere Partien auswerten</button></div>' : ""}</div>`;
+  $("#panel").innerHTML = h;
+  $("#panel").scrollTop = top;
+  document.querySelectorAll("#panel [data-konto]").forEach(b => b.onclick = () => { weakSub = "konto"; kontoTheme = b.dataset.konto; setView("weak"); });
+  document.querySelectorAll("#panel [data-tgo]").forEach(b => b.onclick = () => {
+    const k = b.dataset.tgo, id = b.dataset.id;
+    if (k === "rep") { trainTheme = ""; openPuzzle(); }
+    else if (k === "puzzles") { trainTheme = id; openPuzzle(); }
+    else if (k === "lesson") { setView("learn"); openLesson(id); }
+    else if (k === "conv") openConv();
+    else { setup.level = +id; setup.trainer = true; if (play && play.over) play = null; setView("play"); }
+  });
+  if ($("#t-more")) $("#t-more").onclick = async () => { $("#t-more").disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); };
+}
+
 // ---------- Elo-Ziel ----------
 // Ziel-Rating + Format. Zeigt, welche Fehler dich vom Ziel trennen (Vergleich mit Gegnern auf Ziel-Niveau),
 // und einen Tagesplan mit Aufgaben genau zu diesen Fehlern.
 const goalOpt = { target: +localStorage.getItem("eloGoal") || 0, tc: localStorage.getItem("eloGoalTc") || "rapid",
   start: +localStorage.getItem("eloGoalStart") || 0, since: +localStorage.getItem("eloGoalSince") || 0, edit: false };
 let goalData = null;
-const PLAN = [8, 5, 3];   // Aufgaben pro Tag für die 3 wichtigsten Fehler
 async function loadGoal() {
   if (!goalData) $("#panel").innerHTML = "<h2>Elo-Ziel</h2><p>Wird geladen ...</p>";
   const o = goalOpt;
@@ -1656,21 +1712,10 @@ function goalPanel() {
         }).join("")}</div>`;
     }
   }
-  // Tagesplan
+  // Der Tagesplan steht auf der Startseite "Heute" (aus dem Lernkonto), hier nur der Verweis
   const gap = h;
-  h = "";
-  const plan = [], D = G.done;
-  G.focus.forEach((id, i) => plan.push({ text: `${PLAN[i]} Aufgaben: ${T[id].name}`, n: Math.min(D.by[id] || 0, PLAN[i]), of: PLAN[i], btn: `<button type="button" data-train="${id}">Üben</button>` }));
-  if (!G.focus.length) plan.push({ text: "10 Aufgaben aus deinen Partien", n: Math.min(D.puzzles, 10), of: 10, btn: '<button type="button" data-train="">Üben</button>' });
-  const lv = G.levels.filter(l => l <= 1200).reduce((a, b) => Math.abs(b - G.target) < Math.abs(a - G.target) ? b : a, 800);
-  plan.push({ text: `1 Partie gegen Bot ${lv} mit „Meine Schwächen testen“`, n: Math.min(D.bot, 1), of: 1, btn: `<button type="button" id="g-play" data-lv="${lv}">Spielen</button>` });
-  if (G.thrown != null && (G.thrown >= .25 || (G.opp_thrown != null && G.thrown > G.opp_thrown)))
-    plan.push({ text: `3 Gewinnstellungen verwerten (du verspielst ${Math.round(G.thrown * 100)} % deiner Gewinnstellungen)`, n: Math.min(D.conv, 3), of: 3, btn: '<button type="button" id="g-conv">Konvertieren</button>' });
-  const all = plan.every(p => p.n >= p.of);
-  h += `<div class="weak"><h3>Heute${all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${plan.map(p =>
-    `<li class="${p.n >= p.of ? "done" : ""}"><span class="tick">${p.n >= p.of ? "✓" : `${p.n}/${p.of}`}</span><span>${esc(p.text)}</span>${p.btn}</li>`).join("")}</ul>
-    <p class="dim">Die Aufgaben kommen aus deinen eigenen Partien, genau zu diesen Fehlern. Nach jeder neuen Partie rechnet die App neu.${G.open ? ` ${G.open} Partien sind noch nicht ausgewertet.` : ""}</p>
-    ${G.open && !lastStatus.queue ? '<div class="actions"><button type="button" id="g-more">50 weitere Partien auswerten</button></div>' : ""}</div>`;
+  h = `<div class="weak"><h3>Heute</h3><p>Dein Tagesplan (Wiederholungen, wichtigste Schwäche, Lektion, Aufgaben) steht jetzt auf der Startseite „Heute“. Er kommt aus deinem Lernkonto.</p>
+    <div class="actions"><button type="button" id="g-today">Zum Tagesplan</button></div></div>`;
   $("#panel").innerHTML = head + h + gap + ratingChart;   // Tagesplan oben, dann Vergleich, dann Verlauf
   $("#panel").scrollTop = top;
   if ($("#g-edit")) $("#g-edit").onclick = () => { o.edit = true; goalPanel(); };
@@ -1685,8 +1730,7 @@ function goalPanel() {
   if ($("#g-target")) $("#g-target").onkeydown = e => { if (e.key === "Enter") $("#g-save").click(); };
   if ($("#g-tc")) $("#g-tc").onchange = e => { o.tc = e.target.value; goalData = null; loadGoal(); };
   document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
-  if ($("#g-play")) $("#g-play").onclick = () => { setup.level = +$("#g-play").dataset.lv; setup.trainer = true; if (play && play.over) play = null; setView("play"); };
-  if ($("#g-conv")) $("#g-conv").onclick = () => openConv();
+  if ($("#g-today")) $("#g-today").onclick = () => setView("today");
   document.querySelectorAll("#g-more").forEach(b => b.onclick = async () => { b.disabled = true; await api("more", { n: 50 }).catch(() => {}); poll(); });
 }
 
@@ -1711,6 +1755,7 @@ $("#flip").onclick = () => {
   else if (view === "train") { board.flip = !board.flip; draw(); }
   else if (play) { play.flip = !play.flip; showPlay(); }
 };
+$("#tab-today").onclick = () => setView("today");
 $("#tab-games").onclick = () => setView("games");
 $("#tab-play").onclick = () => setView("play");
 $("#tab-weak").onclick = () => { weakSub = ""; setView("weak"); };
@@ -1752,7 +1797,7 @@ async function poll() {
     const left = s.queue + (s.current ? 1 : 0);
     $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "");
     $("#sync").disabled = s.sync === "running";
-    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); }
+    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); }
     if (play && play.whyWait && play.saved && games.some(g => g.id === play.saved && g.done)) {
       const p = play;
       p.whyWait = false;
@@ -1779,7 +1824,7 @@ async function poll() {
   }
 }
 (async () => {
-  setView("games");
+  setView("today");
   try { levels = await api("levels"); await api("sync", {}); await loadGames(); } catch { /* poll zeigt den Fehler */ }
   poll();
 })();

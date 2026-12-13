@@ -2,6 +2,8 @@
 
 Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-phase-a.md`.
 
+Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lernkonto, js/heute.js).
+
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
 Alle Tests laufen mit Node (ab v18), ohne Installation und ohne Engine:
