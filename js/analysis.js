@@ -2,27 +2,17 @@
 import { Board, Move, STARTFEN, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
 import { explain, explainFull, explainText } from "./explain.js";
+import { VAL, see, fork_targets, is_sac } from "./motive.js";
+export { VAL, see, fork_targets };
 export { explain, explainFull, explainText };
 export { MATE };
 
-export const VAL = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9, [KING]: 0 };
-export const INACCURACY = 0.05, MISTAKE = 0.10, BLUNDER = 0.20;
+import { INACCURACY, MISTAKE, BLUNDER } from "./regeln.js";
+export { INACCURACY, MISTAKE, BLUNDER };
 export const NODES = 150000;     // Rechenaufwand pro Stellung
 export const win = cp => 1 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp))));
 
-// --- Material-Hilfen ---
-export function see(grid, sq, color) {
-  const target = grid[sq];
-  if (!target || target.color === color) return 0;
-  const atk = attackersOn(grid, color, sq);
-  if (!atk.length) return 0;
-  const v = t => t === KING ? 99 : VAL[t];
-  const s0 = atk.reduce((a, s) => v(grid[s].type) < v(grid[a].type) ? s : a, atk[0]);
-  if (grid[s0].type === KING && attackersOn(grid, !color, sq).length) return 0;
-  const g = grid.slice();
-  g[sq] = g[s0]; g[s0] = null;
-  return Math.max(0, VAL[target.type] - see(g, sq, !color));
-}
+// --- Material-Hilfen (VAL, see und die Motive kommen aus motive.js) ---
 export function captured_value(b, m) {
   m = typeof m === "string" ? Move.from_uci(m) : m;
   if (!b.is_capture(m)) return 0;
@@ -45,27 +35,6 @@ export function best_capture_gain(b) {
 }
 export function is_recapture(prev, last, m) {
   return prev.is_capture(last) && m.to_square === last.to_square;
-}
-function threatened(a, sq, me) {
-  const pc = a.piece_at(sq);
-  if (!pc || pc.color === me) return false;
-  if (pc.type === KING) return a.is_attacked_by(me, sq);
-  const at = a.attackers(me, sq);
-  if (!at.length) return false;
-  const low = Math.min(...at.map(s => a.piece_type_at(s) === KING ? 99 : VAL[a.piece_type_at(s)]));
-  return VAL[pc.type] >= 3 && (!a.is_attacked_by(pc.color, sq) || VAL[pc.type] > low);
-}
-// Greift der Zug zwei oder mehr Ziele gleichzeitig an (Gabel)? -> Liste der Figurtypen
-export function fork_targets(b, m) {
-  m = typeof m === "string" ? Move.from_uci(m) : m;
-  if (!b.is_legal(m)) return [];
-  const me = b.turn;
-  b.push(m);
-  let out = [];
-  if (see(b.grid(), m.to_square, b.turn) < 2)
-    out = b.attacks(m.to_square).filter(s => threatened(b, s, me)).map(s => b.piece_type_at(s));
-  b.pop();
-  return out.length >= 2 ? out : [];
 }
 export function material(b, color) {
   let m = 0;
@@ -177,18 +146,6 @@ export async function deepen(engine, b, m, p, cfg = DEEP) {
   }
   out.ms = Date.now() - t0;
   return out;
-}
-
-// Ist der Zug ein echtes Opfer (Figur kann mit Gewinn geschlagen werden)?
-function is_sac(b, m) {
-  const pt = m.promotion || b.piece_type_at(m.from_square);
-  if (pt === PAWN || pt === KING) return false;
-  b.push(m);
-  const mate = b.is_checkmate(), lost = see(b.grid(), m.to_square, b.turn);
-  b.pop();
-  if (mate) return false;
-  if (b.is_capture(m)) return VAL[pt] - captured_value(b, m) >= 2 && lost >= VAL[pt];
-  return lost >= 2;
 }
 
 export function classify(b, m, p, q, loss, prevLoss, pp = null) {

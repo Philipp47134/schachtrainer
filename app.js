@@ -972,11 +972,8 @@ function trainPanel(msg = "") {
 // ---------- Lektionen: kurze Erklärung, dann Übung auf dem Brett ----------
 let lesson = null, lessonCat = "open";
 const lessonsDone = () => { try { return JSON.parse(localStorage.getItem("lessonsDone") || "[]"); } catch { return []; } };
-// Deine größten Lücken aus dem Schwächenprofil (Fehler pro Partie über dem Gegnerschnitt)
-function weakTop() {
-  if (!profile || !profile.themes) return [];
-  return profile.themes.filter(t => t.count && t.me > t.opp).sort((a, b) => (b.me - b.opp) - (a.me - a.opp)).slice(0, 4).map(t => t.id);
-}
+// Deine größten Lücken (gleiche Regel wie beim Elo-Ziel, berechnet in backend.profile mit regeln.gaps)
+function weakTop() { return profile && profile.weak ? profile.weak : []; }
 async function lessonsPanel() {
   lesson = null;
   $("main").classList.add("noboard");
@@ -1590,7 +1587,7 @@ function goalPanel() {
   if (!G.focus.length) plan.push({ text: "10 Aufgaben aus deinen Partien", n: Math.min(D.puzzles, 10), of: 10, btn: '<button type="button" data-train="">Üben</button>' });
   const lv = G.levels.filter(l => l <= 1200).reduce((a, b) => Math.abs(b - G.target) < Math.abs(a - G.target) ? b : a, 800);
   plan.push({ text: `1 Partie gegen Bot ${lv} mit „Meine Schwächen testen“`, n: Math.min(D.bot, 1), of: 1, btn: `<button type="button" id="g-play" data-lv="${lv}">Spielen</button>` });
-  if (G.thrown != null && (G.thrown >= .25 || (G.opp_thrown != null && G.thrown > G.opp_thrown)))
+  if (G.collapse_gap)
     plan.push({ text: `3 Gewinnstellungen verwerten (du verspielst ${Math.round(G.thrown * 100)} % deiner Gewinnstellungen)`, n: Math.min(D.conv, 3), of: 3, btn: '<button type="button" id="g-conv">Konvertieren</button>' });
   const all = plan.every(p => p.n >= p.of);
   h += `<div class="weak"><h3>Heute${all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${plan.map(p =>

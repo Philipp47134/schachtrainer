@@ -1,10 +1,11 @@
 // Trainer-Bot (Port von trainer.py): Fallen zu den Schwaechen, menschliche Denkzeit, Vormerken.
 import { Move, NULL } from "./pc.js";
-import { MATE, fork_targets, gain, is_recapture, win } from "./analysis.js";
-import { is_long_diagonal } from "./weakness.js";
+import { MATE, gain, is_recapture, win } from "./analysis.js";
+import { fork_targets, is_long_diagonal } from "./motive.js";
+import { trapVerdict, TRAP_MISSED } from "./regeln.js";
 import { style } from "./bots.js";
 
-const MISSED = 0.08, BAIT_COST = 0.10, BAIT_RATE = 0.85, HANG_RATE = 0.2, PREMOVE_BLIND = 0.35;
+const BAIT_COST = 0.10, BAIT_RATE = 0.85, HANG_RATE = 0.2, PREMOVE_BLIND = 0.35;
 const W = info => win(info.score);
 const uniform = (a, b) => a + Math.random() * (b - a);
 const lognorm = (mu, sigma) => { const u = 1 - Math.random(), v = Math.random(); return Math.exp(mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)); };
@@ -54,15 +55,15 @@ async function find_bait(engine, b, weights) {
   return null;
 }
 
-async function judge(engine, b, test) {
+// Aufgabenpruefung der Falle: Urteil in regeln.trapVerdict (getestet in tests/regeln-unit.mjs)
+export async function judge(engine, b, test) {
   const best = W((await engine.analyse(b.fen(), [], { depth: 11 }, 1))[0]);
-  if (+test.win - (1 - best) < MISSED) return "pass";
-  const threat = Move.from_uci(test.uci);
-  if (b.is_legal(threat)) {
-    const s = (await engine.analyse(b.fen(), [], { depth: 11 }, 1, [test.uci]))[0];
-    if (best - W(s) < MISSED) return "fail";
+  let threat = null;
+  if (+test.win - (1 - best) >= TRAP_MISSED) {
+    const m = Move.from_uci(test.uci);
+    if (b.is_legal(m)) threat = W((await engine.analyse(b.fen(), [], { depth: 11 }, 1, [test.uci]))[0]);
   }
-  return null;
+  return trapVerdict(+test.win, best, threat);
 }
 
 async function think_time(engine, b, clock) {

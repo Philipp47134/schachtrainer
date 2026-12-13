@@ -1,10 +1,10 @@
 // Verspielte Gewinnstellungen (Port von collapse.py)
 import { Board, Move } from "./pc.js";
 import { win } from "./analysis.js";
-import { BAD, THEMES, is_aggressive, phase, clockData } from "./weakness.js";
+import { THEMES, CONTEXT, is_aggressive } from "./weakness.js";
+import { isError, phase, clockData, lowTime, tooFast, turningPoint, firstWinning, WINNING, PHASE_NAME as PHASE } from "./regeln.js";
 
-const WINNING = 0.75, SAFE = 0.60, EVEN = [0.35, 0.65], LOW_TIME = 0.10;
-const PHASE = { open: "Eröffnung", mid: "Mittelspiel", end: "Endspiel" };
+const EVEN = [0.35, 0.65];
 
 function reason(term, won) {
   const t = term.replace(/^\S+ /, "");
@@ -28,7 +28,7 @@ export function one_game(g) {
   for (let i = 0; i < moves.length; i++) {
     if (board.turn === me) {
       const m = info[i];
-      mine.push({ ply: i + 1, before: w[i], after: w[i + 1], loss: m.loss, san: m.san, tag: m.tag || "",
+      mine.push({ ply: i + 1, before: w[i], after: w[i + 1], loss: m.loss, cls: m.cls, san: m.san, tag: m.tag || "",
         themes: themes[i + 1] || [], phase: phase(board), attack: is_aggressive(board, Move.from_uci(moves[i])),
         clock: cd.before && i < cd.before.length ? cd.before[i] : null,
         spent: cd.spent && i < cd.spent.length ? cd.spent[i] : null, best: "best" in m });
@@ -39,11 +39,11 @@ export function one_game(g) {
   const out = { id: g.id, tc: g.time_class, t: g.end_time, res, base: cd.base, reason: reason(cd.term, res === 1),
     peak: Math.round(peak * 1000) / 1000, moves: mine, opp: me ? g.black : g.white, opp_peak: Math.round((1 - Math.min(...w)) * 1000) / 1000 };
   if (peak < WINNING) return out;
-  const first = w.findIndex(x => x >= WINNING);
+  const first = firstWinning(w);
   out.first_ply = first;
-  const cand = mine.filter(m => m.ply > first && m.before >= SAFE && m.loss >= BAD);
-  if (cand.length) {
-    const tp = cand.reduce((a, b) => b.loss > a.loss ? b : a);
+  // Wendepunkt: gemeinsame Definition (regeln.turningPoint), dieselbe wie bei "Warum verloren?"
+  const tp = turningPoint(mine, w);
+  if (tp) {
     out.turn = tp;
     out.lead_moves = mine.filter(m => first < m.ply && m.ply < tp.ply).length;
     out.len = mine.length;
@@ -51,7 +51,7 @@ export function one_game(g) {
   return out;
 }
 
-const low = (m, base) => m.clock !== null && base && m.clock < Math.max(10, base * LOW_TIME);
+const low = (m, base) => lowTime(m.clock, base);
 function count(it) {
   const o = {};
   for (const x of it) o[x] = (o[x] || 0) + 1;
@@ -69,14 +69,14 @@ export function summarize(games) {
   const tps = lost.filter(g => g.turn).map(g => g.turn);
   const err = { winning: [0, 0], even: [0, 0], winning_low: [0, 0], winning_ok: [0, 0], attack: [0, 0], quiet: [0, 0] };
   for (const g of games) for (const m of g.moves) {
-    const bad = m.loss >= BAD ? 1 : 0;
+    const bad = isError(m) ? 1 : 0;
     if (m.before >= WINNING) {
       err.winning[0]++; err.winning[1] += bad;
       if (m.clock !== null) { const k = low(m, g.base) ? "winning_low" : "winning_ok"; err[k][0]++; err[k][1] += bad; }
       const k = m.attack ? "attack" : "quiet"; err[k][0]++; err[k][1] += bad;
     } else if (EVEN[0] <= m.before && m.before <= EVEN[1]) { err.even[0]++; err.even[1] += bad; }
   }
-  const themes = count(tps.flatMap(m => m.themes.filter(t => !["time", "opening", "endgame"].includes(t))));
+  const themes = count(tps.flatMap(m => m.themes.filter(t => !CONTEXT.has(t))));
   const lst = [...lost].sort((a, b) => b.t - a.t).map(g => {
     const tp = g.turn;
     return { id: g.id, t: g.t, tc: g.tc, opp: g.opp, res: g.res, reason: g.reason, peak: g.peak,
@@ -96,7 +96,7 @@ export function summarize(games) {
     themes: Object.fromEntries(Object.entries(themes).map(([k, v]) => [THEMES[k][0], v])),
     low_time: lost.filter(g => g.turn && low(g.turn, g.base)).length,
     with_clock: tps.filter(m => m.clock !== null).length, attack: tps.filter(m => m.attack).length,
-    fast: tps.filter(m => m.spent !== null && m.spent <= 3).length, turns: tps.length, err, list: lst,
+    fast: lost.filter(g => g.turn && tooFast(g.turn.spent, g.base, g.turn.ply - 1)).length, turns: tps.length, err, list: lst,
   };
 }
 

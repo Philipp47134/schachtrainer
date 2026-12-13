@@ -5,6 +5,9 @@
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, sqName, file, rank, square, attacksOn, attackersOn } from "./pc.js";
 import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
+import { phase } from "./regeln.js";
+import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
+export { gAfter };
 
 export const EXPLAIN_VERSION = 7;
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
@@ -30,44 +33,6 @@ const evalStr = cp => {
 // Schnelle Rasterfunktionen (Array 64 von {type,color}|null); chess.js nur fuer Legalitaet der Engine-Linien und SAN.
 function play(b, m) { const c = b.copy(false); c.push(um(m)); return c; }
 function tryPush(c, m) { try { c.push(m); return true; } catch (e) { return false; } }
-export function gAfter(g, m) {
-  const n = g.slice(), p = n[m.from_square], from = m.from_square, to = m.to_square;
-  if (!p) return n;
-  if (p.type === PAWN && file(from) !== file(to) && !n[to]) n[to + (p.color ? -8 : 8)] = null;
-  if (p.type === KING && Math.abs(file(to) - file(from)) === 2) {
-    const r = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1;
-    n[rt] = n[r]; n[r] = null;
-  }
-  n[to] = m.promotion ? { type: m.promotion, color: p.color } : p; n[from] = null;
-  return n;
-}
-const kingSq = (g, c) => { for (let s = 0; s < 64; s++) if (g[s] && g[s].type === KING && g[s].color === c) return s; return null; };
-const inCheckG = (g, c) => { const k = kingSq(g, c); return k !== null && attackersOn(g, !c, k).length > 0; };
-const defendedG = (g, sq) => !!g[sq] && attackersOn(g, g[sq].color, sq).length > 0;
-// Netto-Gewinn eines Schlagzugs auf dem Raster
-function gainG(g, m) {
-  const t = g[m.to_square], p = g[m.from_square];
-  if (!p) return 0;
-  const cap = t ? VAL[t.type] : (p.type === PAWN && file(m.from_square) !== file(m.to_square) ? 1 : 0);
-  if (!cap && !t) return 0;
-  return cap - see(gAfter(g, m), m.to_square, !p.color);
-}
-// Schlagzuege einer Seite (legal: eigener Koenig danach nicht im Schach)
-function capturesG(g, side, to = null) {
-  const out = [];
-  for (let s = 0; s < 64; s++) {
-    const p = g[s];
-    if (!p || p.color !== side) continue;
-    for (const t of attacksOn(g, s)) {
-      if (to !== null && t !== to) continue;
-      const q = g[t];
-      if (!q || q.color === side || q.type === KING) continue;
-      const m = new Move(s, t, p.type === PAWN && (rank(t) === 0 || rank(t) === 7) ? QUEEN : null);
-      if (!inCheckG(gAfter(g, m), side)) out.push(m);
-    }
-  }
-  return out;
-}
 // Was koennte eine Seite sofort mit Gewinn schlagen? -> [{sq, type, gain, m}]
 function winningCaptures(g, side, min = 1) {
   const out = [];
@@ -135,60 +100,6 @@ function lineGain(b, pv, plies = PL) {
   }
   return best ?? 0;
 }
-// Gabel: Zug greift zwei oder mehr Ziele an -> Figurtypen
-function forkG(g, m) {
-  const side = g[m.from_square].color, n = gAfter(g, m);
-  if (see(n, m.to_square, !side) >= 2) return [];
-  const out = [];
-  for (const s of attacksOn(n, m.to_square)) {
-    const pc = n[s];
-    if (!pc || pc.color === side) continue;
-    if (pc.type === KING) { out.push(KING); continue; }
-    const at = attackersOn(n, side, s);
-    const low = Math.min(...at.map(x => n[x].type === KING ? 99 : VAL[n[x].type]));
-    if (VAL[pc.type] >= 3 && (attackersOn(n, pc.color, s).length === 0 || VAL[pc.type] > low)) out.push(pc.type);
-  }
-  return out.length >= 2 ? out : [];
-}
-// Fesselung oder Spiess durch die Langschrittfigur auf sq (Raster n nach dem Zug)
-function lineTactic(n, sq) {
-  const pc = n[sq];
-  if (!pc || !DIRS[pc.type]) return null;
-  const me = pc.color;
-  if (capturesG(n, !me, sq).some(x => gainG(n, x) > 0)) return null;
-  for (const [df, dr] of DIRS[pc.type]) {
-    let f = file(sq), r = rank(sq);
-    const hit = [];
-    while (hit.length < 2) {
-      f += df; r += dr;
-      if (f < 0 || f > 7 || r < 0 || r > 7) break;
-      const p = n[square(f, r)];
-      if (p) { if (p.color === me) break; hit.push([p.type, square(f, r)]); }
-    }
-    if (hit.length < 2) continue;
-    const [[x, xs], [y, ys]] = hit;
-    if (val(y) > val(x) && val(y) > VAL[pc.type] && (x !== PAWN || y === KING || y === QUEEN))
-      return { kind: "pin", front: [x, xs], back: [y, ys] };
-    if ((x === KING || val(x) > VAL[pc.type]) && y !== PAWN && (val(y) > VAL[pc.type] || attackersOn(n, !me, ys).length === 0))
-      return { kind: "skewer", front: [x, xs], back: [y, ys] };
-  }
-  return null;
-}
-// Abzug: Zug gibt die Linie einer anderen eigenen Figur frei, die nun etwas Wertvolles angreift
-function discovered(g, m) {
-  const me = g[m.from_square].color, n = gAfter(g, m), out = [];
-  for (let s = 0; s < 64; s++) {
-    const p = n[s];
-    if (!p || p.color !== me || s === m.to_square || !DIRS[p.type]) continue;
-    const before = new Set(attacksOn(g, s));
-    for (const t of attacksOn(n, s)) {
-      const q = n[t];
-      if (!q || q.color === me || before.has(t)) continue;
-      if (q.type === KING || (val(q.type) > VAL[p.type] || !defendedG(n, t)) && VAL[q.type] >= 3) out.push({ by: p.type, from: s, type: q.type, sq: t });
-    }
-  }
-  return out;
-}
 // Neue Angriffe des gezogenen Steins auf wertvolle Ziele
 function newAttacks(g, m) {
   const me = g[m.from_square].color, n = gAfter(g, m), pt = n[m.to_square].type, out = [];
@@ -247,11 +158,6 @@ function isDeveloping(b, m) {
 function openFile(b, f, color) {
   const own = b.pieces(PAWN, color).some(s => file(s) === f), opp = b.pieces(PAWN, !color).some(s => file(s) === f);
   return own ? null : opp ? "halboffene" : "offene";
-}
-function phase(b) {
-  let heavy = 0;
-  for (const [, p] of b.piece_map()) if (p.type !== PAWN && p.type !== KING) heavy += VAL[p.type];
-  return heavy <= 26 ? "end" : b.fullmove_number <= 12 ? "open" : "mid";
 }
 const center = s => { const f = file(s), r = rank(s); return Math.max(Math.abs(f - 3.5), Math.abs(r - 3.5)); };
 

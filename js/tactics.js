@@ -1,8 +1,9 @@
 // Taktik-Statistik wie chess.com Insights (Port von tactics.py). Nur aus gespeicherten Analysen.
-import { Board, Move, PAWN, KING, BISHOP, ROOK, QUEEN, DIRS, file, rank, square, ray } from "./pc.js";
-import { VAL, see as seeG, win } from "./analysis.js";
+import { Board, Move } from "./pc.js";
+import { win } from "./analysis.js";
+import { VAL, see as seeG, fork_targets, line_tactic, discovery, is_sac, trapped_target } from "./motive.js";
 
-export const VERSION = 1;
+export const VERSION = 2;   // 2: Phase C (gemeinsame Motiverkennung motive.js)
 const MATE_N = 5, MIN_GAIN = 2, MIN_CP = 200, UNIQUE = 0.12, FOUND = 0.03, ALLOW = 0.05, DEPTH = 8;
 export const TYPES = [
   ["mate", "Matts", "Bei offenem König zuerst alle Schachs und Schlagzüge durchrechnen.", "mymate"],
@@ -23,110 +24,20 @@ function score(p, white) {
 }
 function material(b, color) { let m = 0; for (const [, p] of b.piece_map()) m += p.color === color ? VAL[p.type] : -VAL[p.type]; return m; }
 const see = (b, sq, color) => seeG(b.grid(), sq, color);
-function defended(b, sq) { const p = b.piece_at(sq); return p && b.is_attacked_by(p.color, sq); }
 function capture_gain(b, m) {
   if (!b.is_capture(m)) return 0;
   const cap = b.is_en_passant(m) ? 1 : VAL[b.piece_type_at(m.to_square)];
   const a = b.copy(false); a.push(m);
   return cap - see(a, m.to_square, a.turn);
 }
-function threatened(a, sq, me) {
-  const pc = a.piece_at(sq);
-  if (!pc || pc.color === me) return false;
-  if (pc.type === KING) return a.is_attacked_by(me, sq);
-  const at = a.attackers(me, sq);
-  if (!at.length) return false;
-  const low = Math.min(...at.map(s => a.piece_type_at(s) === KING ? 99 : VAL[a.piece_type_at(s)]));
-  return VAL[pc.type] >= 3 && (!defended(a, sq) || VAL[pc.type] > low);
-}
-function is_fork(b, m) {
-  const me = b.turn, a = b.copy(false); a.push(m);
-  if (see(a, m.to_square, a.turn) >= 2) return false;
-  return a.attacks(m.to_square).filter(s => threatened(a, s, me)).length >= 2;
-}
-function is_pin(b, m) {
-  const piece = m.promotion || b.piece_type_at(m.from_square);
-  if (!DIRS[piece]) return false;
-  const a = b.copy(false); a.push(m);
-  const me = !a.turn;
-  if (see(a, m.to_square, a.turn) >= 2) return false;
-  const val = t => t === KING ? 100 : VAL[t];
-  for (const [df, dr] of DIRS[piece]) {
-    let f = file(m.to_square), r = rank(m.to_square);
-    const hit = [];
-    while (hit.length < 2) {
-      f += df; r += dr;
-      if (f < 0 || f > 7 || r < 0 || r > 7) break;
-      const p = a.piece_at(square(f, r));
-      if (p) { if (p.color === me) break; hit.push([p.type, square(f, r)]); }
-    }
-    if (hit.length < 2) continue;
-    const [[x], [y, ys]] = hit;
-    const pinned = val(y) > val(x) && val(y) > VAL[piece] && (x !== PAWN || y === KING || y === QUEEN);
-    const skewer = (x === KING || val(x) > VAL[piece]) && y !== PAWN && (val(y) > VAL[piece] || !a.is_attacked_by(!me, ys));
-    if (pinned || skewer) return true;
-  }
-  return false;
-}
-function is_discovery(b, m) {
-  const me = b.turn, a = b.copy(false); a.push(m);
-  const sliders = [...b.pieces(BISHOP, me), ...b.pieces(ROOK, me), ...b.pieces(QUEEN, me)];
-  for (const sq of sliders) {
-    if (sq === m.from_square) continue;
-    const old = new Set(b.attacks(sq));
-    const fresh = a.attacks(sq).filter(s => !old.has(s));
-    const r = ray(sq, m.from_square);
-    if (!fresh.some(s => r.has(s))) continue;
-    for (const t of fresh) if (threatened(a, t, me) && t !== m.to_square) return true;
-  }
-  return false;
-}
-function is_sac(b, m) {
-  const a = b.copy(false); a.push(m);
-  if (a.is_checkmate()) return false;
-  const pt = m.promotion || b.piece_type_at(m.from_square);
-  if (pt === PAWN || pt === KING) return false;
-  const took = b.is_capture(m) ? capture_gain(b, m) : 0;
-  const lost = see(a, m.to_square, a.turn);
-  if (b.is_capture(m)) {
-    const cap = b.is_en_passant(m) ? 1 : VAL[b.piece_type_at(m.to_square)];
-    return VAL[pt] - cap >= 2 && lost >= VAL[pt];
-  }
-  return lost >= 2 && took === 0;
-}
-function trapped_target(b, m, pv) {
-  const me = b.turn, a = b.copy(false); a.push(m);
-  if (a.is_check()) return false;
-  const caps = new Set(), c = a.copy(false);
-  for (let i = 0; i < Math.min(pv.length, DEPTH) - 1; i++) {
-    const x = Move.from_uci(pv[i + 1]);
-    if (!c.is_legal(x)) break;
-    if (i % 2 === 1 && c.is_capture(x) && !c.is_en_passant(x)) caps.add(c.piece_type_at(x.to_square));
-    c.push(x);
-  }
-  for (const sq of a.occupied_co(!me)) {
-    const pt = a.piece_type_at(sq);
-    if (pt === PAWN || pt === KING || !a.is_attacked_by(me, sq) || see(a, sq, me) < 2) continue;
-    let safe = false;
-    for (const x of a.legal_moves()) {
-      if (x.from_square !== sq) continue;
-      a.push(x);
-      const ok = see(a, x.to_square, me) < 2;
-      a.pop();
-      if (ok) { safe = true; break; }
-    }
-    if (!safe && caps.has(pt)) return true;
-  }
-  return false;
-}
 function motifs(b, m, pv, mate) {
   if (mate) return is_sac(b, m) ? ["mate", "sac"] : ["mate"];
   const out = [];
   if (is_sac(b, m)) out.push("sac");
-  if (is_fork(b, m)) out.push("fork");
-  if (is_pin(b, m)) out.push("pin");
-  if (is_discovery(b, m)) out.push("disc");
-  if (trapped_target(b, m, pv)) out.push("trap");
+  if (fork_targets(b, m).length) out.push("fork");
+  if (line_tactic(b, m)) out.push("pin");
+  if (discovery(b, m).length) out.push("disc");
+  if (trapped_target(b, m, pv, DEPTH)) out.push("trap");
   if (!out.length && b.is_capture(m) && capture_gain(b, m) >= 2) {
     const cap = b.piece_type_at(m.to_square);
     if (cap && VAL[cap] >= 3) out.push("free");

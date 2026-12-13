@@ -3,12 +3,13 @@
 // und den Uhrzeiten aus dem PGN auf.
 import { Board } from "./pc.js";
 import { win } from "./analysis.js";
-import { BAD, THEMES, CONTEXT, phase, clockData } from "./weakness.js";
+import { THEMES, CONTEXT } from "./weakness.js";
+import { isError, phase, clockData, lowTime, tooFast, turningPoint, WINNING, PHASE_NAME } from "./regeln.js";
 
-export const WHY_VERSION = 1;
+export const WHY_VERSION = 2;   // 2: Phase C (gemeinsamer Wendepunkt, Fehler, Zeitnot aus regeln.js)
 // Eigene Gruende (optional, pro Partie fuer den Wendepunkt)
 export const REASONS = [["seen", "Übersehen"], ["time", "Zeitnot"], ["plan", "Plan fehlte"], ["logic", "Nicht logisch für mich"], ["calc", "Rechenfehler"]];
-const PHASE = { open: "in der Eröffnung", mid: "im Mittelspiel", end: "im Endspiel" };
+const PHASE = { open: "in der " + PHASE_NAME.open, mid: "im " + PHASE_NAME.mid, end: "im " + PHASE_NAME.end };
 const pct = x => Math.round(x * 100) + " %";
 const moveNo = ply => `${Math.ceil(ply / 2)}.${ply % 2 ? "" : ".."}`;
 const times = (n, one, many) => n === 1 ? `1 ${one}` : `${n} ${many}`;
@@ -21,17 +22,16 @@ export function whyLost(g, a, th) {
   const me = !!g.me_white, sign = me ? 1 : -1, n = g.moves.length;
   const w = a.pos.map(p => win(p.cp * sign));
   const cd = clockData(g.pgn, n);
-  const low = i => cd.before && cd.base && cd.before[i] < Math.max(10, cd.base * 0.1);
+  const low = i => !!cd.before && lowTime(cd.before[i], cd.base);
   const b = new Board(), mine = [];
   for (let i = 0; i < n; i++) {
     if (b.turn === me) mine.push({ i, ply: i + 1, before: w[i], after: w[i + 1], phase: phase(b), ...a.moves[i] });
     b.push_uci(g.moves[i]);
   }
-  const bad = mine.filter(m => ["blunder", "mistake", "miss"].includes(m.cls));
+  const bad = mine.filter(isError);
   const drop = m => Math.max(0, m.before - m.after);
-  // Wendepunkt: eigener Zug mit dem groessten Verlust, solange die Partie noch nicht entschieden war
-  const cand = mine.filter(m => m.before >= 0.2 && drop(m) >= BAD);
-  const tp = cand.length ? cand.reduce((x, y) => drop(y) > drop(x) ? y : x) : null;
+  // Wendepunkt: gemeinsame Definition (regeln.turningPoint), dieselbe wie bei den verspielten Gewinnen
+  const tp = turningPoint(mine, w);
   const pts = [];
 
   if (tp) {
@@ -40,7 +40,7 @@ export function whyLost(g, a, th) {
   }
   // Verspielte Gewinnstellung
   const peakI = w.reduce((k, x, i) => x > w[k] ? i : k, 0);
-  if (w[peakI] >= 0.75) pts.push(`Du standest auf Gewinn (${pct(w[peakI])} nach Zug ${Math.ceil(Math.max(1, peakI) / 2)}) und hast den Vorteil wieder hergegeben.`);
+  if (w[peakI] >= WINNING) pts.push(`Du standest auf Gewinn (${pct(w[peakI])} nach Zug ${Math.ceil(Math.max(1, peakI) / 2)}) und hast den Vorteil wieder hergegeben.`);
   // Verpasste Taktik: Gegner hatte gepatzt, du hast es nicht ausgenutzt
   const miss = mine.filter(m => m.cls === "miss");
   if (miss.length) {
@@ -66,8 +66,8 @@ export function whyLost(g, a, th) {
   else if (cd.before) {
     const lowBad = bad.filter(m => low(m.i)).length;
     if (lowBad && lowBad * 2 >= bad.length) pts.push(`Zeitnot: ${lowBad} von ${bad.length} Fehlern mit weniger als 10 % Restzeit.`);
-    else if (cd.spent && cd.base >= 300) {
-      const fast = bad.filter(m => cd.spent[m.i] <= 3).length;
+    else if (cd.spent) {
+      const fast = bad.filter(m => tooFast(cd.spent[m.i], cd.base, m.i)).length;
       if (fast && fast * 2 >= bad.length) pts.push(`Zu schnell: ${fast} von ${bad.length} Fehlern in 3 Sekunden oder weniger gezogen.`);
     }
   }
@@ -75,7 +75,7 @@ export function whyLost(g, a, th) {
   let tip = null;
   if (th && th.errors) {
     const c = {};
-    for (const e of th.errors) if (e.me && e.loss >= BAD) for (const t of e.themes) if (!CONTEXT.has(t) && THEMES[t]) c[t] = (c[t] || 0) + 1;
+    for (const e of th.errors) if (e.me && isError(e)) for (const t of e.themes) if (!CONTEXT.has(t) && THEMES[t]) c[t] = (c[t] || 0) + 1;
     const top = Object.entries(c).sort((x, y) => y[1] - x[1])[0];
     if (top) { pts.push(`Muster: ${THEMES[top[0]][0]}${top[1] > 1 ? ` (${top[1]}×)` : ""}.`); tip = THEMES[top[0]][1]; }
   }
