@@ -149,7 +149,19 @@ export function statistik(liste) {
   const firsts = c => [...first[c].values()].filter(x => x.n >= MIN_GAMES).map(x => ({ ...x, score: x.pts / x.n })).sort((x, y) => y.n - x.n);
   const out = { avg: { w: avg("w"), b: avg("b") }, n: { w: colorSum.w[1], b: colorSum.b[1] }, families, typical, answers, first: { w: firsts("w"), b: firsts("b") } };
   out.tips = vorschlaege(out);
+  out.jeEroeffnung = jeEroeffnung(out);
   return out;
+}
+
+// Lernkonto (I7): eigene Eroeffnungsfehler je Eroeffnung gezaehlt (nur ausgewertete Partien, bis Zug 12)
+// { family, color, games, errs, perGame, repeated, firstErr }, meiste Fehler zuerst
+export function jeEroeffnung(s) {
+  const rep = new Map();
+  for (const e of s.typical) rep.set(e.color + "|" + e.family, (rep.get(e.color + "|" + e.family) || 0) + 1);
+  return s.families.filter(f => f.analysed && f.errs)
+    .map(f => ({ family: f.name, color: f.color, games: f.analysed, errs: Math.round(f.errs * f.analysed), perGame: f.errs,
+      repeated: rep.get(f.color + "|" + f.name) || 0, firstErr: f.firstErr }))
+    .sort((x, y) => y.errs - x.errs || y.perGame - x.perGame);
 }
 const winFor = (cp, white) => 1 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, white ? cp : -cp))));
 

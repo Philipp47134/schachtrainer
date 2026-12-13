@@ -72,6 +72,13 @@ ok(s2.tips.some(t => t.kind === "weak" && t.family === "Sicilian Defense" && t.n
 ok(s2.tips.some(t => t.kind === "first" && t.key === "d2d4"), "Vorschlag: bester erster Zug mit Weiß (1. d4)");
 ok(s2.first.w.length === 2 && s2.first.w.every(x => x.n >= E.MIN_GAMES), "erste Züge erst ab 5 Partien");
 ok(E.statistik([]).families.length === 0, "leere Liste ohne Absturz");
+// I7: Fehler je Eroeffnung fuers Lernkonto
+const je = s.jeEroeffnung, kpJe = je.find(o => o.family === "King's Pawn Game" && o.color === "w");
+ok(Array.isArray(je) && je.length > 0 && je.every(o => o.errs > 0 && o.games > 0), "Fehler je Eröffnung: nur Eröffnungen mit Fehlern");
+ok(kpJe && kpJe.errs === Math.round(kp.errs * kp.analysed) && kpJe.perGame === kp.errs, "Fehler je Eröffnung zählt wie die Statistik");
+ok(kpJe.repeated === s.typical.filter(e => e.family === "King's Pawn Game" && e.color === "w").length && kpJe.repeated >= 1, "wiederholte Fehler je Eröffnung");
+ok(je.every((o, i) => !i || je[i - 1].errs >= o.errs), "meiste Fehler zuerst");
+ok(E.statistik([]).jeEroeffnung.length === 0, "leer ohne Partien");
 // Partie ohne Analyse zaehlt fuer Ergebnisse, nicht fuer Fehler
 const s3 = E.statistik([{ ...liste[3], a: null }]);
 ok(s3.families[0].n === 1 && s3.families[0].analysed === 0 && s3.families[0].errs === null, "ohne Analyse: nur Ergebnis, keine Fehlerzahl");
