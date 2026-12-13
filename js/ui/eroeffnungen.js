@@ -66,6 +66,7 @@ function openFamPanel() {
     <h2 style="margin-top:12px">${esc(f.name)} <span class="dim">mit ${COLOR_NAME[f.color]}</span></h2>
     <p>${f.n} Partien: ${f.w} gewonnen, ${f.d} remis, ${f.l} verloren (${pctOf(f.score)} der Punkte, dein Schnitt mit ${COLOR_NAME[f.color]} ${pctOf(D.avg[f.color])}).</p>
     <p class="dim">Im Buch im Schnitt ${num(f.book, 1)} Züge. Abgewichen bist ${f.devMe === 1 ? "du 1-mal" : `du ${f.devMe}-mal`}, dein Gegner ${f.devOpp}-mal.${f.firstErr ? ` Erster Fehler meist in Zug ${f.firstErr}.` : ""}${f.analysed < f.n ? ` ${f.analysed} von ${f.n} Partien ausgewertet.` : ""}</p>`;
+  if (f.n >= 2 && f.name !== "Unbekannt") h += `<div class="actions" style="margin:8px 0 12px"><button type="button" class="primary" data-olesson="${f.color}|${esc(f.name)}">Lektion zu dieser Eröffnung</button></div>`;
   if (f.themes.length) h += `<p>Häufigste Fehlerthemen bis Zug 12: ${f.themes.map(t => `${esc(t.name)} (${t.n})`).join(", ")}.</p>`;
   h += `<table><tr><th>Variante</th><th>Partien</th><th>Punkte</th></tr>${f.vars.map(v => `<tr><td>${esc(v.name)} <span class="dim">${esc(v.eco)}</span></td><td>${v.n}</td><td>${pctOf(v.score)}</td></tr>`).join("")}</table>`;
   if (typ.length) h += `<h2 style="margin-top:18px">Typische Fehler</h2>${typ.map(openTip).join("")}`;
@@ -82,5 +83,6 @@ function openFamPanel() {
 function bindOpen() {
   document.querySelectorAll("#panel [data-ofam]").forEach(b => b.onclick = () => { const [color, ...n] = b.dataset.ofam.split("|"); openFam = { color, name: n.join("|") }; openFamPanel(); });
   document.querySelectorAll("#panel [data-opz]").forEach(b => b.onclick = () => openPuzzle("id=" + encodeURIComponent(b.dataset.opz)));
+  document.querySelectorAll("#panel [data-olesson]").forEach(b => b.onclick = () => { const [c, ...n] = b.dataset.olesson.split("|"); openMyLesson(c, n.join("|")); });
   document.querySelectorAll("#panel [data-ogame]").forEach(b => b.onclick = () => openGame(b.dataset.ogame, +b.dataset.oply));
 }
