@@ -186,11 +186,12 @@ function bindWhy(g, jump) {
   if ($("#why-go") && jump) $("#why-go").onclick = jump;
 }
 // Game Rating (Schaetzung): Spielstaerke in dieser einen Partie, aus Genauigkeit + groben Fehlern.
-// 13.12.: kombiniert aus der alten Kurve (30 %) und einer Geraden durch 20 Werte aus chess.com Game Review (70 %, 10 Partien,
-// Rating ~ 34,5 x Genauigkeit - 1550). Ueber 97 % (keine Daten) zaehlt die alte Kurve zur Haelfte. Abweichung zu chess.com im Schnitt
-// bei 20 Werten 176 statt 250 (urspruengliche Formel), Patzer-Abzug halbiert (60 -> 30). Mit mehr Paaren neu rechnen: tests/werkzeuge/gamerating-kalibrieren.mjs
-const GR_POINTS = [[45, 100], [50, 200], [60, 525], [70, 850], [80, 1250], [85, 1450], [90, 1675], [95, 1925], [98, 2300], [100, 2450]];
-const GR_BLUNDER = 30; // Abzug je grobem Patzer ueber 1 pro 40 eigene Zuege
+// 13.12. abends: aus 14 Werten von 7 chess.com-Partien gegen Menschen (Paare in gamerating/paare.json, per chess.com-Archiv den
+// Partien zugeordnet). Gerade Rating ~ 27,8 x Genauigkeit - 1110, im Datenbereich 90 % Gerade + 10 % alte Kurve, ueber 98 % mehr alte Kurve.
+// Elo der Spieler verbessert die Schaetzung nicht (Kreuztest 122 statt 107), Partien gegen chess.com-Bots/Coaches folgen einer anderen
+// Kurve und sind nicht drin. Abweichung bei Menschen-Partien 95 statt 143; Gegenprobe (halbe Daten anpassen, andere Haelfte pruefen) besser.
+const GR_POINTS = [[45, 150], [50, 275], [60, 550], [70, 850], [80, 1125], [85, 1300], [90, 1450], [95, 1625], [98, 1725], [100, 2075]];
+const GR_BLUNDER = 20; // Abzug je grobem Patzer ueber 1 pro 40 eigene Zuege (Regression: ca. -19)
 function gameRating(acc, moves, white) {
   if (acc == null || !moves) return null;
   const mine = moves.filter((m, i) => (i % 2 === 0) === white);
