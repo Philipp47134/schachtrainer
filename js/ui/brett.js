@@ -15,7 +15,7 @@ const CLS = {
   mistake: ["?", "Fehler"], miss: [CROSS, "Verpasst"], blunder: ["??", "Patzer"],
 };
 const BAD = ["mistake", "miss", "blunder"];
-const TC = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", daily: "Täglich", bot: "Bot" };
+const TC = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", daily: "Täglich", classical: "Klassisch", import: "Importiert", bot: "Bot" };
 const badge = c => `<span class="badge ${c}" title="${CLS[c][1]}">${CLS[c][0]}</span>`;
 
 async function api(path, body) {

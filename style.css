@@ -308,3 +308,8 @@ table.otab td:first-child { max-width: 220px; }
 table.otab td:not(:first-child), table.otab th { white-space: nowrap; }
 table.otab th { white-space: normal; font-size: 12px; }
 @media (max-width: 600px) { table.otab .opt { display: none; } table.otab td, table.otab th { padding: 4px 3px; } }
+/* Import / PGN (Phase G3) */
+.listhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.listhead h2 { margin-bottom: 12px; }
+.syncform textarea, .syncform select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.syncform textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13px; resize: vertical; width: 100%; box-sizing: border-box; }

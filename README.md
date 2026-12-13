@@ -1,6 +1,6 @@
 # Schachtrainer (Web-App)
 
-Läuft komplett im Browser (Handy, PC, Laptop): Partien von chess.com laden, mit Stockfish analysieren,
+Läuft komplett im Browser (Handy, PC, Laptop): Partien von chess.com laden (dazu PGN einfügen oder Lichess-Partien auf Knopfdruck holen, Export als PGN), mit Stockfish analysieren,
 Schwächen, Taktiken, Trainer-Bot, Üben mit Wiederholung, Konvertieren. Installierbar als App (PWA).
 
 Abgleich zwischen Geräten über Supabase. URL und Schlüssel werden in der App unter
