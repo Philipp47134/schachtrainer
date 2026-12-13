@@ -102,6 +102,17 @@ async function poll() {
     timer = setTimeout(poll, 4000);
   }
 }
+// chess.com automatisch abrufen: beim Öffnen, danach stündlich solange die App offen ist,
+// und beim Zurückkehren zur App, wenn der letzte Abruf über eine Stunde her ist
+const AUTO_SYNC_MS = 60 * 60 * 1000;
+let lastAutoSync = Date.now();
+function autoSync() {
+  if (document.hidden || Date.now() - lastAutoSync < AUTO_SYNC_MS || lastStatus.sync === "running") return;
+  lastAutoSync = Date.now();
+  api("sync", {}).then(poll).catch(() => {});
+}
+setInterval(autoSync, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", autoSync);
 (async () => {
   setView("today");
   try { levels = await api("levels"); await api("sync", {}); await loadGames(); } catch { /* poll zeigt den Fehler */ }
