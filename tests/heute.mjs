@@ -1,5 +1,5 @@
 // Tests fuer die Startseite "Heute" (js/heute.js): node tests/heute.mjs
-import { plan, pickLesson } from "../js/heute.js";
+import { plan, pickLesson, openingItem } from "../js/heute.js";
 let fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.log("FEHLER:", m); } else console.log("ok:", m); };
 const th = (id, score, recurring, extra = {}) => ({ id, name: id, tip: "Tipp " + id, score, level: score == null ? "unbekannt" : score < 50 ? "schwach" : score < 75 ? "unsicher" : "gefestigt", recurring, trend: 0, tips: [], ...extra });
@@ -40,5 +40,20 @@ ok(r.items.find(i => i.kind === "puzzles" && i.theme === "hang").of === 2, "Aufg
 // 6. Alle passenden Lektionen erledigt -> Wiederholen, freiwillig
 const pl = pickLesson([th("fork", 30, true)], lessons, ["t-fork"], []);
 ok(pl.repeat && pl.L.id === "t-fork", "alle erledigt -> Lektion zum Wiederholen");
+
+// 7. Eroeffnung (I7): ein wiederholter Eroeffnungsfehler pro Tag
+const op = (p, extra = {}) => ({ family: "Sizilianisch", color: "b", n: 3, moveNo: 5, san: "Le7", best: "Sf6", puzzle: p, later: false, today: false, ...extra });
+ok(openingItem([]) === null, "keine Eroeffnungsfehler -> kein Punkt");
+ok(openingItem([op(null)]) === null, "ohne Aufgabe -> kein Punkt");
+let oi = openingItem([op("g1:9", { later: true }), op("g2:11")]);
+ok(oi && oi.puzzle === "g2:11" && oi.n === 0 && oi.of === 1, "spaeter faellige Aufgabe uebersprungen, naechste genommen");
+ok(/Sizilianisch mit Schwarz, Zug 5 \(Le7 kam 3× vor\)/.test(oi.text), "Text nennt Eroeffnung, Farbe, Zug und Haeufigkeit");
+oi = openingItem([op("g1:9", { later: true, today: true }), op("g2:11")]);
+ok(oi.puzzle === "g1:9" && oi.n === 1, "heute geuebt -> abgehakt");
+ok(openingItem([op("g1:9", { later: true })]) === null, "alle spaeter faellig -> kein Punkt");
+r = plan({ ...base, openings: [op("g2:11")], konto: { themes: [th("hang", 30, true)] } });
+ok(r.items.some(i => i.kind === "opening") && r.progress.of === 1 + 1 + 8, "Eroeffnung zaehlt im Tagesplan als Pflichtschritt");
+r = plan({ ...base, konto: { themes: [th("hang", 30, true)] } });
+ok(!r.items.some(i => i.kind === "opening"), "ohne openings-Eingang unveraendert");
 console.log(fail ? `${fail} Fehler` : "alle Tests ok");
 process.exit(fail ? 1 : 0);
