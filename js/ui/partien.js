@@ -42,7 +42,7 @@ const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
 // Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
-const TAB_OF = { review: "games", learn: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
+const TAB_OF = { review: "games", import: "games", learn: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
   train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"]],
   stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
@@ -83,35 +83,37 @@ function setView(v) {
   subnav();
   Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
   if (v === "games") { blankBoard(); listPanel(); }
+  if (v === "import") { blankBoard(); importPanel(); }
   if (v === "play") showPlay();
   if (v === "weak") { blankBoard(); loadProfile(); }
   if (v === "open") { blankBoard(); openFam = null; loadOpenings(); }
   if (v === "train") { names(); evalBar(null); draw(); }
   $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today" || v === "open");
-  $("main").classList.toggle("noboard", v === "games" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today");
+  $("main").classList.toggle("noboard", v === "games" || v === "import" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today");
   if (v === "prog") loadProgress();
   if (v === "today") { blankBoard(); loadToday(); }
   if (v === "goal") { blankBoard(); loadGoal(); }
   if (v === "learn") { blankBoard(); lessonsPanel(); }
   if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
-  $("#controls").style.visibility = v === "learn" || v === "games" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
+const SRC_NAME = { lichess: "Lichess", pgn: "PGN" };
 async function loadGames() { games = await api("games"); if (view === "games") listPanel(); }
 function listPanel() {
   const f = games.filter(g => (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res));
   const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   const top = $("#panel").scrollTop;
-  $("#panel").innerHTML = `<h2>${f.length} Partien</h2>
+  $("#panel").innerHTML = `<div class="listhead"><h2>${f.length} Partien</h2><button type="button" id="imp-open" class="quiet">Importieren / PGN</button></div>
     <div class="filters"><select id="f-tc" aria-label="Spielart">${opt("", "Alle Spielarten", filter.tc)}${Object.entries(TC).map(([k, t]) => opt(k, t, filter.tc)).join("")}</select>
     <select id="f-res" aria-label="Ergebnis">${opt("", "Alle Ergebnisse", filter.res)}${opt("win", "Gewonnen", filter.res)}${opt("loss", "Verloren", filter.res)}${opt("draw", "Remis", filter.res)}</select></div>
     ${f.slice(0, shown).map(g => {
       const [opp, elo, acc] = g.me_white ? [g.black, g.black_elo, g.aw] : [g.white, g.white_elo, g.ab];
       const o = outcomeOf(g), d = new Date(g.end_time * 1000);
       return `<button type="button" class="row" data-id="${esc(g.id)}"><i class="${o}" title="${{ win: "Gewonnen", loss: "Verloren", draw: "Remis" }[o]}"></i>
-        <span>${esc(opp)} ${elo ? `<span class="dim">${elo}</span>` : ""}<small>${TC[g.time_class] || esc(g.time_class)}, ${d.toLocaleDateString("de-AT", { day: "numeric", month: "short" })}${g.opening ? ", " + esc(g.opening) : ""}</small></span>
+        <span>${esc(opp)} ${elo ? `<span class="dim">${elo}</span>` : ""}<small>${SRC_NAME[g.source] ? SRC_NAME[g.source] + ", " : ""}${TC[g.time_class] || esc(g.time_class)}, ${d.toLocaleDateString("de-AT", { day: "numeric", month: "short" })}${g.opening ? ", " + esc(g.opening) : ""}</small></span>
         <span class="acc">${acc != null ? acc.toFixed(1).replace(".", ",") + " %" : '<span class="dim">offen</span>'}</span></button>`;
     }).join("")}
     ${f.length > shown ? '<div class="actions"><button type="button" id="more">Mehr anzeigen</button></div>' : ""}
@@ -119,6 +121,7 @@ function listPanel() {
   $("#panel").scrollTop = top;
   $("#f-tc").onchange = e => { filter.tc = e.target.value; shown = 60; listPanel(); };
   $("#f-res").onchange = e => { filter.res = e.target.value; shown = 60; listPanel(); };
+  $("#imp-open").onclick = () => setView("import");
   if ($("#more")) $("#more").onclick = () => { shown += 100; listPanel(); };
   document.querySelectorAll(".row").forEach(b => b.onclick = () => openGame(b.dataset.id));
 }
@@ -139,7 +142,7 @@ function reviewPanel() {
   const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
   let h = `<button type="button" class="quiet" id="back">← Alle Partien</button>
     <h2 style="margin-top:12px">${word} gegen ${esc(g.me_white ? g.black : g.white)}</h2>
-    <div class="dim">${g.eroeffnung && g.eroeffnung.eco ? esc(g.eroeffnung.eco) + " " : ""}${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf chess.com ansehen</a>` : ""}</div>`;
+    <div class="dim">${g.eroeffnung && g.eroeffnung.eco ? esc(g.eroeffnung.eco) + " " : ""}${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf ${g.source === "lichess" ? "Lichess" : g.source === "chess.com" ? "chess.com" : "der Quelle"} ansehen</a>` : ""}</div>`;
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
     const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
@@ -154,9 +157,11 @@ function reviewPanel() {
     const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
     h += `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${n(c, 0)}</td><td>${n(c, 1)}</td></tr>`).join("")}</table>`;
   }
+  h += `<div class="actions"><button type="button" id="pgn-save" class="quiet">Als PGN speichern</button></div>`;
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = 0;
   $("#back").onclick = () => setView("games");
+  $("#pgn-save").onclick = () => exportOne(g);
   $("#best").onclick = toggleBest;
   bindWhy(g, () => go(g.why.turn.ply));
   if ($("#dev-go")) $("#dev-go").onclick = () => go(g.eroeffnung.dev.ply);

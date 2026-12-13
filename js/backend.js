@@ -17,6 +17,7 @@ import * as konto from "./konto.js";
 import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
 import * as eroeffnung from "./eroeffnung.js";
+import * as pgn from "./pgn.js";
 
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
@@ -27,6 +28,8 @@ const CONV_POOL = 15, CONV_LINE_PLIES = 16;
 const now = () => Math.floor(Date.now() / 1000);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 export const userName = () => localStorage.getItem("chesscomUser") || "MrPi314159265358";
+export const lichessName = () => localStorage.getItem("lichessUser") || "";
+export const LICHESS_MAX = [10, 20, 50, 100];
 
 function replay(ucis) {
   if (!Array.isArray(ucis) || ucis.length > 1000) throw new Error("moves");
@@ -291,6 +294,47 @@ export class Backend {
     this.sync_text = n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell";
     this.sync_state = "done";
     await this.store.setMeta("lastSync", now());
+  }
+
+  // ---------- Import (Phase G3): PGN-Text oder Lichess, nur auf Klick ----------
+  // Neue Partien werden wie Bot-Partien abgeglichen (Art "botgames"); doppelte (gleiche Spieler + Zuege) werden uebersprungen.
+  async addImported(rows) {
+    const seen = new Set(this.gamesAll().map(pgn.gameKey)), fresh = [];
+    let dup = 0;
+    for (const g of rows) {
+      const k = pgn.gameKey(g);
+      if (this.store.has("games", g.id) || seen.has(k)) { dup++; continue; }
+      seen.add(k); fresh.push(g);
+    }
+    for (const g of fresh) await this.store.put("games", g.id, g, { sync: "botgames" });
+    if (fresh.length) this.bump();
+    return { added: fresh.length, dup, ids: fresh.map(g => g.id) };
+  }
+  async import_pgn(text, side) {
+    if (String(text || "").length > 5e6) throw new Error("Text zu lang (höchstens 5 MB)");
+    const r = pgn.importPgn(text, { names: [userName(), lichessName()], side });
+    const a = await this.addImported(r.games);
+    return { ...a, found: r.games.length + r.errors.length, errors: r.errors.slice(0, 20), more_errors: Math.max(0, r.errors.length - 20) };
+  }
+  async import_lichess(user, max) {
+    user = String(user || "").trim();
+    if (!/^[A-Za-z0-9_-]{2,30}$/.test(user)) throw new Error("Ungültiger Lichess-Name");
+    max = LICHESS_MAX.includes(+max) ? +max : 20;
+    let r;
+    try { r = await fetch(pgn.lichessUrl(user, max), { headers: { Accept: "application/x-ndjson" } }); }
+    catch (e) { throw new Error(`Lichess nicht erreichbar (${e.message}). Du kannst die Partien auf lichess.org als PGN herunterladen und hier einfügen.`); }
+    if (r.status === 404) throw new Error(`Lichess kennt den Namen „${user}“ nicht`);
+    if (r.status === 429) throw new Error("Lichess bremst gerade (zu viele Anfragen). Versuch es in einer Minute noch einmal.");
+    if (!r.ok) throw new Error("Lichess antwortet mit Fehler " + r.status);
+    localStorage.setItem("lichessUser", user);
+    const p = pgn.importLichess(await r.text(), user);
+    const a = await this.addImported(p.games);
+    return { ...a, found: p.games.length + p.errors.length, errors: p.errors.slice(0, 20), more_errors: Math.max(0, p.errors.length - 20) };
+  }
+  export_pgn(ids) {
+    const want = ids && ids.length ? new Set(ids) : null;
+    const gs = this.gamesAll().filter(g => !want || want.has(g.id)).sort((a, b) => a.end_time - b.end_time);
+    return { n: gs.length, text: gs.map(g => { try { return pgn.toPgn(g); } catch (e) { console.error("PGN", g.id, e); return ""; } }).filter(Boolean).join("\n") };
   }
 
   // ---------- Analyse-Warteschlange ----------
@@ -1046,6 +1090,9 @@ export class Backend {
       case "rate": return this.rate(d.id, !!d.ok);
       case "why_reason": return this.why_reason(String(d.id), d.r ?? null);
       case "save": return this.save(d);
+      case "import_pgn": return this.import_pgn(d.text, d.side);
+      case "import_lichess": return this.import_lichess(d.user, d.max);
+      case "export_pgn": return this.export_pgn(Array.isArray(d.ids) ? d.ids.map(String) : null);
       case "lesson_done": return this.lesson_done(String(d.id));
     }
     throw new Error("not found: " + p);
