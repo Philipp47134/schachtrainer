@@ -8,6 +8,9 @@ const UNION_KEYS = ["lessonsDone"];
 const parseList = s => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 export function unionList(a, b) { const out = parseList(a); for (const x of parseList(b)) if (!out.includes(x)) out.push(x); return out; }
 
+// Eintraege im meta-Speicher, die nur einmal geschrieben werden (Lernkonto: Lektion erledigt mit Datum, Konvertieren-Fehler)
+const LOG_KINDS = ["lesson", "convrev"];
+
 export class Sync {
   constructor(backend) {
     this.b = backend; this.store = backend.store;
@@ -101,6 +104,7 @@ export class Sync {
     return { ts: +(LS.getItem("settingsTs") || 0), v };
   }
   rowFor(kind, id) {
+    if (LOG_KINDS.includes(kind)) return this.store.meta(kind + "|" + id);
     if (kind === "settings") return this.settingsRow();
     if (kind === "why") return this.store.meta("why|" + id);
     if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
@@ -142,6 +146,7 @@ export class Sync {
   async merge(kind, id, d) {
     const st = this.store, opt = { fromRemote: true };
     if (!d) return false;
+    if (LOG_KINDS.includes(kind)) { if (st.meta(kind + "|" + id)) return false; await st.put("meta", kind + "|" + id, d, { sync: null }); return true; }
     switch (kind) {
       case "analysis": if (st.has("analysis", id)) return false; await st.put("analysis", id, d, opt); return true;
       case "puzzle_log": case "conv_log": if (st.has(kind, id)) return false; await st.put(kind, id, d, opt); return true;

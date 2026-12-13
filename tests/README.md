@@ -101,3 +101,8 @@ pip install chess; apt install stockfish
 python3 select.py && python3 deep.py && python3 label.py && python3 build.py
 ```
 Wichtig: Der Testsatz soll stabil bleiben, damit Vergleiche über die Phasen gültig sind. Neu erzeugen nur bewusst und dann eine neue Baseline speichern.
+
+## Lernkonto (Phase D)
+```
+node tests/konto.mjs      # Beherrschungswert, einmalig vs. wiederkehrend, Trend, Trainingsblöcke vorher/nachher, Tipps, Gewinn verwerten
+```

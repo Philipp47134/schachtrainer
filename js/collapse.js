@@ -3,7 +3,7 @@ import { Board, Move } from "./pc.js";
 import { win } from "./analysis.js";
 import { BAD, THEMES, is_aggressive, phase, clockData } from "./weakness.js";
 
-const WINNING = 0.75, SAFE = 0.60, EVEN = [0.35, 0.65], LOW_TIME = 0.10;
+export const WINNING = 0.75; const SAFE = 0.60, EVEN = [0.35, 0.65], LOW_TIME = 0.10;
 const PHASE = { open: "Eröffnung", mid: "Mittelspiel", end: "Endspiel" };
 
 function reason(term, won) {
