@@ -82,8 +82,16 @@ const fakeSync = rows => {
   s.settingsChanged = () => { s.changed++; };
   s.rest = async (m, q) => {
     s.calls.push(q);
-    const p = new URLSearchParams(q.slice(1)), since = p.get("updated_at").slice(4), off = +p.get("offset"), lim = +p.get("limit");
-    return rows.filter(r => r.updated_at >= since).slice(off, off + lim);
+    // wie PostgREST: sortiert nach (updated_at, kind, id), Filter updated_at=gte. oder or=(...) nach der letzten Zeile
+    const p = new URLSearchParams(q.slice(1)), lim = +p.get("limit"), cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+    let r = [...rows].sort((a, b) => cmp(a.updated_at, b.updated_at) || cmp(a.kind, b.kind) || cmp(a.id, b.id));
+    if (p.get("or")) {
+      const [t, , k, , , i] = [...p.get("or").matchAll(/"([^"]*)"/g)].map(m => m[1]);
+      r = r.filter(x => x.updated_at > t || (x.updated_at === t && (x.kind > k || (x.kind === k && x.id > i))));
+    } else if (p.get("updated_at")) r = r.filter(x => x.updated_at >= p.get("updated_at").slice(4));
+    const page = r.slice(0, lim);
+    if (s.onPage) s.onPage();
+    return page;
   };
   return s;
 };
@@ -118,6 +126,19 @@ await test("Abgleich: 600 Zeilen mit gleichem Zeitstempel gehen nicht verloren",
   await s.pull();
   assert.deepEqual(seen, ["neu"]);
   seen.length = 0; await s.pull(); assert.deepEqual(seen, []);
+});
+await test("Abgleich: ein anderes Geraet loescht waehrend des Abholens Zeilen, nichts geht verloren", async () => {
+  mem.clear();
+  const rows = [];
+  for (let i = 0; i < 1200; i++) rows.push({ kind: i % 2 ? "analysis" : "puzzles", id: String(i).padStart(4, "0"), data: {}, updated_at: "2026-12-12T10:00:00.1+00:00" });
+  const s = fakeSync(rows), seen = [];
+  s.merge = async (k, id) => { seen.push(id); return true; };
+  // nach der ersten Seite: 300 alte Analyse-Zeilen werden geloescht (wie bei der Umstellung aufs kompakte Format)
+  let pages = 0;
+  s.onPage = () => { if (pages++ === 1) for (let j = rows.length - 1, n = 0; j >= 0 && n < 300; j--) if (rows[j].kind === "analysis" && !seen.includes(rows[j].id)) { rows.splice(j, 1); n++; } };
+  await s.pull();
+  const left = rows.filter(r => r.kind === "puzzles").map(r => r.id);
+  assert.ok(left.every(id => seen.includes(id)), "alle nicht geloeschten Zeilen abgeholt");
 });
 
 console.log(`${ok} bestanden, ${bad} fehlgeschlagen`);
