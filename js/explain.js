@@ -3,10 +3,10 @@
 // Dann: Was haette der beste Zug (p.pv) gebracht? Zuletzt Stellungsmerkmale
 // (Entwicklung, Dame zu frueh, Koenigssicherheit, Bauernstruktur, Abtausch, Tempo, Freibauer).
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, DIRS, sqName, file, rank, square, attacksOn, attackersOn } from "./pc.js";
-import { VAL, see, material, san_de, line_de } from "./analysis.js";
+import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
 
-export const EXPLAIN_VERSION = 6;
+export const EXPLAIN_VERSION = 7;
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 export const FALLBACK_TAG = "Bessere Fortsetzung verpasst";
@@ -414,7 +414,7 @@ function nullThreat(b, deep) {
   if (!n.is_legal(mv)) return null;
   const pv = settle(n, t.pv, 12), s = b.turn ? 1 : -1;
   const L = ledger(n, pv, 12);
-  return { gain: net(n, pv, 12), san: san_de(n, mv), line: line_de(n, pv, 5), targets: L.won, first: t.pv[0],
+  return { gain: net(n, pv, 12), san: san_de(n, mv), line: line_de(n, pv, 5), targets: L.won, first: t.pv[0], quiet: !n.is_capture(mv),
     mate: t.mate !== null && t.mate * s < 0 ? -t.mate * s : null };
 }
 // Stellung am Ende einer Mattvariante
@@ -467,6 +467,81 @@ function trapped(b, sq) {
   return true;
 }
 
+// ---------- Phase 4: weitere Motive (Ueberlastung, Ablenkung, Zwischenzug, Damenfesselung, Umwandlung, Dauerschach/Patt) ----------
+// Alle Motive werden an der Engine-Variante belegt; ohne Beleg gibt es keinen Befund.
+// Stellungsschluessel fuer Wiederholungen: Brett und Zugrecht (Rochaderechte, die im Schachgeben verloren gehen, zaehlen nicht)
+const posKey = c => c.fen().split(" ").slice(0, 2).join(" ");
+// Variante Zug fuer Zug: Raster vor dem Zug, Seite, Zug, geschlagener Stein, Schach, Umwandlung, Stellungsschluessel, Patt
+// (SAN wird aus der Partie-Notation von chess.js genommen; Patt nur auf Wunsch, weil teuer)
+export function steps(b, ucis, max = 16, stale = false) {
+  const c = b.copy(false), out = [];
+  for (let i = 0; i < Math.min(max, (ucis || []).length); i++) {
+    const mv = Move.from_uci(ucis[i]), g = c.grid(), side = c.turn, pc = g[mv.from_square];
+    if (!pc || pc.color !== side) break;
+    const ep = pc.type === PAWN && file(mv.from_square) !== file(mv.to_square) && !g[mv.to_square];
+    const capSq = g[mv.to_square] ? mv.to_square : ep ? mv.to_square + (side ? -8 : 8) : null;
+    if (!tryPush(c, mv)) break;
+    const check = c.is_check();
+    out.push({ i, g, side, m: mv, san: de(c.last_san), piece: pc.type, cap: capSq !== null ? (g[capSq] ? g[capSq].type : PAWN) : null, capSq,
+      check, promo: mv.promotion || null, key: posKey(c), stale: stale && !check && c.is_stalemate() });
+  }
+  return out;
+}
+// Dauerschach: Jeder Zug von side bis zur Stellungswiederholung gibt Schach (mindestens zwei Schachs)
+export function perpetual(b, st, side) {
+  const seen = new Set([posKey(b)]);
+  let checks = 0;
+  for (const x of st) {
+    if (x.side === side) { if (!x.check) return null; checks++; }
+    if (seen.has(x.key)) return checks >= 2 ? x.i : null;
+    seen.add(x.key);
+  }
+  return null;
+}
+// Erste Umwandlung von side in der Variante; Startfeld des Bauern zurueckverfolgen
+export function promotionOf(st, side) {
+  const k = st.findIndex(x => x.side === side && x.promo);
+  if (k < 0) return null;
+  let sq = st[k].m.from_square;
+  for (let j = k - 1; j >= 0; j--) if (st[j].side === side && st[j].m.to_square === sq && st[j].piece === PAWN) sq = st[j].m.from_square;
+  return { i: st[k].i, from: sq, to: st[k].m.to_square, promo: st[k].promo };
+}
+// Fesselt eine Langschrittfigur von !color die Figur auf sq an den eigenen Koenig? -> Feld des Fesselnden | null
+export function pinnerOf(g, sq) {
+  const pc = g[sq];
+  if (!pc) return null;
+  const k = kingSq(g, pc.color);
+  if (k === null) return null;
+  const df = Math.sign(file(sq) - file(k)), dr = Math.sign(rank(sq) - rank(k));
+  const diag = Math.abs(file(sq) - file(k)) === Math.abs(rank(sq) - rank(k));
+  if (!(diag || file(sq) === file(k) || rank(sq) === rank(k)) || (df === 0 && dr === 0)) return null;
+  let f = file(k) + df, r = rank(k) + dr;
+  while (square(f, r) !== sq) { if (g[square(f, r)]) return null; f += df; r += dr; }
+  for (f += df, r += dr; f >= 0 && f < 8 && r >= 0 && r < 8; f += df, r += dr) {
+    const p = g[square(f, r)];
+    if (!p) continue;
+    if (p.color === pc.color) return null;
+    return p.type === QUEEN || p.type === (diag ? BISHOP : ROOK) ? square(f, r) : null;
+  }
+  return null;
+}
+// Ueberlastung / Ablenkung in einer Variante: side zieht auf X (a), der Verteidiger D schlaegt dort (r) und
+// deckt danach den Stein auf Y nicht mehr, den side sofort mit Gewinn schlaegt (z). Solange D stand, war Y sicher.
+// Ueberlastung: X war ein eigener Stein, den D ebenfalls deckte (zwei Aufgaben). Sonst Ablenkung (Opfer oder Schach auf X).
+export function overload(st, side, firstMoves = 2) {
+  for (let j = 0; j + 2 < st.length; j++) {
+    const a = st[j], r = st[j + 1], z = st[j + 2];
+    if (a.side !== side || j >= firstMoves * 2) continue;
+    if (r.cap === null || r.m.to_square !== a.m.to_square || z.cap === null || z.capSq === a.m.to_square) continue;
+    const D = r.m.from_square, Y = z.capSq;
+    if (!attacksOn(r.g, D).includes(Y) || attacksOn(z.g, r.m.to_square).includes(Y)) continue;
+    if (gainG(z.g, z.m) < 1 || !r.g[z.m.from_square] || gainG(r.g, z.m) >= 1) continue;
+    const over = a.cap !== null && attacksOn(a.g, D).includes(a.m.to_square);
+    return { over, a, r, z, D, Dt: r.piece, X: a.m.to_square, tX: a.cap, Y, tY: z.cap };
+  }
+  return null;
+}
+
 // ---------- Lerntipps je Fehlertyp (mit Figuren/Feldern aus der Stellung) ----------
 export const TIPS = {
   "Matt zugelassen": [c => "Prüfe vor jedem Zug alle Schachs des Gegners. Gibt es eins, das deinen König festsetzt?", c => "Wenn gegnerische Dame und Türme nahe an deinem König stehen, frag dich bei jedem Zug: Kann er jetzt matt setzen?"],
@@ -502,6 +577,21 @@ export const TIPS = {
   "Spieß übersehen": [c => "Stehen zwei gegnerische Figuren auf einer Linie, greif die vordere an: Muss sie weichen, fällt die hintere."],
   "Abzug übersehen": [c => "Steht eine eigene Figur vor deinem Läufer, Turm oder der Dame, prüf, was ein Abzug mit Angriff oder Schach bringt."],
   "Taktik übersehen": [c => "Schau vor jedem Zug nach Schachs, Schlägen und Drohungen, auch für Kombinationen über zwei, drei Züge."],
+  "Umwandlung zugelassen": [c => "Zähle bei Freibauern die Züge bis zum Umwandlungsfeld, für beide Seiten. Ein Bauer auf der vorletzten Reihe ist so viel wert wie eine Figur.", c => "Halte gegnerische Freibauern mit dem König oder einer Figur vor dem Bauern auf, bevor sie loslaufen."],
+  "Umwandlung verpasst": [c => "Zähle bei deinem Freibauern die Züge bis zur Umwandlung. Oft ist Durchlaufen stärker als jeder andere Plan.", c => "Prüf bei einem weit vorgerückten Bauern zuerst, ob der Gegner ihn noch aufhalten kann."],
+  "Überlastung zugelassen": [c => "Frag dich bei jeder Figur: Was deckt sie alles? Deckt eine Figur zwei Dinge, kann sie nur eines davon halten.", c => "Wenn ein Verteidiger zwei Aufgaben hat, gib ihm Hilfe oder zieh eines der gedeckten Ziele weg."],
+  "Überlastung übersehen": [c => "Such gegnerische Figuren, die zwei Dinge gleichzeitig decken. Schlag auf das eine Ziel, dann fällt das andere."],
+  "Ablenkung zugelassen": [c => "Prüf, welche Figur bei dir eine wichtige Deckung hält. Kann der Gegner sie mit einem Opfer oder Schach weglocken?"],
+  "Ablenkung übersehen": [c => "Hält eine gegnerische Figur eine wichtige Deckung, such ein Opfer oder Schach, das sie von ihrem Posten weglockt."],
+  "Zwischenzug des Gegners übersehen": [c => "Rechne nach einem Schlagzug nicht nur mit dem Zurückschlagen. Prüf, ob der Gegner vorher ein Schach oder eine Drohung einschieben kann."],
+  "Zwischenzug übersehen": [c => "Bevor du zurückschlägst: Gibt es zuerst ein Schach oder eine stärkere Drohung? Das Zurückschlagen läuft oft nicht weg."],
+  "Damenfesselung zugelassen": [c => "Stell die Dame nicht auf eine Linie oder Diagonale mit dem eigenen König, wenn ein gegnerischer Läufer oder Turm sie erreichen kann."],
+  "Damenfesselung übersehen": [c => "Stehen gegnerische Dame und König auf einer Linie, prüf, ob ein Läufer oder Turm die Dame fesseln kann."],
+  "Zweizügige Drohung übersehen": [c => "Frag nach jedem gegnerischen Zug nicht nur, was er sofort schlagen kann, sondern auch, was er mit zwei Zügen vorhat (Schach, dann Schlag)."],
+  "Dauerschach zugelassen": [c => "In einer gewonnenen Stellung zuerst den König absichern. Prüf, ob der Gegner mit Schachs nicht mehr aufhört."],
+  "Dauerschach verpasst": [c => "In einer verlorenen Stellung nach Dauerschach suchen: Kann die Dame oder ein Springer den König immer wieder angreifen?"],
+  "Patt zugelassen": [c => "Wenn du klar vorne liegst, prüf vor jedem Zug, ob der gegnerische König danach noch einen Zug hat."],
+  "Patt verpasst": [c => "In verlorenen Endspielen mit wenig Material: Such nach einem Patt, etwa indem du deine letzten Figuren loswirst."],
   "Königsangriff zugelassen": [c => "Wenn der Gegner mehrere Figuren in Richtung deines Königs hat, zieh Verteidiger heran, bevor du selbst angreifst."],
   "Königsstellung geschwächt": [c => "Bauern vor dem rochierten König nur ziehen, wenn es nötig ist. Jede Lücke wird ein Einfallsfeld."],
   "Rochade verschenkt": [c => "Rochiere früh, bevor der König ziehen muss. Ohne Rochaderecht bleibt der König oft in der Mitte."],
@@ -564,9 +654,13 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null) {
 }
 // Art der Ursache eines Tags: Matt, Material verloren, Gewinn verpasst oder Stellung
 const KIND_MATE = /Matt|matt|Doppelschach/, KIND_LOST = new Set(["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
-  "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen"]);
-const KIND_WON = new Set(["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen"]);
+  "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen",
+  "Umwandlung zugelassen", "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen"]);
+const KIND_WON = new Set(["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen",
+  "Umwandlung verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen"]);
+const KIND_REMIS = new Set(["Dauerschach zugelassen", "Patt zugelassen", "Dauerschach verpasst", "Patt verpasst"]);
 export function kindOf(tag) {
+  if (KIND_REMIS.has(tag)) return "remis";
   if (KIND_MATE.test(tag)) return /verpasst|übersehen$/.test(tag) && tag !== "Mattdrohung übersehen" ? "matev" : "matez";
   return KIND_LOST.has(tag) ? "lost" : KIND_WON.has(tag) ? "won" : "pos";
 }
@@ -633,6 +727,34 @@ function collect(b, m, p, q, cls, own, deep) {
     R("Matt zugelassen", n === 1 ? `${san} erlaubt sofort ${rSan} matt.` : `${san} erlaubt ein erzwungenes Matt in ${n} Zügen.`, { refute: mateLine });
   }
 
+  // Phase 4: lange Varianten (mit Nachanalyse bis 20 Halbzuege, sonst die der Hauptanalyse) fuer Umwandlung, Dauerschach, Ueberlastung
+  const rawQ = deep && deep.q && deep.q.pv ? deep.q.pv : (q.pv || []), rawP = bestOk ? (deep && deep.p && deep.p.pv ? deep.p.pv : (p.pv || [])) : [];
+  const evB = p.cp * s, evA = q.cp * s, even = x => x.mate === null && Math.abs(x.cp) <= 50;
+  const stQ = steps(after, rawQ, 16, evB >= 150 && even(q)), stP = steps(b, rawP, 16, evA <= -150 && even(p));
+  // Remis zugelassen / verpasst: Beleg ist die Stellungswiederholung nach lauter Schachs bzw. das Patt in der Variante,
+  // und die Bewertung bestaetigt es (eine Seite stand klar besser, die andere Variante steht bei 0).
+  grp = 1.5;
+  const dsQ = evB >= 150 && even(q) ? perpetual(after, stQ, !me) : null;
+  const patQ = evB >= 150 && even(q) ? (after.is_stalemate() ? -1 : (stQ.find(x => x.stale && x.side === me && x.i <= 8) || { i: null }).i) : null;
+  if (dsQ !== null && perpetual(b, stP, !me) === null)
+    R("Dauerschach zugelassen", `Nach ${san} rettet sich ${opp} mit Dauerschach ins Remis: Jeder Zug ist ein Schach, bis sich die Stellung wiederholt. Die Bewertung fällt von ${evalStr(evB)} auf ${evalStr(evA)}.`,
+      { refute: line_de(after, rawQ, Math.max(dsQ + 2, 5)), ev: { proof: true, ply: 1 } });
+  else if (patQ !== null && patQ !== undefined)
+    R("Patt zugelassen", patQ === -1 ? `Nach ${san} hat ${opp} keinen legalen Zug mehr, steht aber nicht im Schach: Patt, die Partie ist remis.`
+      : `Nach ${san} endet die Variante im Patt: ${opp} hat keinen legalen Zug mehr und steht nicht im Schach. Die Bewertung fällt von ${evalStr(evB)} auf ${evalStr(evA)}.`,
+      { refute: patQ === -1 ? "" : line_de(after, rawQ, patQ + 1), ev: { proof: true, ply: 1 } });
+  // Remis verpasst ist ein verpasster Rettungsweg: nach Material, vor Stellung (Hauptursache nur ohne Materialbefund)
+  grp = 3.6;
+  if (bestOk && evA <= -150 && even(p)) {
+    const dsP = perpetual(b, stP, me), patP = stP.find(x => x.stale && x.side === !me && x.i <= 8);
+    if (dsP !== null && perpetual(after, stQ, me) === null)
+      R("Dauerschach verpasst", `${bestSan} hätte ein Dauerschach erzwungen und die Partie remis gehalten. Nach ${san} steht es ${evalStr(evA)}${own ? " aus deiner Sicht" : ""}.`,
+        { better: "", refute: line_de(b, rawP, Math.max(dsP + 2, 5)), label: "Variante", ev: { proof: true, ply: 0 } });
+    else if (patP)
+      R("Patt verpasst", `${bestSan} hätte ins Patt geführt und die Partie remis gehalten. Nach ${san} steht es ${evalStr(evA)}${own ? " aus deiner Sicht" : ""}.`,
+        { better: "", refute: line_de(b, rawP, patP.i + 1), label: "Variante", ev: { proof: true, ply: 0 } });
+  }
+
   // 2. Material: Partiezug + Gegnerlinie gegen beste Variante (Sicht des Ziehenden)
   const thrBefore = threatsAgainstMover(b, 2);
   const dBest = bestOk ? net(b, p.pv) : 0;
@@ -685,6 +807,12 @@ function collect(b, m, p, q, cls, own, deep) {
     const hit = nt && nt.gain >= 2 && nt.targets.find(([t, sq]) => sq !== m.from_square && Lp.lost.some(([t2, sq2]) => t2 === t && sq2 === sq));
     if (hit) {
       Object.assign(ctx, { piece: pcN(hit[0], hit[1]), pieceAcc: at(hit[0], hit[1]), sq: sqName(hit[1]) });
+      // Phase 4: zweizuegige Drohung = der erste Drohzug ist kein Schlag, der Stein faellt genau im zweiten Zug des Gegners
+      const hit2 = nt.targets.find(([t, sq]) => t === hit[0] && sq === hit[1]);
+      if (nt.quiet && hit2 && hit2[2] === 2) {
+        ev(EVL([hit]));
+        RL("Zweizügige Drohung übersehen", `${Opp} drohte schon vorher eine Kombination über zwei Züge: erst ${nt.san}, dann fällt ${pcN(hit[0], hit[1])} (${nt.line}). ${san} wehrt das nicht ab.` + (story ? " " + story : ""));
+      }
       ev(EVL([hit]));
       RL("Drohung übersehen", pick([`${Opp} drohte schon vorher ${nt.san} (${nt.line}). ${san} ändert daran nichts.`,
         `Schon vor ${san} stand die Drohung ${nt.san} auf dem Brett: ${Cap(pcN(hit[0], hit[1]))} war in Gefahr. ${san} wehrt das nicht ab.`], key) + (story ? " " + story : ""));
@@ -733,13 +861,52 @@ function collect(b, m, p, q, cls, own, deep) {
       const [x, xs] = lt.front, [y, ys] = lt.back;
       ctx.sq = sqName(xs);
       ev({ ...EVL([[x, xs], [y, ys]]), restricted: lt.kind !== "pin" || y === KING || val(y) > val(x) });
-      lt.kind === "pin"
+      // Phase 4: Damenfesselung (die Dame ist an den Koenig gefesselt). Beleg: die Dame selbst geht netto verloren.
+      // Ohne diesen Beleg bleibt es bei der allgemeinen Fesselung.
+      if (lt.kind === "pin" && x === QUEEN && y === KING && EVL([[QUEEN, xs]]).proof) {
+        const pinBy = NAME[after.piece_type_at(reply.from_square)];
+        ev(EVL([[QUEEN, xs]]));
+        RL("Damenfesselung zugelassen", `${rSan} fesselt die Dame auf ${sqName(xs)} an den König. Sie darf die Linie nicht verlassen und ist gegen ${pinBy === "Dame" ? "die" : "den"} ${pinBy} nicht mehr zu retten.` + (story ? " " + story : ""));
+      } else lt.kind === "pin"
         ? RL("Fesselung zugelassen", `${rSan} fesselt ${at(x, xs)} an ${y === KING ? "den König" : at(y, ys)}. ${y === KING ? `${Cap(nomL(x))} kann die Linie zum König nicht verlassen` : `Zieht ${nomL(x)} weg, fällt ${nomL(y)}`}.` + (story ? " " + story : ""))
         : RL("Spieß zugelassen", `${rSan} greift ${at(x, xs)} an, dahinter steht ${nomL(y)} auf ${sqName(ys)}. Weicht die vordere Figur aus, fällt die hintere.` + (story ? " " + story : ""));
     }
     const dc = discovered(g1, reply);
     if (dc.length && lg >= 2 && after.piece_type_at(reply.from_square) !== KING)
       ev(EVL(dc.map(d => [d.type, d.sq]))), RL("Abzug zugelassen", `${rSan} gibt die Linie ${dc[0].by === QUEEN ? "der Dame" : dc[0].by === ROOK ? "des Turms" : "des Läufers"} auf ${sqName(dc[0].from)} frei. Jetzt ist ${pcN(dc[0].type, dc[0].sq)} angegriffen.` + (story ? " " + story : ""));
+    // Phase 4: Damenfesselung durch den eigenen Zug (Dame oder Koenig zieht in die Fesselung)
+    const qs = after.pieces(QUEEN, me).find(x => pinnerOf(g1, x) !== null);
+    if (qs !== undefined && lg >= 2) {
+      const qs0 = qs === m.to_square ? m.from_square : qs, ps = pinnerOf(g1, qs);
+      if (pinnerOf(g0, qs0) === null && g1[ps].type !== QUEEN) {
+        ev(EVL([[QUEEN, qs]]));
+        RL("Damenfesselung zugelassen", `Nach ${san} steht die Dame auf ${sqName(qs)} gefesselt vor dem König: ${Cap(pcN(g1[ps].type, ps))} hält sie fest.${rSan ? ` ${rSan} nutzt das aus.` : ""}` + (story ? " " + story : ""));
+      }
+    }
+    // Phase 4: Ueberlastung / Ablenkung in der Widerlegung (erster oder zweiter Zug des Gegners)
+    const ol = lg >= 1 ? overload(stQ, !me) : null;
+    if (ol) {
+      const pr = ol.Dt === QUEEN ? "sie" : "er";
+      Object.assign(ctx, { piece: pcN(ol.tY, ol.Y), pieceAcc: at(ol.tY, ol.Y), sq: sqName(ol.Y) });
+      // Beleg: Der zweite gedeckte Stein wird in der Variante wirklich geschlagen (mit Gewinn, siehe overload) und die Bilanz ist negativ.
+      // (Nicht ueber die Netto-Liste: dort koennte er gegen einen gleichartigen eigenen Stein "verrechnet" sein.)
+      ev({ pieces: [[ol.tY, ol.Y]], proof: dPlayed <= -1 && Lp.lost.some(([t, sq]) => t === ol.tY && sq === ol.Y), mat: -dPlayed, ply: ol.z.i + 1 });
+      RL(ol.over ? "Überlastung zugelassen" : "Ablenkung zugelassen", ol.over
+        ? `${Cap(pcN(ol.Dt, ol.D))} ist überlastet: ${Cap(pr)} deckt ${at(ol.tX, ol.X)} und ${at(ol.tY, ol.Y)} zugleich. Nach ${ol.a.san} ${ol.r.san} fehlt die Deckung, und ${ol.z.san} holt ${ACC[ol.tY]}.`
+        : `${ol.a.san} lenkt ${pcN(ol.Dt, ol.D)} ab: Nach ${ol.r.san} deckt ${pr} ${at(ol.tY, ol.Y)} nicht mehr, und ${ol.z.san} schlägt zu.`,
+        { refute: line_de(after, rawQ, Math.max(ol.z.i + 1, 5)) });
+    }
+    // Phase 4: Zwischenzug des Gegners. Nach dem eigenen Schlagzug haette der Gegner sofort zurueckschlagen koennen,
+    // schiebt aber erst ein Schach oder einen Schlag ein und schlaegt danach auf demselben Feld zurueck.
+    if (b.is_capture(m) && lg >= 1 && reply.to_square !== m.to_square && capturesG(g1, !me, m.to_square).length && (stQ[0] && (stQ[0].check || stQ[0].cap !== null))) {
+      const back = stQ.find(x => x.i <= 4 && x.i >= 2 && x.side === !me && x.capSq === m.to_square);
+      const early = NL.lost.filter(x => x[2] <= 5);
+      if (back && early.length) {
+        ev(EVL(early.map(([t, sq]) => [t, sq])));
+        RL("Zwischenzug des Gegners übersehen", `Nach ${san} schlägt ${opp} nicht sofort zurück, sondern schiebt den Zwischenzug ${rSan} ein${stQ[0].check && !/\+/.test(rSan) ? " mit Schach" : ""}. Erst danach folgt ${back.san}.` + (story ? " " + story : ""),
+          { refute: line_de(after, rawQ, Math.max(back.i + 1, 5)) });
+      }
+    }
     if (lg >= 2) {
       const rm = motive(after, reply, q.pv, { noSave: true });
       // Den "Schluessel" nur nennen, wenn sein Motiv belegt ist (z. B. die gefesselte Figur geht wirklich verloren)
@@ -772,6 +939,23 @@ function collect(b, m, p, q, cls, own, deep) {
     }
   }
 
+  // Phase 4: Umwandlung zugelassen. Beleg: Der Gegner wandelt in der Variante um, behaelt netto mindestens eine Figur mehr,
+  // die Bewertung bestaetigt es, und in der besten Variante wandelt er nicht (oder nicht so frueh) um.
+  {
+    const pr = promotionOf(stQ, !me), prB = promotionOf(stP, !me);
+    if (pr && pr.i <= 13 && !(prB && prB.i <= pr.i + 3) && evA <= -150 && evB - evA >= 150) {
+      const loss = -net(b, [m.uci(), ...rawQ], pr.i + 4);
+      if (loss >= 3) {
+        const earlier = NL.lost.filter(x => x[2] < pr.i + 1).reduce((a, [t]) => a + VAL[t], 0);
+        grp = Math.max(loss, -dPlayed) >= Math.max(0, dBest) ? 2 : 3;
+        Object.assign(ctx, { sq: sqName(pr.to) });
+        ev({ pieces: [[PAWN, pr.from]], proof: true, mat: loss, ply: pr.i + 1, late: earlier >= 3 });
+        RL("Umwandlung zugelassen", `Nach ${san} ist der Bauer auf ${sqName(pr.from)} nicht mehr aufzuhalten: In der Variante wandelt er auf ${sqName(pr.to)} ${pr.promo === QUEEN ? "in eine Dame" : `in ${NAME[pr.promo] === "Turm" ? "einen Turm" : NAME[pr.promo] === "Läufer" ? "einen Läufer" : "einen Springer"}`} um.`,
+          { refute: line_de(after, rawQ, Math.max(pr.i + 1, 5)) });
+      }
+    }
+  }
+
   // 3. Verpasste Chance (der beste Zug gewinnt Material oder setzt matt)
   // Materialgewinn aus einer Variante (nicht direkt geschlagen) nur, wenn die Bewertung ihn bestaetigt
   grp = GW;
@@ -786,7 +970,11 @@ function collect(b, m, p, q, cls, own, deep) {
     for (const w of Lb.won.slice()) { const i = Lb.lost.findIndex(([t]) => t === w[0]); if (i >= 0) { Lb.lost.splice(i, 1); Lb.won.splice(Lb.won.indexOf(w), 1); } }
     const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
-    if (T[bm.tag]) ev(bm.sqs ? proofOf(bm.sqs, Lb.won) : { generic: bm.tag === "combo", mat: Math.max(dBest, 0) }), R(T[bm.tag], `${bestSan} ${bm.text.replace(/: .*$/, "")}.${bstory && !["win", "pawn"].includes(bm.tag) ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
+    // Phase 4: Damenfesselung (gegnerische Dame an den Koenig gefesselt). Beleg: die Dame selbst wird gewonnen.
+    const damen = bm.tag === "pin" && bm.sqs[0][0] === QUEEN && bm.sqs[1][0] === KING && proofOf([bm.sqs[0]], Lb.won).proof;
+    if (damen)
+      ev(proofOf([bm.sqs[0]], Lb.won)), R("Damenfesselung übersehen", `${bestSan} ${bm.text}. Die Dame darf die Linie nicht verlassen und geht verloren.${bstory ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
+    else if (T[bm.tag]) ev(bm.sqs ? proofOf(bm.sqs, Lb.won) : { generic: bm.tag === "combo", mat: Math.max(dBest, 0) }), R(T[bm.tag], `${bestSan} ${bm.text.replace(/: .*$/, "")}.${bstory && !["win", "pawn"].includes(bm.tag) ? " " + bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt") : ""}`, { better: "", refute: bestOk ? line_de(b, p.pv, 6) : "", label: "Variante" });
     // Die bedrohte Figur faellt trotzdem: entweder steht sie noch da, oder sie wurde auf ein ebenfalls unsicheres Feld gezogen
     const tsq = bm.tag === "save" ? (bm.sq === m.from_square ? m.to_square : bm.sq) : null;
     if (tsq !== null && after.piece_at(tsq) && after.piece_at(tsq).color === me && winningCaptures(g1, !me, 2).some(x => x.sq === tsq)) {
@@ -798,6 +986,41 @@ function collect(b, m, p, q, cls, own, deep) {
     // Phase 3: auch wenn der Partiezug selbst Material kostet (die Gruppe entscheidet, was Hauptursache ist)
     if ((dPlayed >= 0 ? diff >= 2 : dBest >= 2) && bstory)
       ev({ ...proofOf(Lb.won.map(([t, q2]) => [t, q2]), Lb.won), generic: true }), R("Materialgewinn verpasst", `${bestSan} hätte Material gewonnen. ${bstory.replace("holst du", own ? "holst du" : `holt ${who}`).replace("gibst", own ? "gibst" : "gibt")}`, { better: "", refute: line_de(b, p.pv, 6), label: "Variante" });
+  }
+  // Phase 4: verpasste Motive des besten Zugs, jeweils an der besten Variante belegt
+  if (bestOk && diff >= 1 && evB - evA >= 100) {
+    const LbN = netOf(ledger(b, p.pv)), won = LbN.won.map(([t, sq]) => [t, sq]);
+    const wstory = won.length ? ` In der Variante ${own ? "holst du" : `holt ${who}`} ${list(LbN.won.map(([t, sq]) => pcS(t, sq)))}.` : "";
+    // Umwandlung verpasst
+    const prM = promotionOf(stP, me), prQ = prM ? promotionOf(steps(b, [m.uci(), ...rawQ], 16), me) : null;
+    if (prM && prM.i <= 13 && !(prQ && prQ.i <= prM.i + 4) && evB >= 150) {
+      const gain = net(b, rawP, prM.i + 3);
+      if (gain >= 3) {
+        Object.assign(ctx, { sq: sqName(prM.to) });
+        ev({ pieces: [[PAWN, prM.from]], proof: true, mat: gain, ply: prM.i });
+        R("Umwandlung verpasst", `Mit ${bestSan} hättest du den Bauern auf ${sqName(prM.from)} durchgebracht: In der Variante wandelt er auf ${sqName(prM.to)} um.`,
+          { better: "", refute: line_de(b, rawP, Math.max(prM.i + 1, 5)), label: "Variante" });
+      }
+    }
+    // Ueberlastung / Ablenkung: Beleg = der zweite gedeckte Stein wird in der besten Variante netto gewonnen
+    const olB = overload(stP, me);
+    if (olB) {
+      const pr = olB.Dt === QUEEN ? "sie" : "er";
+      ev({ pieces: [[olB.tY, olB.Y]], proof: dBest >= 1 && ledger(b, p.pv).won.some(([t, sq]) => t === olB.tY && sq === olB.Y), mat: dBest, ply: olB.z.i });
+      R(olB.over ? "Überlastung übersehen" : "Ablenkung übersehen", olB.over
+        ? `${Cap(pcN(olB.Dt, olB.D))} war überlastet: ${Cap(pr)} deckte ${at(olB.tX, olB.X)} und ${at(olB.tY, olB.Y)} zugleich. Nach ${olB.a.san} ${olB.r.san} hätte ${olB.z.san} ${ACC[olB.tY]} gewonnen.`
+        : `${olB.a.san} hätte ${pcN(olB.Dt, olB.D)} abgelenkt: Nach ${olB.r.san} deckt ${pr} ${at(olB.tY, olB.Y)} nicht mehr, und ${olB.z.san} gewinnt ${ACC[olB.tY]}.`,
+        { better: "", refute: line_de(b, rawP, Math.max(olB.z.i + 1, 5)), label: "Variante" });
+    }
+    // Zwischenzug verpasst: statt sofort zu schlagen erst Schach oder Schlag, zurueckgeschlagen wird danach auf demselben Feld
+    if (b.is_capture(m) && best.to_square !== m.to_square && stP[0] && (stP[0].check || stP[0].cap !== null)) {
+      const back = stP.find(x => x.i >= 2 && x.i <= 4 && x.side === me && x.capSq === m.to_square);
+      if (back && won.length) {
+        ev({ ...proofOf(won, LbN.won), mat: Math.max(dBest - Math.max(dPlayed, 0), 0) });
+        R("Zwischenzug übersehen", `Statt sofort ${san} zu spielen, gab es den Zwischenzug ${bestSan}${stP[0].check && !/\+/.test(bestSan) ? " mit Schach" : ""}. Auf ${sqName(m.to_square)} schlagen konntest du danach immer noch (${back.san}).${wstory}`,
+          { better: "", refute: line_de(b, rawP, Math.max(back.i + 1, 5)), label: "Variante" });
+      }
+    }
   }
   grp = lostFirst ? 3.5 : 2.5;
   if (bm && bm.tag === "mate") R("Matt übersehen", `${bestSan} ${bm.text}.`, { better: "", refute: "" });

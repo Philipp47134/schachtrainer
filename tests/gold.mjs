@@ -26,15 +26,26 @@ export const CAT = {
   MATT_VERPASST: ["Matt verpasst", "Grundreihenmatt verpasst", "Matt übersehen"],
   MATERIAL_VERLOREN: ["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
     "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen",
-    "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen", "Umwandlung zugelassen"],
+    "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen", "Umwandlung zugelassen",
+    // Phase 4
+    "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen"],
   GEWINN_VERPASST: ["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen",
-    "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen"],
+    "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen",
+    // Phase 4
+    "Umwandlung verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen"],
+  // Phase 4: Remis. Der Pruefer kennt nur "Remis zugelassen"; "Remis verpasst" ist eine eigene Kategorie und zaehlt sonst als falsch.
+  REMIS_ZUGELASSEN: ["Dauerschach zugelassen", "Patt zugelassen"],
+  REMIS_VERPASST: ["Dauerschach verpasst", "Patt verpasst"],
 };
 export function catOf(tag) {
   if (tag === FALLBACK_TAG) return "UNSICHER";
   for (const [k, v] of Object.entries(CAT)) if (v.includes(tag)) return k;
   return "POSITIONELL";
 }
+// Phase 4: neue Motive (Auswertung je Motiv: erkannt = belegter Befund, Haupt-/Nebenursache, Hauptursache richtig)
+export const P4 = ["Überlastung zugelassen", "Überlastung übersehen", "Ablenkung zugelassen", "Ablenkung übersehen", "Zwischenzug des Gegners übersehen",
+  "Zwischenzug übersehen", "Damenfesselung zugelassen", "Damenfesselung übersehen", "Umwandlung zugelassen", "Umwandlung verpasst",
+  "Dauerschach zugelassen", "Dauerschach verpasst", "Patt zugelassen", "Patt verpasst", "Zweizügige Drohung übersehen"];
 const PAWNISH = new Set(["Bauer verloren", "Bauerngewinn übersehen"]);
 
 // ---------- Nebenursachen (Phase 3) ----------
@@ -52,6 +63,7 @@ function expSides(E) {
 // Kategorie einer Nebenursache der App; null = vom Pruefer nicht abgedeckt (nicht pruefbar)
 export function sideCat(tag) {
   const c = catOf(tag);
+  if (c === "REMIS_VERPASST") return null;     // Phase 4: kennt der Pruefer nicht
   if (c !== "POSITIONELL" && c !== "UNSICHER") return c;
   if (tag === "Königsangriff zugelassen") return "KOENIGSANGRIFF";
   return null;
@@ -122,7 +134,8 @@ for (const g of gold) {
   const ref = own ? g.p.pv && g.p.pv[0] : g.q.pv && g.q.pv[0];
   const refHit = ref ? (own ? E.ok_best : E.ok_refutations).includes(ref) : null;
   res.push({ id: g.id, exp: E.main, sub: E.sub || "", tag: r.tag, cat, verdict, subOk: sub, keyHit, refHit, sure: r.sure, text, checked: g.checked || "auto",
-    side: (r.side || []).map(x => x.tag), expSide: expSides(E), accept: E.accept || [] });
+    side: (r.side || []).map(x => x.tag), expSide: expSides(E), accept: E.accept || [],
+    p4: [...new Set((r.findings || []).filter(f => f.proof !== false && P4.includes(f.tag)).map(f => f.tag))] });
 }
 
 // ---------- Auswertung ----------
@@ -160,6 +173,17 @@ const cmpRes = arg("--compare") ? JSON.parse(fs.readFileSync(arg("--compare"), "
 // Aeltere Baselines haben kein accept/expSide: aus dem Testsatz ergaenzen, damit beide gleich gezaehlt werden
 if (cmpRes) { const G = Object.fromEntries(gold.map(g => [g.id, g])); for (const r of cmpRes) if (G[r.id]) { r.expSide = expSides(G[r.id].expected); r.accept = G[r.id].expected.accept || []; } }
 printMetrics(metrics(res), cmpRes ? metrics(cmpRes.filter(r => res.some(x => x.id === r.id))) : null);
+// Phase 4: Motive einzeln
+{
+  const rowsM = P4.map(t => {
+    const x = res.filter(r => (r.p4 || []).includes(t)), mn = x.filter(r => r.tag === t), sd = x.filter(r => (r.side || []).includes(t));
+    return [t, x.length, mn.length, mn.filter(r => r.verdict === "richtig").length, sd.length, x.map(r => r.id).join(",")];
+  }).filter(r => r[1]);
+  if (rowsM.length) {
+    console.log("\nMotive Phase 4 (belegt erkannt | als Hauptursache | davon richtig | als Nebenursache | Stellungen):");
+    for (const [t, n, mn, ok, sd, ids] of rowsM) console.log(`  ${t.padEnd(36)} ${String(n).padStart(3)} ${String(mn).padStart(4)} ${String(ok).padStart(4)} ${String(sd).padStart(4)}   ${ids}`);
+  }
+}
 if (process.argv.includes("--side-falsch")) console.log("Falsche Nebenursachen:", metrics(res).sideWrongIds.join(", "));
 const lst = arg("--list");
 if (lst) for (const r of res.filter(x => x.verdict === lst)) console.log(`\n#${r.id} erwartet ${r.exp}${r.sub ? "/" + r.sub : ""} | App: ${r.tag}\n  ${r.text}`);

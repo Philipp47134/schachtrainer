@@ -1,8 +1,8 @@
 // Befund-System (Phase 3)
 // Die Erkennungsregeln in explain.js (collect) liefern Befunde statt fertiger Erklaerungen. Ein Befund:
 //   tag, why, refute, label, better, tip, sure   Text-Bausteine wie bisher
-//   kind    matev (Matt verpasst) | matez (Matt zugelassen) | lost (Material verloren) | won (Gewinn verpasst) | pos (Stellung) | none
-//   grp     Rang der Ursachen-Art: 0 Matt verpasst, 1 Matt zugelassen, 2/3 groesserer/kleinerer Materialanteil, 5 Stellung, 9 Fallback
+//   kind    matev (Matt verpasst) | matez (Matt zugelassen) | remis (Dauerschach/Patt, Phase 4) | lost (Material verloren) | won (Gewinn verpasst) | pos (Stellung) | none
+//   grp     Rang der Ursachen-Art: 0 Matt verpasst, 1 Matt zugelassen, 1.5 Remis zugelassen, 2/3 groesserer/kleinerer Materialanteil, 3.6 Remis verpasst, 5 Stellung, 9 Fallback
 //   rank    Reihenfolge der Regel (bisherige Prioritaet, nur noch Gleichstand-Regel)
 //   pieces  [[Typ, Feld]] die konkret behaupteten Steine (Gabelziele, gefesselte Figur, geschlagene Figur ...)
 //   proof   true/false: Gehen diese Steine in der Engine-Variante wirklich netto verloren bzw. werden sie gewonnen?
@@ -53,8 +53,8 @@ export function decide(F) {
   const main = valid.filter(f => f.grp === g0).sort(better)[0];
   // 3. Folgen und Nebenursachen
   const side = [], folgen = [];
-  // Bei Matt gibt es keine Nebenursachen: alles andere in der Variante ist Folge
-  if (main.grp > 1 && main.kind !== "matev" && main.kind !== "matez" && main.kind !== "none") {
+  // Bei Matt und Remis (Dauerschach/Patt) gibt es keine Nebenursachen: alles andere in der Variante ist Folge
+  if (main.grp > 1 && main.kind !== "matev" && main.kind !== "matez" && main.kind !== "remis" && main.kind !== "none") {
     const cand = [];
     for (const f of valid) {
       if (f === main || f.kind === "none" || f.tag === main.tag) continue;
@@ -68,6 +68,10 @@ export function decide(F) {
         // andere Materialart (verloren <-> verpasst): nur mit Beleg in der Variante (genannte Steine fallen wirklich),
         // mindestens ein Bauer, nicht erst spaet und nicht selbst unsicher
         if (f.proof === true && (f.mat ?? 0) >= 1 && !f.late && f.sure !== false) cand.push([f, 20 + f.mat]);
+        else folgen.push(f);
+      } else if (f.kind === "remis") {
+        // Phase 4: verpasstes Dauerschach/Patt neben einem Materialverlust ist ein eigener Punkt (Rettung war moeglich)
+        if (f.grp > 2 && f.sure !== false) cand.push([f, 15]);
         else folgen.push(f);
       } else if (f.kind === "pos") {
         // Koenigsangriff in der Widerlegung ist nur neben einem eigenen Verlust oder Stellungsfehler eine Ursache,
@@ -86,6 +90,11 @@ export function decide(F) {
       if (side.some(x => x.tag === f.tag || (x.kind === f.kind && MATERIAL.has(f.kind)) || (SIDE_HOW.has(x.tag) && SIDE_HOW.has(f.tag)) || (OPENING.has(x.tag) && OPENING.has(f.tag)))) continue;
       side.push({ tag: f.tag, kind: f.kind, text: shortOf(f) });
     }
+  }
+  // Phase 4: Neben einem verpassten Matt ist ein zugelassenes Patt/Dauerschach kein Folgefehler, sondern der Grund, warum der Zug so schlecht ist
+  if (main.kind === "matev") {
+    const rz = valid.find(f => f.kind === "remis" && /zugelassen/.test(f.tag));
+    if (rz) side.push({ tag: rz.tag, kind: rz.kind, text: shortOf(rz) });
   }
   return { ...main, side, findings: F, dropped, folgen: folgen.map(f => f.tag) };
 }

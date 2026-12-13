@@ -18,7 +18,9 @@ for (const m of src.matchAll(/\b(?:R|RL|RP)\(\s*"([^"]+)"/g)) tags.add(m[1]);
 for (const m of src.matchAll(/const T = \{([^}]+)\}/g)) for (const x of m[1].matchAll(/:\s*"([^"]+)"/g)) tags.add(x[1]);
 // Tags, die ueber "a ? b : c" gewaehlt werden
 for (const x of ["Grundreihenmatt verpasst", "Matt verpasst", "Grundreihenmatt", "Mattdrohung übersehen", "Rochade verpasst",
-  "Entwicklung vernachlässigt", "Figur ungedeckt", "Figur hängen gelassen"]) tags.add(x);
+  "Entwicklung vernachlässigt", "Figur ungedeckt", "Figur hängen gelassen",
+  // Phase 4 (ueber "a ? b : c" gewaehlt)
+  "Überlastung zugelassen", "Ablenkung zugelassen", "Überlastung übersehen", "Ablenkung übersehen"]) tags.add(x);
 for (const tag of tags) t(`Tipp fuer "${tag}" vorhanden`, !!TIPS[tag], "fehlt in TIPS");
 t("mindestens 40 Tags gefunden", tags.size >= 40, tags.size);
 
@@ -49,7 +51,8 @@ for (const ph of ["open", "mid"])
   const r = ex("r4rk1/pb1qppbp/1p4p1/8/3P4/4BN2/PPQ2PPP/2KR3R w - - 2 16", "f3e1",
     { cp: -295, mate: null, pv: ["c1b1", "f8c8", "c2e2", "b7d5", "d1c1", "d7g4", "e2b5", "d5f3"] },
     { cp: -643, mate: null, pv: ["f8c8", "d4d5", "c8c2", "e1c2", "a8c8", "c1b1", "d7a4", "c2a3"] }, "mistake");
-  t("Se1: Fesselung erkannt", r.tag === "Fesselung zugelassen", r.tag);
+  // Phase 4: Die gefesselte Figur ist die Dame (Tc8 fesselt Dc2 an Kc1) -> eigenes Motiv "Damenfesselung"
+  t("Se1: Fesselung erkannt", r.tag === "Damenfesselung zugelassen", r.tag);
   t("Se1: nicht 'muss weichen'", !/muss weichen/.test(explainText(r)));
 }
 // 5b. Dc1?? Dame war bedroht, wurde aber gerettet; verloren geht der Springer c3 (vorher: "drohte die Dame auf d1 zu schlagen")
@@ -144,6 +147,40 @@ for (const ph of ["open", "mid"])
   const r18 = explainFull(new Board(g18.fen), Move.from_uci(g18.uci), g18.p, g18.q, g18.cls, true, deep[18]);
   t("#18 spaeter Verlust unsicher", r18.sure === false && /erst spät/.test(r18.why), r18.why);
   t("#18 Sd4 als Nebenursache", r18.side.some(x => /Sd4/.test(x.text)), JSON.stringify(r18.side));
+}
+
+// 8. Phase 4: neue Motive an gebauten Stellungen (Varianten von Hand, so wie die Engine sie liefern wuerde)
+{
+  const valid = (r, tag) => (r.findings || []).find(f => f.tag === tag && f.proof !== false);
+  // Ueberlastung: Der Turm d8 deckt den Springer d5 und den Laeufer b8. Lxd5 Txd5, dann faellt b8.
+  const r1 = ex("1b1r2k1/5ppp/8/3n4/2B5/8/5PPP/1R4K1 w - - 0 1", "g1f1",
+    { cp: 600, mate: null, pv: ["c4d5", "d8d5", "b1b8", "d5d8", "b8d8"] }, { cp: 0, mate: null, pv: ["d5b6", "c4b3"] }, "blunder");
+  const f1 = valid(r1, "Überlastung übersehen");
+  t("Ueberlastung erkannt", !!f1, (r1.findings || []).map(f => f.tag).join(", "));
+  t("Ueberlastung nennt Verteidiger und beide Ziele", f1 && /Turm auf d8/.test(f1.why) && /d5/.test(f1.why) && /b8/.test(f1.why), f1 && f1.why);
+  // Ablenkung: Lb4 lockt die Dame e7 weg, danach faellt der Turm e5 (vorher war Txe5 nur ein Tausch)
+  const r2 = ex("6k1/4qppp/8/4r3/8/8/3B1PPP/4R1K1 w - - 0 1", "g1f1",
+    { cp: 300, mate: null, pv: ["d2b4", "e7b4", "e1e5", "h7h6"] }, { cp: 0, mate: null, pv: ["h7h6", "h2h3"] }, "blunder");
+  const f2 = valid(r2, "Ablenkung übersehen");
+  t("Ablenkung erkannt", !!f2, (r2.findings || []).map(f => f.tag).join(", "));
+  t("Ablenkung keine Ueberlastung", !valid(r2, "Überlastung übersehen"));
+  // Gegenprobe: gleicher Aufbau, aber in der Variante faellt der Turm nicht -> kein Befund
+  const r2b = ex("6k1/4qppp/8/4r3/8/8/3B1PPP/4R1K1 w - - 0 1", "g1f1",
+    { cp: 300, mate: null, pv: ["d2b4", "e7b4", "h2h3", "h7h6"] }, { cp: 0, mate: null, pv: ["h7h6", "h2h3"] }, "blunder");
+  t("Ablenkung ohne Schlag nicht behauptet", !valid(r2b, "Ablenkung übersehen") && !valid(r2b, "Überlastung übersehen"));
+  // Patt zugelassen: Db6 nimmt dem Koenig a8 alle Felder, ohne Schach
+  const r3 = ex("k7/2K5/3Q4/8/8/8/8/8 w - - 0 1", "d6b6",
+    { cp: 9999, mate: 1, pv: ["d6b8"] }, { cp: 0, mate: null, pv: [] }, "blunder");
+  t("Patt: Matt verpasst bleibt Hauptursache", r3.tag === "Matt verpasst", r3.tag);
+  t("Patt als Nebenursache", r3.side.some(x => x.tag === "Patt zugelassen"), JSON.stringify(r3.side));
+  // Dauerschach zugelassen: Springer pendelt mit Schach (Stellung aus dem goldenen Satz, #228, ohne Nachanalyse)
+  const r4 = ex("Qn3b1r/p2pkppp/8/5q2/8/2N5/PP1PNnPP/R1B1KB1R w KQ - 0 10", "h1g1",
+    { cp: 978, mate: null, pv: ["c3d5", "e7d6", "a8b8", "d6d5"] }, { cp: 0, mate: null, pv: ["f2d3", "e1d1", "d3f2", "d1e1", "f2d3"] }, "blunder");
+  t("Dauerschach erkannt", r4.tag === "Dauerschach zugelassen", r4.tag);
+  // Kein Dauerschach, wenn die Bewertung nicht bei 0 liegt
+  const r4b = ex("Qn3b1r/p2pkppp/8/5q2/8/2N5/PP1PNnPP/R1B1KB1R w KQ - 0 10", "h1g1",
+    { cp: 978, mate: null, pv: ["c3d5", "e7d6", "a8b8", "d6d5"] }, { cp: 400, mate: null, pv: ["f2d3", "e1d1", "d3f2", "d1e1", "f2d3"] }, "blunder");
+  t("Dauerschach nur bei Bewertung um 0", r4b.tag !== "Dauerschach zugelassen", r4b.tag);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
