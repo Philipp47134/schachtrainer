@@ -8,7 +8,7 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Mehr Partien analysieren:** `node tests/mehr-browser.mjs [--shots Ordner]` prüft den Knopf: ohne Klick läuft nichts, Häppchen zu 10, Anhalten, wartet bei verdeckter App, Akku-Warnung, Kasten auf allen Seiten.
 
-**Phase H (Strategie):** `node tests/strategie-unit.mjs` prüft `js/strategie.js` (Bauernstruktur, Vorposten, schlechter Läufer, Linien, Zentrum, Königssicherheit, Aktivität) und die Beleg-Regel. Vergleichsstand: `gold-phaseH.json`, `kontrolle-phaseH.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseH.json`). Browser (H9, Thema im Profil/Lernkonto/Üben): `node tests/strategie-browser.mjs [import_analysis*.json] [--shots Ordner]`. Ergebnis: `ergebnis-phase-h.md`.
+**Phase H (Strategie):** `node tests/strategie-unit.mjs` prüft `js/strategie.js` (Bauernstruktur, Vorposten, schlechter Läufer, Linien, Zentrum, Königssicherheit, Aktivität) und die Beleg-Regel. Vergleichsstand: `gold-phaseH.json`, `kontrolle-phaseH.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseH.json`). Browser (H9, Thema im Profil/Lernkonto/Üben): `node tests/strategie-browser.mjs [import_analysis*.json] [--shots Ordner]`. Kandidaten-Regeln prüfen: `node tests/werkzeuge/h-kandidaten.mjs [import_analysis*.json]`. Ergebnis: `ergebnis-phase-h.md`.
 
 **Phase B5 (Materialverlust in klar besserer Stellung, richtiger Stein in der Bilanz):** Vergleichsstand `gold-phaseB5.json`, `kontrolle-phaseB5.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseB5.json`). Einzeltests in `explain-unit.mjs` (#1038, #1042, #1045, #1102 aus dem Kontrollsatz). Ergebnis: `ergebnis-phase-b5.md`.
 
