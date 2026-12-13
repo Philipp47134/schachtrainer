@@ -83,6 +83,61 @@ ok(E.statistik([]).jeEroeffnung.length === 0, "leer ohne Partien");
 const s3 = E.statistik([{ ...liste[3], a: null }]);
 ok(s3.families[0].n === 1 && s3.families[0].analysed === 0 && s3.families[0].errs === null, "ohne Analyse: nur Ergebnis, keine Fehlerzahl");
 
+// ---------- I6/I8: Lektion zu einer eigenen Eroeffnung ----------
+// Buchzuege in einer Stellung
+const bz = E.buchZuege(Board.fromMoves(uci("e4 e5 Nf3 Nc6")));
+ok(["f1b5", "f1c4", "d2d4"].every(u => bz.some(x => x.uci === u)) && !bz.some(x => x.uci === "h2h4"), "Buchzüge nach 1.e4 e5 2.Sf3 Sc6: Lb5, Lc4, d4 ja, h4 nein");
+ok(bz.find(x => x.uci === "f1c4").name.startsWith("Italian Game"), "Buchzug mit Namen der Linie: " + bz.find(x => x.uci === "f1c4").name);
+// Plan: Hauptlinie aus deinen Partien (Italienisch, Weiss)
+const pl = E.lektionPlan(liste, "w", "Italian Game");
+ok(pl && pl.n === 3 && pl.line.join(" ") === uci("e4 e5 Nf3 Nc6 Bc4 Nf6").join(" "), "Hauptlinie = häufigste Buchzüge deiner Partien: " + (pl && pl.line.join(" ")));
+const ls = pl.steps.filter(x => x.kind === "line");
+ok(ls.length === 3 && ls.every(x => x.moves.length % 2 === 0) && ls[2].played === "f1c4" && ls[2].n === 3, "Hauptlinie: nur deine Züge (Weiß), mit Anzahl");
+ok(pl.steps.length === ls.length && ls[0].reply === "e7e5", "Antwort des Gegners aus der Linie; ohne Fehler und eigene Abweichung keine Drill-Stellungen");
+// Plan mit Fehlern: King's Pawn Game (3-mal 2.Dh5 als Fehler markiert)
+const pk = E.lektionPlan(liste, "w", "King's Pawn Game");
+const er = pk.steps.find(x => x.kind === "err");
+ok(pk.line.slice(0, 3).join(" ") === "e2e4 e7e5 d1h5", "Hauptlinie mit Dh5 (3 Partien)");
+ok(er && er.played === "d1h5" && er.n === 3 && er.moves.length === 2 && Math.abs(er.loss - 0.15) < 1e-9, "Linienzug, der als Fehler markiert ist, wird Fehlerstellung: 3-mal Dh5, mit Verlust");
+ok(new Set(pk.steps.map(x => x.moves.join(" "))).size === pk.steps.length, "jede Stellung nur einmal");
+// eigene Abweichung: Weiss spielt 3x 3.h4 (nicht im Buch)
+const dv = [1, 2, 3].map(k => game("h" + k, "e4 e5 Nf3 Nc6 h4 Nf6", 1, "1/2-1/2", -1));
+const pd = E.lektionPlan(dv, "w", E.familie(dv[0].info.name));
+const ds = pd.steps.find(x => x.kind === "dev");
+ok(ds && ds.played === "h2h4" && ds.n === 3 && ds.moves.join(" ") === uci("e4 e5 Nf3 Nc6").join(" "), "eigene Abweichung: 3-mal h4 nach 2...Sc6");
+ok(pd.steps.filter(x => x.kind === "line").length <= E.LINE_STEPS && pd.steps.length <= E.LINE_STEPS + E.DRILL_STEPS, "höchstens 4 Linien- und 4 Drill-Schritte");
+ok(E.lektionPlan(liste, "b", "Italian Game") === null, "falsche Farbe: kein Plan");
+ok(E.lektionPlan([liste[3]], "w", "Italian Game").steps.length === 0, "eine Partie: keine Hauptlinie (mindestens 2-mal)");
+
+// Backend: Pruefung mit Stockfish (Attrappe), MultiPV + searchmoves fuer Buchzuege ausserhalb der Linien
+{
+  const { Backend } = await import("../js/backend.js");
+  const R = await import("../js/regeln.js");
+  const Lx = (score, pv) => ({ cp: score, mate: null, pv: pv.split(" "), score });
+  const calls = [];
+  const table = { [uci("e4 e5 Nf3 Nc6").join(" ")]: [Lx(50, "f1b5 a7a6"), Lx(45, "f1c4 f8c5"), Lx(40, "d2d4 e5d4"), Lx(35, "b1c3 g8f6")] };
+  const engine = { analyse: async (fen, moves, lim, mpv, sm) => {
+    calls.push({ mpv, sm });
+    if (sm) return [Lx(sm[0] === "h2h4" ? -60 : sm[0] === "f3e5" ? -250 : 30, sm[0] + " a7a6")];
+    return (table[moves.join(" ")] || []).slice(0, mpv);
+  } };
+  const be = Object.assign(Object.create(Backend.prototype), { engine });
+  const st = await be.openingStep({ kind: "dev", moves: uci("e4 e5 Nf3 Nc6"), played: "h2h4", n: 3, loss: 0 });
+  ok(calls[0].mpv === R.PUZZLE_MULTIPV && !calls[0].sm, "erst eine Suche mit MultiPV " + R.PUZZLE_MULTIPV);
+  ok(calls.slice(1).every(c => c.sm && c.sm.length === 1) && calls.some(c => c.sm && c.sm[0] === "h2h4"), "Buchzüge und dein Zug außerhalb der Linien: eigene Suche (searchmoves)");
+  ok(st.ok[0] === "f1b5" && st.ok.includes("f1c4") && st.ok.includes("d2d4"), "richtig: geprüfte Buchzüge, bester zuerst: " + st.ok.join(","));
+  ok(st.bad.f3e5 && /Eröffnungsliste/.test(st.bad.f3e5), "Buchzug, den Stockfish verwirft (Irish Gambit Sxe5): falsch mit Begründung");
+  ok(st.bad.h2h4 && /3-mal/.test(st.bad.h2h4) && /Gewinnchance/.test(st.bad.h2h4), "dein Partiezug h4: falsch, mit Anzahl und Verlust");
+  ok(/3-mal/.test(st.ask) && /Buch verlassen/.test(st.ask), "Aufgabentext nennt deine Abweichung");
+  ok(st.checked.every(c => typeof c.drop === "number"), "jeder geprüfte Zug hat einen Verlust");
+  ok(st.fen.startsWith("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2"), "Stellung stimmt");
+  // kein Buchzug haelt -> Stockfishs Zug ist richtig
+  calls.length = 0;
+  const e2 = { analyse: async (fen, moves, lim, mpv, sm) => sm ? [Lx(-300, sm[0])] : [Lx(200, "h2h3 a7a6")] };
+  const st2 = await Object.assign(Object.create(Backend.prototype), { engine: e2 }).openingStep({ kind: "line", moves: uci("e4 e5 Nf3 Nc6"), played: "f1c4", n: 2, loss: 0 });
+  ok(st2.ok.length === 1 && st2.ok[0] === "h2h3" && /Kein Buchzug/.test(st2.good), "kein Buchzug hält: bester Engine-Zug ist richtig, Text sagt es");
+}
+
 // Laufzeit
 const t0 = performance.now();
 for (let i = 0; i < 50; i++) E.erkenne(uci("e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7"));

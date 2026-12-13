@@ -63,6 +63,39 @@ async function lessonsPanel() {
     ${list.map(card).join("")}`;
   document.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { lessonCat = b.dataset.cat; lessonsPanel(); });
   document.querySelectorAll("[data-lesson]").forEach(b => b.onclick = () => openLesson(b.dataset.lesson));
+  if (lessonCat === "open") myLessonsList();
+}
+// Lektionen zu deinen eigenen Eröffnungen (I6/I8): gebaut aus deinen Partien, Buchzüge mit Stockfish geprüft (backend.openingLesson)
+const myLessonsDone = () => { try { return JSON.parse(localStorage.getItem("myLessonsDone") || "{}"); } catch { return {}; } };
+async function myLessonsList() {
+  let d;
+  try { d = await api("openings?tc="); } catch { return; }
+  if (view !== "learn" || lesson || lessonCat !== "open" || !d || d.loading || $("#my-lessons")) return;
+  const fams = d.families.filter(f => f.enough && f.name !== "Unbekannt").slice(0, 6);
+  if (!fams.length) return;
+  const done = myLessonsDone();
+  const el = document.createElement("div");
+  el.id = "my-lessons";
+  el.innerHTML = `<h3 class="sub">Zu deinen Eröffnungen</h3><p class="dim">Deine häufigste Linie und die Stellungen, in denen du das Buch verlassen oder Fehler gemacht hast. Beim ersten Öffnen prüft Stockfish die Buchzüge (einige Sekunden).</p>` +
+    fams.map(f => { const id = "my|" + f.color + "|" + f.name;
+      return `<button type="button" class="row lesson" data-mylesson="${f.color}|${esc(f.name)}"><i class="${done[id] ? "win" : "open"}"></i>
+      <span>${esc(f.name)} <span class="dim">mit ${f.color === "w" ? "Weiß" : "Schwarz"}</span><small>${f.n} Partien · ${Math.round(f.score * 100)} % der Punkte</small></span>
+      <span class="acc">${done[id] ? "erledigt" : ""}</span></button>`; }).join("");
+  $("#panel").append(el);
+  el.querySelectorAll("[data-mylesson]").forEach(b => b.onclick = () => { const [c, ...n] = b.dataset.mylesson.split("|"); openMyLesson(c, n.join("|")); });
+}
+async function openMyLesson(color, family) {
+  if (view !== "learn") setView("learn");
+  const tok = lesson = { L: null, state: "load" };   // Platzhalter, damit die Liste nicht dazwischenfunkt
+  $("main").classList.add("noboard");
+  $("#panel").innerHTML = `<h2>Deine Eröffnung: ${esc(family)}</h2><p>Stockfish prüft die Buchzüge in deinen Stellungen. Das dauert beim ersten Mal einige Sekunden.</p>`;
+  let L;
+  try { L = await api("opening_lesson?color=" + color + "&family=" + encodeURIComponent(family)); } catch { $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
+  if (view !== "learn" || lesson !== tok) return;
+  if (!L || L.none || L.loading) { $("#panel").innerHTML = `<button type="button" class="quiet" id="l-back">← Alle Lektionen</button><p>${L && L.loading ? "Die Eröffnungsliste wird noch geladen. Versuch es gleich nochmal." : "Zu dieser Eröffnung gibt es noch zu wenige Partien für eine Lektion."}</p>`; $("#l-back").onclick = () => lessonsPanel(); lesson = null; return; }
+  lessonCat = "open";
+  lesson = { L, i: -1, fen: null, state: "intro", wrong: 0, msg: "", hinted: false };
+  lessonStep(0);
 }
 function openLesson(id) {
   const L = window.LESSONS.find(x => x.id === id);
@@ -106,8 +139,9 @@ function lessonPanel() {
   if ($("#l-hint")) $("#l-hint").onclick = () => { z.hinted = true; lessonPanel(); };
   if ($("#l-show")) $("#l-show").onclick = () => { z.showArrow = true; z.msg = `<p>Die Lösung ist der grüne Pfeil. Spiel ihn auf dem Brett.</p>`; lessonPanel(); };
   if ($("#l-go")) $("#l-go").onclick = () => z.i + 1 < L.steps.length ? lessonStep(z.i + 1) : lessonEnd();
-  if ($("#l-again")) $("#l-again").onclick = () => openLesson(L.id);
+  if ($("#l-again")) $("#l-again").onclick = () => L.my ? openMyLesson(L.color, L.family) : openLesson(L.id);
   if ($("#l-next")) $("#l-next").onclick = () => {
+    if (L.my) return lessonsPanel();
     const all = window.LESSONS, done = lessonsDone(), k = all.indexOf(L);
     const nx = all.slice(k + 1).concat(all.slice(0, k)).find(x => !done.includes(x.id)) || all[(k + 1) % all.length];
     openLesson(nx.id);
@@ -115,6 +149,10 @@ function lessonPanel() {
   if ($("#l-prac")) $("#l-prac").onclick = () => { if (L.practice === "conv") openConv(); else { trainTheme = L.practice; openPuzzle(); } };
 }
 function lessonEnd() {
+  if (lesson.L.my) {   // eigene Eröffnung: nur lokal merken (nicht in der Zahl der festen Lektionen)
+    const d = myLessonsDone(); d[lesson.L.id] = Date.now(); localStorage.setItem("myLessonsDone", JSON.stringify(d));
+    lesson.state = "end"; lesson.msg = ""; playSound("end"); return lessonPanel();
+  }
   const done = lessonsDone();
   if (!done.includes(lesson.L.id)) { done.push(lesson.L.id); localStorage.setItem("lessonsDone", JSON.stringify(done)); }
   api("lesson_done", { id: lesson.L.id }).catch(() => {});   // mit Datum fuers Lernkonto

@@ -188,3 +188,79 @@ export function vorschlaege(s) {
 
 // Buchzug-Marke fuer die Zugliste: Halbzug i (0-basiert) ist ein Buchzug, wenn i < book
 export const istBuch = (info, i) => !!info && i < info.book;
+
+// ---------- Lektion zu einer eigenen Eroeffnung (I6 Drill, I8 Lektionen) ----------
+// Nur aus Daten: Buchzuege aus der Liste, Linie/Abweichungen/Fehler aus deinen Partien. Die Engine-Pruefung (MultiPV)
+// macht backend.openingLesson; hier nur der Plan ohne Engine.
+export const LINE_STEPS = 4;      // so viele eigene Zuege der Hauptlinie (die tiefsten)
+export const DRILL_STEPS = 4;     // so viele Abweich-/Fehlerstellungen
+export const LINE_MIN = 2;        // Hauptlinie: Zug mindestens so oft in deinen Partien
+export const BOOK_LIMIT = 0.05;   // Buchzug zaehlt als richtig, wenn er hoechstens 5 % Gewinnchance hinter Stockfishs bestem Zug liegt
+
+// Buchzuege in einer Stellung: Zuege, die in eine Stellung der Liste fuehren, mit Namen, falls die Stellung benannt ist
+export function buchZuege(b) {
+  if (!D) return [];
+  const out = [];
+  for (const m of b.legal_moves()) {
+    b.push(m);
+    const v = D.map.get(keyOf(b));
+    if (v !== undefined) out.push({ uci: m.uci(), name: +v >= 0 ? D.names[+v][1] : "" });
+    b.pop();
+  }
+  return out;
+}
+
+// liste wie bei statistik(). Ergebnis: { color, family, n, score, line, steps: [{ kind, moves, played, n, loss, reply }] } oder null
+// kind: line (Zug deiner haeufigsten Buchlinie), dev (du hast hier das Buch verlassen), err (Fehler bis Zug 12)
+export function lektionPlan(liste, color, family) {
+  const white = color === "w", mine = i => (i % 2 === 0) === white;
+  const gs = liste.filter(g => !!g.me_white === white && g.info && (familie(g.info.name) || "Unbekannt") === family && score(g.result, white) !== null);
+  if (!gs.length) return null;
+  // Hauptlinie: Schritt fuer Schritt der haeufigste Buchzug deiner Partien
+  const line = [], lineN = [];
+  for (let ply = 0; ply < MAX_PLY; ply++) {
+    const cnt = new Map();
+    for (const g of gs) if (g.info.book > ply && line.every((u, i) => g.moves[i] === u)) cnt.set(g.moves[ply], (cnt.get(g.moves[ply]) || 0) + 1);
+    const best = [...cnt].sort((x, y) => y[1] - x[1])[0];
+    if (!best || best[1] < LINE_MIN) break;
+    line.push(best[0]); lineN.push(best[1]);
+  }
+  const lineSteps = [];
+  for (let ply = 0; ply < line.length; ply++) if (mine(ply)) lineSteps.push({ kind: "line", moves: line.slice(0, ply), played: line[ply], n: lineN[ply], loss: 0, reply: line[ply + 1] || null });
+  // Fehler (bis Zug 12) und eigene Abweichungen, gleiche Stellung + gleicher Zug zusammengefasst
+  const cand = new Map();
+  const add = (kind, g, ply, u, loss) => {
+    const k = g.info.keys[ply] + ">" + u;
+    if (!cand.has(k)) cand.set(k, { kind, key: g.info.keys[ply], moves: g.moves.slice(0, ply), played: u, n: 0, loss: 0, games: new Set() });
+    const c = cand.get(k);
+    if (c.games.has(g.id)) return;
+    c.games.add(g.id); c.n++; c.loss += loss || 0;
+    if (kind === "err") c.kind = "err";
+  };
+  for (const g of gs) {
+    const d = g.info.dev;
+    if (d && d.white === white && d.ply < g.info.keys.length) add("dev", g, d.ply, d.uci, 0);
+    const a = g.a;
+    if (a && a.moves) for (let i = 0; i < Math.min(OPEN_PLIES, a.moves.length, g.info.keys.length); i++)
+      if (mine(i) && regeln.isError(a.moves[i])) add("err", g, i, a.moves[i].uci, a.moves[i].loss);
+  }
+  // Linienzug, der in deinen Partien als Fehler markiert ist: wird zur Fehlerstellung
+  const used = new Set();
+  const keyAt = mv => keyOf(Board.fromMoves(mv));
+  const steps = lineSteps.slice(-LINE_STEPS).map(st => {
+    const k = keyAt(st.moves), c = cand.get(k + ">" + st.played);
+    used.add(k);
+    return c && c.kind === "err" ? { ...st, kind: "err", n: c.n, loss: c.loss / c.n } : st;
+  });
+  const drill = [...cand.values()].map(c => ({ ...c, loss: c.n ? c.loss / c.n : 0 }))
+    .sort((x, y) => y.n - x.n || (y.kind === "err") - (x.kind === "err") || y.loss - x.loss);
+  const nLine = steps.length;
+  for (const c of drill) {
+    if (steps.length >= nLine + DRILL_STEPS) break;
+    if (used.has(c.key)) continue;
+    used.add(c.key);
+    steps.push({ kind: c.kind, moves: c.moves, played: c.played, n: c.n, loss: c.loss, reply: null });
+  }
+  const pts = gs.reduce((s, g) => s + score(g.result, white), 0);
+  return { color, family, n: gs.length, score: pts / gs.length, line, steps };
+}

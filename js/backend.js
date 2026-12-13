@@ -149,12 +149,7 @@ export class Backend {
     const ck = "open:" + tc;
     if (this._cache[ck]) return this._cache[ck];
     if (!eroeffnung.bereit()) return { loading: true };
-    const tcs = tc ? [tc] : ["rapid", "blitz", "daily"];
-    const gs = this.gamesAll().filter(g => g.source === "chess.com" && tcs.includes(g.time_class));
-    const liste = gs.map(g => {
-      const a = this.analysisOf(g.id);
-      return { id: g.id, me_white: g.me_white, result: g.result, moves: g.moves, end_time: g.end_time, info: this.openingOf(g), a, themes: a ? this.themesOf(g) : null };
-    }).filter(x => x.info);
+    const { gs, liste } = this.openingList(tc);
     const s = eroeffnung.statistik(liste);
     const byId = new Map(gs.map(g => [g.id, g]));
     const pz = (g, ply) => { const a = this.analysisOf(g.id), r = a && a.moves[ply - 1]; return r && (r.best || (a.pos[ply - 1] && a.pos[ply - 1].pv[0])) ? g.id + ":" + ply : null; };
@@ -176,6 +171,80 @@ export class Backend {
     s.tc = tc; s.games = liste.length; s.analysed = liste.filter(x => x.a).length;
     s.pending = gs.length - liste.length;
     return (this._cache[ck] = s);
+  }
+
+  openingList(tc = "", themes = true) {
+    const tcs = tc ? [tc] : ["rapid", "blitz", "daily"];
+    const gs = this.gamesAll().filter(g => g.source === "chess.com" && tcs.includes(g.time_class));
+    const liste = gs.map(g => {
+      const a = this.analysisOf(g.id);
+      return { id: g.id, me_white: g.me_white, result: g.result, moves: g.moves, end_time: g.end_time, info: this.openingOf(g), a, themes: a && themes ? this.themesOf(g) : null };
+    }).filter(x => x.info);
+    return { gs, liste };
+  }
+  // Lektion zu einer eigenen Eroeffnung (I6/I8): Plan aus deinen Partien (eroeffnung.lektionPlan), jede Stellung mit
+  // Stockfish geprueft (MultiPV wie bei den Aufgaben, Buchzuege ausserhalb der Linien per searchmoves).
+  // Richtig = Buchzug hoechstens BOOK_LIMIT hinter dem besten Zug; gleich gute Nicht-Buchzuege zaehlen auch.
+  // Ergebnis lokal zwischengespeichert (meta "olesson|..."), neu nur wenn sich der Plan aendert.
+  async openingLesson(color, family) {
+    if (!eroeffnung.bereit()) return { loading: true };
+    const plan = eroeffnung.lektionPlan(this.openingList("", false).liste, color === "b" ? "b" : "w", family);
+    if (!plan || !plan.steps.length) return { none: true };
+    const mk = "olesson|" + plan.color + "|" + family;
+    const sig = JSON.stringify([eroeffnung.VERSION, eroeffnung.datenVersion(), eroeffnung.BOOK_LIMIT, plan.n, plan.steps.map(s => [s.moves.join(" "), s.played, s.n])]);
+    const old = this.store.meta(mk);
+    if (old && old.sig === sig) return old.lesson;
+    const steps = [];
+    for (const s of plan.steps) { const st = await this.openingStep(s); if (st) steps.push(st); }
+    if (!steps.length) return { none: true };
+    const col = plan.color === "w" ? "Weiß" : "Schwarz", nl = plan.steps.filter(s => s.kind === "line").length;
+    const lesson = { id: "my|" + plan.color + "|" + family, my: true, color: plan.color, family, cat: "open", weak: ["opening"], practice: "opening",
+      title: `Deine Eröffnung: ${family} (${col})`,
+      text: `${plan.n} Partien mit ${col}, ${Math.round(plan.score * 100)} % der Punkte. ` +
+        (nl ? `Zuerst spielst du deine häufigste Linie aus deinen Partien nach (${nl} ${nl === 1 ? "Zug" : "Züge"}). ` : "") +
+        (steps.length > nl ? "Dann kommen Stellungen, in denen du das Buch verlassen oder einen Fehler gemacht hast. " : "") +
+        `Buchzüge stammen aus der Lichess-Eröffnungsliste und sind mit Stockfish geprüft: Richtig ist ein Buchzug, der höchstens ${Math.round(eroeffnung.BOOK_LIMIT * 100)} % Gewinnchance hinter dem besten Zug liegt.`,
+      steps };
+    await this.store.setMeta(mk, { sig, lesson, ts: now() });
+    return lesson;
+  }
+  // Eine Stellung pruefen: Buchzuege + dein Zug + Stockfishs beste Zuege (MultiPV), Verlust je Zug in Gewinnchance
+  async openingStep(s) {
+    const b = Board.fromMoves(s.moves);
+    if (b.is_game_over()) return null;
+    const book = eroeffnung.buchZuege(b), name = new Map(book.map(x => [x.uci, x.name]));
+    const lines = await analysis.searchLines(this.engine, b, analysis.NODES, regeln.PUZZLE_MULTIPV);
+    const top = lines[0];
+    if (!top) return null;
+    const drop = new Map(lines.map(l => [l.pv[0], Math.max(0, analysis.win(top.score) - analysis.win(l.score))]));
+    for (const u of [...book.map(x => x.uci), s.played]) {
+      if (drop.has(u)) continue;
+      const l = (await analysis.searchLines(this.engine, b, analysis.NODES, 1, [u]))[0];
+      drop.set(u, l ? Math.max(0, analysis.win(top.score) - analysis.win(l.score)) : 1);
+    }
+    const lim = eroeffnung.BOOK_LIMIT, san = u => analysis.san_de(b, u), pct = x => Math.max(1, Math.round(x * 100));
+    const good = u => drop.get(u) <= lim;
+    let ok = book.map(x => x.uci).filter(good).sort((x, y) => drop.get(x) - drop.get(y));
+    const noBook = !ok.length;
+    if (noBook) ok = [top.pv[0]];
+    const also = {}, bad = {};
+    for (const l of lines) { const u = l.pv[0]; if (!ok.includes(u) && good(u)) also[u] = "Laut Stockfish auch gut, steht aber nicht in der Eröffnungsliste."; }
+    for (const x of book) if (!ok.includes(x.uci) && !good(x.uci)) bad[x.uci] = `Steht in der Eröffnungsliste, kostet hier laut Stockfish aber ${pct(drop.get(x.uci))} % Gewinnchance.`;
+    const p = s.played, ps = san(p), times = s.n === 1 ? "1-mal" : `${s.n}-mal`;
+    if (!ok.includes(p)) {
+      if (good(p)) also[p] = `Das spielst du hier (${times}). Laut Stockfish in Ordnung, steht aber nicht in der Eröffnungsliste.`;
+      else bad[p] = `Das ist dein Partiezug (${times}). Laut Stockfish kostet er ${pct(drop.get(p))} % Gewinnchance.`;
+    }
+    const moveNo = Math.floor(s.moves.length / 2) + 1;
+    const ask = s.kind === "line" ? `Zug ${moveNo} deiner Hauptlinie (${s.n} Partien). Spiel einen Buchzug.`
+      : s.kind === "dev" ? `Hier hast du ${times} ${ps} gespielt und damit das Buch verlassen. Finde einen Buchzug.`
+      : `Hier hast du ${times} ${ps} gespielt, ein Fehler (im Schnitt ${pct(s.loss)} % Gewinnchance). Finde einen besseren Zug.`;
+    const nm = name.get(ok[0]);
+    const hint = (nm ? `Gesucht ist zum Beispiel der Zug zur Linie „${nm}“. ` : "") + `Ein passender Zug beginnt auf ${ok[0].slice(0, 2)}.`;
+    const goodTxt = noBook ? `Richtig. Kein Buchzug hält hier laut Stockfish, am besten ist ${san(ok[0])}.`
+      : s.kind === "line" ? (ok.includes(p) ? `Richtig, ein Buchzug, den Stockfish bestätigt. In deinen Partien folgt hier meist ${ps}.` : `Richtig, ein Buchzug, den Stockfish bestätigt. Du spielst hier meist ${ps}.`)
+      : "Richtig, ein Buchzug, den Stockfish bestätigt.";
+    return { fen: b.fen(), kind: s.kind, ask, ok, also, bad, hint, good: goodTxt, book: book.length, checked: [...drop].map(([u, d]) => ({ uci: u, drop: Math.round(d * 1000) / 1000 })) };
   }
 
   bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; }
@@ -947,6 +1016,7 @@ export class Backend {
       case "tactics": return this.tactic_stats(q.tc || "");
       case "collapse": return this.collapse();
       case "progress": return this.history();
+      case "opening_lesson": return this.openingLesson(q.color || "w", q.family || "");
       case "openings": return this.openings(["rapid", "blitz", "bullet", "daily"].includes(q.tc) ? q.tc : "");
       case "goal": return this.goal(q.target, q.tc || "rapid");
       case "puzzle": return (q.id ? this.puzzle(q.id) : this.next_puzzle(q.theme || "", q.skip || "")) || { none: true };

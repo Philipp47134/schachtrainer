@@ -101,13 +101,60 @@ async function run(viewport, name) {
   const td = await page.evaluate(() => BACKEND.call("today?target=1000"));
   const opItem = td.items.find(i => i.kind === "opening");
   ok(!st.typical.some(t => t.puzzle) || !!opItem, `${name}: Heute: ${opItem ? opItem.text : "kein wiederholter Eröffnungsfehler mit Aufgabe"}`);
+  // I6/I8: Lektion zu einer eigenen Eroeffnung (Buchzuege mit Stockfish geprueft)
+  await page.click("#tab-stand"); await page.click('#subnav [data-sub="open"]'); await page.waitForSelector("tr.click[data-ofam]");
+  await page.click("tr.click[data-ofam]");
+  const lb = await page.$("[data-olesson]");
+  ok(!!lb, `${name}: Knopf „Lektion zu dieser Eröffnung“`);
+  if (lb) {
+    const t1 = Date.now();
+    await lb.click();
+    await page.waitForFunction(() => view === "learn" && lesson && lesson.L && lesson.state === "ask", null, { timeout: 180000 });
+    const ms1 = Date.now() - t1;
+    const L = await page.evaluate(() => lesson.L);
+    LES.push({ name, title: L.title, steps: L.steps.length, kinds: L.steps.map(x => x.kind).join(","), ms: ms1,
+      rejected: L.steps.reduce((a, x) => a + Object.values(x.bad).filter(t => /Eröffnungsliste/.test(t)).length, 0),
+      also: L.steps.reduce((a, x) => a + Object.keys(x.also).length, 0), book: L.steps.reduce((a, x) => a + x.book, 0) });
+    ok(L.my && L.steps.length > 0 && L.steps.every(x => x.ok.length && x.fen), `${name}: Lektion „${L.title}“ mit ${L.steps.length} Stellungen (${L.steps.map(x => x.kind).join(", ")}), gebaut in ${ms1} ms`);
+    ok(L.steps.every(x => x.checked.length >= x.ok.length && x.ok.every(u => (x.checked.find(c => c.uci === u) || { drop: 1 }).drop <= 0.05)), `${name}: jeder richtige Zug ist mit Stockfish geprüft (≤ 5 % Verlust)`);
+    const pt = await page.textContent("#panel");
+    ok(/Deine Eröffnung/.test(pt) && /Übung 1 von/.test(pt) && /Lichess-Eröffnungsliste/.test(pt), `${name}: Lektionsansicht mit Text und Aufgabe`);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-lektion.png`) });
+    // falscher Zug (wenn es einen gibt), dann alle Schritte mit dem ersten richtigen Zug
+    const wrong = await page.evaluate(() => { const s = lesson.L.steps[0]; return Object.keys(s.bad)[0] || null; });
+    if (wrong) {
+      await page.evaluate(u => lessonMove(u), wrong);
+      const wt = await page.textContent("#panel [role=status]");
+      ok(/bad-text|Gewinnchance|Eröffnungsliste/.test(wt) || wt.length > 5, `${name}: falscher Zug erklärt: ${wt.trim().slice(0, 100)}`);
+      await page.waitForFunction(() => lesson.state === "ask", null, { timeout: 5000 });
+    }
+    for (let i = 0; i < L.steps.length; i++) {
+      await page.evaluate(() => lessonMove(lesson.L.steps[lesson.i].ok[0]));
+      await page.waitForFunction(() => lesson.state === "ok", null, { timeout: 5000 });
+      await page.click("#l-go");
+    }
+    const et = await page.textContent("#panel");
+    ok(/Lektion geschafft/.test(et), `${name}: Lektion bis zum Ende gespielt`);
+    ok(await page.evaluate(id => !!JSON.parse(localStorage.getItem("myLessonsDone") || "{}")[id], L.id), `${name}: als erledigt gemerkt`);
+    const t2 = Date.now();
+    await page.click("#l-again");
+    await page.waitForFunction(() => lesson && lesson.L && lesson.state === "ask", null, { timeout: 30000 });
+    ok(Date.now() - t2 < 3000, `${name}: zweites Öffnen aus dem Zwischenspeicher (${Date.now() - t2} ms)`);
+    await page.click("#l-back");
+    await page.waitForSelector("#my-lessons", { timeout: 20000 }).catch(() => {});
+    const ml = await page.textContent("#panel");
+    ok(/Zu deinen Eröffnungen/.test(ml) && /erledigt/.test(ml), `${name}: Lektionen > Eröffnungen listet deine Eröffnungen`);
+    if (SHOTS) { await page.$eval("#my-lessons", t => t.scrollIntoView()).catch(() => {}); await page.screenshot({ path: path.join(SHOTS, `${name}-lektionen.png`) }); }
+  }
   ok(!(await page.$("#errbox")) && !errors.length, `${name}: keine Fehler (${errors.join(" | ").slice(0, 300)})`);
   await ctx.close();
   return st;
 }
+const LES = [];
 const st = await run({ width: 1280, height: 900 }, "pc");
 await run({ width: 390, height: 844 }, "handy");
 console.log(`\nFamilien ${st.families.length}, typische Fehler ${st.typical.length}, Vorschläge: ${st.tips.map(t => t.kind).join(", ") || "keine"}`);
+for (const l of LES) console.log(`Lektion ${l.name}: ${l.title}, ${l.steps} Stellungen (${l.kinds}), ${l.book} Buchzüge geprüft, ${l.rejected} von Stockfish verworfen, ${l.also} gleich gute Nicht-Buchzüge, ${l.ms} ms`);
 await browser.close(); server.close();
 console.log(fail ? `${fail} Fehler` : "Alles richtig.");
 process.exit(fail ? 1 : 0);
