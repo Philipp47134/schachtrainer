@@ -2,6 +2,7 @@
 import { Board, Move, KING, rank, NULL } from "./pc.js";
 import { captured_value, gain, win } from "./analysis.js";
 import { fork_targets, line_tactic as lineMotif, is_long_diagonal } from "./motive.js";
+import { STRAT_TAGS } from "./strategie.js";
 import { BAD, isError, phase, clockData, lowTime, tooFast, tempoCounts } from "./regeln.js";
 export { BAD, phase, clockData, is_long_diagonal };
 
@@ -22,6 +23,8 @@ export const THEMES = {
   time: ["Fehler in Zeitnot", "Teil die Zeit besser ein: Eröffnung zügig, in kritischen Stellungen länger nachdenken."],
   opening: ["Fehler in der Eröffnung", "Entwickle Figuren, rochiere früh, zieh keine Figur ohne Grund zweimal und hol die Dame nicht zu früh raus."],
   endgame: ["Fehler im Endspiel", "Im Endspiel: König aktivieren, Freibauern schieben, vor jedem Tausch nachzählen."],
+  // Phase H9: belegte strategische Befunde aus der Erklaerung (strategie.js), Zuordnung in backend.themesOf
+  strat: ["Dauerhafte Schwächen zugelassen", "In ruhigen Stellungen vor dem Zug fragen: Bekommt der Gegner dadurch etwas Dauerhaftes zum Angreifen (einen schwachen Bauern, ein sicheres Feld für eine Figur, eine offene Linie)? Wenn ja, such einen Zug, der das vermeidet."],
 };
 export const CONTEXT = new Set(["time", "opening", "endgame"]);
 
@@ -82,6 +85,20 @@ export function move_themes(board, move, pos, nxt) {
   return out;
 }
 
+// Phase H9: Ist die Hauptursache der Erklaerung eines Fehlers ein belegter strategischer Befund (strategie.js),
+// bekommt der Fehler das Thema "strat" und den Befund (strat: Tag). Nicht gespeichert: Die Erklaerungen haengen an
+// EXPLAIN_VERSION und werden im Hintergrund neu berechnet, die Zuordnung folgt ihnen so automatisch.
+export function withStrat(t, a) {
+  if (!t || !a || !a.moves) return t;
+  let hit = false;
+  const errors = t.errors.map(e => {
+    const r = a.moves[e.ply - 1];
+    if (!r || !STRAT_TAGS.has(r.tag) || e.themes.includes("strat")) return e;
+    hit = true;
+    return { ...e, themes: [...e.themes, "strat"], strat: r.tag };
+  });
+  return hit ? { ...t, errors } : t;
+}
 export function is_aggressive(b, m) {
   const r = rank(m.to_square), far = b.turn ? r >= 4 : r <= 3;
   return b.piece_type_at(m.from_square) !== KING && (far || b.is_capture(m) || b.gives_check(m));
@@ -115,10 +132,12 @@ export function game_themes(moves, analysis, me_white, pgn) {
   return { v: VERSION, errors, speed, phases };
 }
 
+// Phase H9: welche strategischen Befunde (Tag -> Anzahl), haeufigste zuerst
+export const kindList = c => Object.entries(c).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([tag, n]) => ({ tag, n }));
 export function profile(rows, tests) {
   const n = rows.length, recent = n >= 30 ? Math.floor(n / 3) : 0;
   const acc = {};
-  for (const t in THEMES) acc[t] = { count: 0, opp: 0, loss: 0, recent: 0, attack: 0, ex: [] };
+  for (const t in THEMES) acc[t] = { count: 0, opp: 0, loss: 0, recent: 0, attack: 0, ex: [], kinds: {} };
   const speed = { fast: [0, 0], slow: [0, 0] }, phases = { open: [0, 0], mid: [0, 0], end: [0, 0] };
   let errors = 0;
   rows.forEach(([gid, d], k) => {
@@ -131,6 +150,7 @@ export function profile(rows, tests) {
         if (!a) continue;
         if (!e.me) { a.opp++; continue; }
         a.count++; a.loss += e.loss; a.recent += k < recent ? 1 : 0; a.attack += e.attack ? 1 : 0;
+        if (t === "strat" && e.strat) a.kinds[e.strat] = (a.kinds[e.strat] || 0) + 1;
         if (a.ex.length < 4) a.ex.push({ id: gid, ply: e.ply });
       }
     }
@@ -141,6 +161,7 @@ export function profile(rows, tests) {
     attack: a.count ? a.attack / a.count : 0,
     recent: recent ? a.recent / recent : null, older: recent ? (a.count - a.recent) / (n - recent) : null,
     tests: tests[t] || { pass: 0, fail: 0 }, context: CONTEXT.has(t),
+    ...(t === "strat" ? { kinds: kindList(a.kinds) } : {}),
   }));
   out.sort((x, y) => (x.context - y.context) || (y.loss - x.loss));
   return { games: n, errors, themes: out, speed, phases };

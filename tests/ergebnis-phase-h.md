@@ -38,3 +38,14 @@ Die Variante bis zu diesem Ende wird angezeigt („Variante: …“), der Text n
 - Gold- und Kontrollsatz kennen nur „Stellung“ als Kategorie, nicht welches strategische Merkmal. Ob das Merkmal der *Hauptgrund* ist, ist nur von Hand prüfbar.
 - Treffer sind selten (15 von 350 Fehlern), weil die Beleg-Regel streng ist. Raum außerhalb des Zentrums und Figurenkoordination (z. B. unverbundene Türme) sind bewusst noch nicht drin, weil sich dafür kein sauberer Beleg aus der Variante ergab.
 - Schwächenprofil/Lernkonto zählen die neuen Befunde noch nicht (nächster Schritt H2).
+
+## Fortsetzung (13.12.): H9 Strategie im Schwächenprofil und Lernkonto
+- Neues Thema `strat` „Dauerhafte Schwächen zugelassen“ (weakness.THEMES). Ein Fehler bekommt es, wenn die Hauptursache seiner Erklärung ein belegter Strategie-Befund ist (`weakness.withStrat`, aufgerufen in `backend.themesOf`). Nicht gespeichert: Die Zuordnung folgt den Erklärungen, die bei jeder neuen EXPLAIN_VERSION im Hintergrund neu berechnet werden.
+- Damit zählt es überall, wo Themen zählen: Schwächenprofil (mit Aufschlüsselung „Welche: Isolierter Bauer 2-mal, …“), Lernkonto (Tipp „Welche Schwächen: …“), Elo-Ziel-Vergleich mit Gegnern, „Dazu üben“ (Aufgaben aus diesen Fehlern), Startseite „Heute“.
+- Lektionen „Schwache Felder besetzen“ (Übung: strat) und „Türme auf offene Linien“ sind dem Thema zugeordnet.
+- Tests: `tests/strategie-unit.mjs` 52 (11 neu), `tests/strategie-browser.mjs` (Profil, Lernkonto, Detail, Üben, PC und Handy). Gold und Kontrolle unverändert (0 besser, 0 schlechter gegen Phase B5).
+
+## Geprüft und nicht eingebaut (Beleg-Regel)
+- Lange Diagonale abgegeben (gegnerischer Läufer auf a1–h8/h1–a8 frei bis zur Königsumgebung, kein eigener Läufer dieser Farbe): 1 Treffer in Gold + Kontrolle, und der war falsch (#1080, eigentlich Materialverlust). Nicht eingebaut.
+- Raum abgegeben (gegnerische Bauern greifen mind. 4 Felder mehr in der eigenen Hälfte an, 2 Bauern weit vorne): 0 Treffer. Nicht eingebaut.
+- Koordination und Pläne über mehrere Züge: keine Regel gefunden, die sich am Ende beider Engine-Varianten sauber belegen lässt. Bleibt offen.

@@ -6,6 +6,8 @@ import { fileURLToPath } from "url";
 import { Board, Move } from "../js/pc.js";
 import { pawnWeaknesses, outposts, badBishops, lines, center, kingSafety, passive, strategicFindings, track, quietEnd, STRAT_TAGS } from "../js/strategie.js";
 import { explainFull, explainText, TIPS } from "../js/explain.js";
+import { THEMES, withStrat, profile } from "../js/weakness.js";
+import { account } from "../js/konto.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let fail = 0, ok = 0;
@@ -72,6 +74,30 @@ const byId = id => K.find(x => x.id === id);
 }
 // 10. Alle Strategie-Tags haben einen Tipp
 for (const tag of STRAT_TAGS) t(`Tipp fuer ${tag}`, !!TIPS[tag]);
+
+// 11. H9: Strategie im Schwaechenprofil und Lernkonto
+{
+  t("Thema strat vorhanden", !!THEMES.strat && THEMES.strat[0] === "Dauerhafte Schwächen zugelassen");
+  const th = { v: 3, errors: [{ ply: 5, me: true, loss: 0.15, themes: [], attack: false }, { ply: 8, me: false, loss: 0.12, themes: ["opening"], attack: false }, { ply: 11, me: true, loss: 0.4, themes: ["hang"], attack: true }],
+    speed: { fast: [0, 0], slow: [0, 0] }, phases: { open: [0, 0], mid: [0, 0], end: [0, 0] } };
+  const moves = []; moves[4] = { tag: "Isolierter Bauer" }; moves[7] = { tag: "Vorposten für den Gegner" }; moves[10] = { tag: "Figur eingestellt" };
+  const w = withStrat(th, { moves });
+  t("eigener Fehler mit Strategie-Befund bekommt strat", w.errors[0].themes.includes("strat") && w.errors[0].strat === "Isolierter Bauer");
+  t("Gegnerfehler auch (Vergleich)", w.errors[1].themes.includes("strat") && w.errors[1].themes.includes("opening"));
+  t("Materialfehler bleibt ohne strat", !w.errors[2].themes.includes("strat") && !w.errors[2].strat);
+  t("Original unveraendert (nicht gespeichert)", !th.errors[0].themes.includes("strat"));
+  t("doppelt anwenden fuegt nichts hinzu", withStrat(w, { moves }).errors[0].themes.filter(x => x === "strat").length === 1);
+  t("ohne Analyse unveraendert", withStrat(th, null) === th && withStrat(th, { moves: [] }) === th);
+  const P = profile([["g1", w], ["g2", w]], {}), st = P.themes.find(x => x.id === "strat");
+  t("Profil zaehlt strat", st.count === 2 && st.opp === 1 && st.me === 1, JSON.stringify(st));
+  t("Profil nennt die Befunde", st.kinds && st.kinds[0].tag === "Isolierter Bauer" && st.kinds[0].n === 2, JSON.stringify(st.kinds));
+  const partien = Array.from({ length: 6 }, (_, i) => ({ gid: "g" + i, t: 1e9 + i * 86400, opp: "X" + i,
+    errors: i % 2 ? [] : [{ ply: 21, themes: ["strat"], strat: i === 4 ? "Vorposten für den Gegner" : "Isolierter Bauer", loss: 0.15, attack: false }] }));
+  const K = account({ partien, aufgaben: [], tests: [], lektionen: [], gruende: [], themen: THEMES, gruendeNamen: {}, konv: { partien: [], log: [], fehler: [] } });
+  const ks = K.themes.find(x => x.id === "strat");
+  t("Lernkonto hat strat mit Wert", ks && ks.score != null && ks.recurring, JSON.stringify(ks && ks.sources.games));
+  t("Lernkonto-Tipp nennt die Befunde", ks.tips.some(x => /Isolierter Bauer 2-mal, Vorposten für den Gegner 1-mal/.test(x.text)), JSON.stringify(ks.tips));
+}
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

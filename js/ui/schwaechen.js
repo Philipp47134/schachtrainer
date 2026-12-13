@@ -28,6 +28,7 @@ function weakPanel() {
     h += `<div class="weak"><h3>${t.name}</h3><div class="cmp">${bar("Du", t.me, "me")}${bar("Gegner", t.opp, "")}</div>`;
     if (t.id === "king" && t.count >= 5) h += `<p>Bei ${Math.round(t.attack * 100)} % dieser Fehler warst du gerade selbst am Angreifen oder Schlagen.</p>`;
     if (t.recent != null && t.count >= 10 && Math.abs(t.recent - t.older) > .2 * t.older) h += `<p class="${t.recent < t.older ? "good-text" : "bad-text"}">Zuletzt ${t.recent < t.older ? "besser" : "schlechter"}: ${num(t.recent, 2)} statt ${num(t.older, 2)} pro Partie.</p>`;
+    if (t.kinds && t.kinds.length) h += `<p>Welche: ${esc(t.kinds.map(x => `${x.tag} ${x.n}-mal`).join(", "))}.</p>`;
     if (n) h += `<p>Vom Bot getestet: ${s.pass} von ${n} gesehen.</p>`;
     h += `<p class="dim">${t.tip}</p>`;
     if (t.count) h += `<div class="actions" style="margin:8px 0 0"><button type="button" data-train="${t.id}">Dazu üben</button>${t.examples.slice(0, 2).map((e, i) => `<button type="button" class="quiet" data-ex="${esc(e.id)}" data-at="${e.ply}">Beispiel ${i + 1}</button>`).join("")}</div>`;

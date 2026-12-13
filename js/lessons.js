@@ -372,7 +372,7 @@ export const LESSONS = [
 
   // ---------- Strategie ----------
   {
-    id: "s-file", cat: "plan", title: "Türme auf offene Linien", weak: ["opening"], practice: "",
+    id: "s-file", cat: "plan", title: "Türme auf offene Linien", weak: ["opening", "strat"], practice: "",
     text: "Türme brauchen offene Linien, also Linien ohne Bauern. Dort greifen sie bis in die gegnerische Stellung durch. Ein Turm hinter eigenen Bauern ist nur halb so viel wert.",
     steps: [
       {
@@ -416,7 +416,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: "s-hole", cat: "plan", title: "Schwache Felder besetzen", weak: [], practice: "",
+    id: "s-hole", cat: "plan", title: "Schwache Felder besetzen", weak: ["strat"], practice: "strat",
     text: "Spielt der Gegner ...e5 und ...d6, kann kein schwarzer Bauer mehr d5 angreifen. Ein solches Loch ist ein idealer Platz für deine Figuren, vor allem für einen Springer. Erst das Feld kontrollieren, dann besetzen.",
     steps: [
       {

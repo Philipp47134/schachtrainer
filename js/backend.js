@@ -344,7 +344,7 @@ export class Backend {
       try { g.themes = weakness.game_themes(g.moves, a, g.me_white, g.pgn); } catch (e) { console.error(e); g.themes = { v: weakness.VERSION, errors: [], speed: { fast: [0, 0], slow: [0, 0] }, phases: { open: [0, 0], mid: [0, 0], end: [0, 0] } }; }
       this.store.putMany("games", [[g.id, g]]);
     }
-    return g.themes;
+    return weakness.withStrat(g.themes, a);
   }
   themed() {
     if (this._cache.themed) return this._cache.themed;
@@ -718,7 +718,7 @@ export class Backend {
     const themed = new Map(this.themed().map(([gid, t]) => [gid, t]));
     const partien = this.gamesAll().filter(g => g.source === "chess.com" && themed.has(g.id)).sort((a, b) => a.end_time - b.end_time)
       .map(g => ({ gid: g.id, t: g.end_time, opp: g.me_white ? g.black : g.white,
-        errors: themed.get(g.id).errors.filter(e => e.me).map(e => ({ ply: e.ply, themes: e.themes, loss: e.loss, attack: !!e.attack })) }));
+        errors: themed.get(g.id).errors.filter(e => e.me).map(e => ({ ply: e.ply, themes: e.themes, loss: e.loss, attack: !!e.attack, ...(e.strat ? { strat: e.strat } : {}) })) }));
     const themesAt = (gid, ply) => { const t = themed.get(gid), e = t && t.errors.find(x => x.ply === ply); return e ? e.themes : []; };
     const aufgaben = this.store.all("puzzle_log").filter(r => r.pid).sort((a, b) => a.ts - b.ts)
       .map(r => ({ ts: r.ts, ok: !!r.ok, themes: themesAt(...pid2(r.pid)) }));

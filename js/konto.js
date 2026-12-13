@@ -83,6 +83,13 @@ function tips(id, hits, games, puzzles, reasons, gruendeNamen, blocksOut) {
     const last = errs.at(-1);
     out.push({ text: `Zuletzt am ${fmtDay(last.g.t)} gegen ${last.g.opp || "?"}, Zug ${Math.ceil(last.ply / 2)}.`, gid: last.g.gid, ply: last.ply });
   }
+  // Phase H9: Bei "Dauerhafte Schwaechen" steht dabei, welche es waren (Befund der Erklaerung)
+  if (id === "strat") {
+    const c = {};
+    for (const e of errs) if (e.strat) c[e.strat] = (c[e.strat] || 0) + 1;
+    const l = Object.entries(c).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    if (l.length) out.push({ text: `Welche Schwächen: ${l.map(([t, n]) => `${t} ${n}-mal`).join(", ")}. Die Erklärung im Zug zeigt jeweils die Variante und den Plan dagegen.` });
+  }
   if (errs.length >= 4) {
     const n = errs.length;
     if (id !== "opening" && id !== "endgame") {
