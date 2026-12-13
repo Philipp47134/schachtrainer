@@ -32,6 +32,15 @@ node tests/gold.mjs --deep --side-falsch          # Stellungen mit nicht bestät
 ```
 Ergebnis: `ergebnis-phase3.md`.
 
+## Neue Motive (Phase 4)
+`gold.mjs` gibt zusätzlich „Motive Phase 4“ aus (je Motiv: belegt erkannt, als Haupt-/Nebenursache, Stellungen).
+Vergleichsstand Phase 3: `gold-phase3.json`, `kontrolle-phase3.json`.
+```
+node tests/gold.mjs --deep --compare tests/gold-phase3.json
+node tests/gold.mjs --set kontrolle --deep --compare tests/kontrolle-phase3.json
+```
+Ergebnis: `ergebnis-phase4.md`.
+
 ## Goldener Testsatz (`gold.json`, 250 Stellungen)
 
 **Herkunft.** Fehler und Patzer (Verlust ≥ 10 %) aus 365 echten Partien (`schach-v4/data/import_analysis*.json`).
