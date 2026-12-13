@@ -1,6 +1,12 @@
 // Abgleich zwischen Geraeten ueber Supabase (REST, ohne Bibliothek).
 // URL und Schluessel stehen nur im Browser (localStorage), nie im Code.
+import { pack, unpack, KIND as ANALYSIS2 } from "./kompakt.js";
+import { DEEP_VERSION } from "./analysis.js";
 const LS = localStorage;
+// Merker fuer das Abholen: Zeitstempel + Art + id der zuletzt verarbeiteten Zeile (syncSinceN = alte Variante mit offset)
+const SINCE_KEYS = ["syncSince", "syncSinceK", "syncSinceI", "syncSinceN"];
+// Einmalige Umstellung: vorhandene Analysen kompakt neu hochladen und die alten, vollen Zeilen am Server loeschen
+const MIGRATE_FLAG = "kompaktAnalyse1";
 // Einstellungen, die mit den anderen Geraeten abgeglichen werden (main.js nutzt dieselbe Liste)
 export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone"];
 // Listen, die nicht ueberschrieben, sondern vereinigt werden (sonst geht auf einem Geraet Erledigtes verloren)
@@ -10,6 +16,9 @@ export function unionList(a, b) { const out = parseList(a); for (const x of pars
 
 // Eintraege im meta-Speicher, die nur einmal geschrieben werden (Lernkonto: Lektion erledigt mit Datum, Konvertieren-Fehler)
 const LOG_KINDS = ["lesson", "convrev"];
+
+// Wert fuer PostgREST-Filter in Anfuehrungszeichen (id kann Doppelpunkte o. ae. enthalten)
+const q = v => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 export class Sync {
   constructor(backend) {
@@ -58,10 +67,10 @@ export class Sync {
       const d = await this.auth("signup", { email, password });
       if (d.access_token) { this.keep(d); } else await this.login(email, password);
     } else this.keep(await this.auth("token?grant_type=password", { email, password }));
-    LS.removeItem("syncSince"); LS.removeItem("syncSinceN");
+    for (const k of SINCE_KEYS) LS.removeItem(k);
     this.soon(0);
   }
-  logout() { LS.removeItem("syncSession"); LS.removeItem("syncSince"); LS.removeItem("syncSinceN"); this.state = "off"; this.text = ""; }
+  logout() { LS.removeItem("syncSession"); for (const k of SINCE_KEYS) LS.removeItem(k); this.state = "off"; this.text = ""; }
   async token() {
     let s = this.session();
     if (!s) return null;
@@ -91,6 +100,7 @@ export class Sync {
     try {
       const sent = await this.push();
       const got = await this.pull();
+      if (this.migrate()) this.soon(500);
       this.state = "ok";
       this.text = `Abgeglichen ${new Date().toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })}` + (got || sent ? ` (${got} geholt, ${sent} gesendet)` : "");
       LS.setItem("syncLast", Date.now());
@@ -115,40 +125,78 @@ export class Sync {
     const s = await this.token(), keys = [...this.store.m.outbox.keys()];
     let n = 0;
     for (let i = 0; i < keys.length; i += 200) {
-      const part = keys.slice(i, i + 200), rows = [];
+      const part = keys.slice(i, i + 200), rows = [], packed = [];
       for (const k of part) {
         const [kind, ...rest] = k.split("|"), id = rest.join("|"), data = this.rowFor(kind, id);
-        if (data !== null) rows.push({ user_id: s.user, kind, id, data });
+        if (data === null) continue;
+        // Analysen kompakt senden (eigene Art); passt eine nicht verlustfrei, geht sie im alten, vollen Format
+        const c = kind === "analysis" ? pack(data) : null;
+        if (c) { rows.push({ user_id: s.user, kind: ANALYSIS2, id, data: c }); packed.push(id); }
+        else rows.push({ user_id: s.user, kind, id, data });
       }
       if (rows.length) await this.rest("POST", "?on_conflict=user_id,kind,id", rows);
+      // Erst nach erfolgreichem Hochladen: die alte, volle Zeile derselben Analyse am Server loeschen (sonst doppelt)
+      for (let j = 0; j < packed.length; j += 50)
+        await this.rest("DELETE", `?kind=eq.analysis&id=in.(${packed.slice(j, j + 50).map(q).join(",")})`);
       for (const k of part) await this.store.del("outbox", k);
       n += rows.length;
     }
     return n;
   }
   // Abholen nach updated_at. Der Server setzt updated_at = now() je Transaktion, d. h. viele Zeilen koennen denselben
-  // Zeitstempel haben. Darum "gte" und die Zeilen mit genau diesem Zeitstempel, die schon verarbeitet sind, per offset ueberspringen
-  // (sonst gehen Zeilen an der 500er-Grenze verloren).
+  // Zeitstempel haben. Darum wird nach (updated_at, kind, id) weitergeblaettert: nur Zeilen nach der zuletzt verarbeiteten.
+  // (Frueher per offset; das verrutscht, wenn ein anderes Geraet waehrenddessen Zeilen loescht.)
   async pull() {
-    let since = LS.getItem("syncSince") || "1970-01-01T00:00:00Z", skip = +(LS.getItem("syncSinceN") || 0), n = 0;
+    let since = LS.getItem("syncSince"), k = LS.getItem("syncSinceK"), i = LS.getItem("syncSinceI"), n = 0;
     for (;;) {
-      const rows = await this.rest("GET", `?select=kind,id,data,updated_at&updated_at=gte.${encodeURIComponent(since)}&order=updated_at.asc,kind.asc,id.asc&limit=500&offset=${skip}`);
+      let where = "";
+      if (since && k !== null && i !== null) {
+        const t = q(since);
+        where = `&or=${encodeURIComponent(`(updated_at.gt.${t},and(updated_at.eq.${t},kind.gt.${q(k)}),and(updated_at.eq.${t},kind.eq.${q(k)},id.gt.${q(i)}))`)}`;
+      } else if (since) where = `&updated_at=gte.${encodeURIComponent(since)}`;   // alte Merker: Zeilen mit genau diesem Zeitstempel noch einmal (schadet nicht)
+      const rows = await this.rest("GET", `?select=kind,id,data,updated_at${where}&order=updated_at.asc,kind.asc,id.asc&limit=500`);
       for (const r of rows) {
         if (await this.merge(r.kind, r.id, r.data)) n++;
-        if (r.updated_at === since) skip++; else { since = r.updated_at; skip = 1; }
+        since = r.updated_at; k = r.kind; i = r.id;
       }
-      LS.setItem("syncSince", since); LS.setItem("syncSinceN", skip);
+      if (rows.length) { LS.setItem("syncSince", since); LS.setItem("syncSinceK", k); LS.setItem("syncSinceI", i); LS.removeItem("syncSinceN"); }
       if (rows.length < 500) break;
     }
     if (n) this.b.bump();
     return n;
+  }
+  // Analyse vom Server uebernehmen: neu, oder mit Nachanalyse, die hier noch fehlt (sonst rechnet jedes Geraet sie selbst neu)
+  async mergeAnalysis(id, a) {
+    const st = this.store, o = st.get("analysis", id);
+    if (!a || !Array.isArray(a.moves)) return false;
+    if (o && !(a.dv === DEEP_VERSION && o.dv !== DEEP_VERSION)) return false;
+    const g = st.get("games", id);
+    if (g) {
+      try { this.b.fresh(g, a); } catch (e) { console.error("Erklärung", id, e); }   // Texte gleich hier neu berechnen
+      if (o && g.themes) { delete g.themes; await st.putMany("games", [[id, g]]); }   // Schwaechen mit der neuen Analyse neu bestimmen
+    }
+    await st.put("analysis", id, a, { fromRemote: true });
+    return true;
+  }
+  // Einmalig: alle Analysen, die kompakt passen, neu hochladen (push loescht dabei die alten, vollen Zeilen). true = etwas zu tun
+  migrate() {
+    if (LS.getItem(MIGRATE_FLAG)) return false;
+    let n = 0;
+    for (const [id, a] of this.store.m.analysis) if (pack(a)) { this.store.put("outbox", "analysis|" + id, 1, { sync: null }); n++; }
+    LS.setItem(MIGRATE_FLAG, Date.now());
+    return n > 0;
   }
   async merge(kind, id, d) {
     const st = this.store, opt = { fromRemote: true };
     if (!d) return false;
     if (LOG_KINDS.includes(kind)) { if (st.meta(kind + "|" + id)) return false; await st.put("meta", kind + "|" + id, d, { sync: null }); return true; }
     switch (kind) {
-      case "analysis": if (st.has("analysis", id)) return false; await st.put("analysis", id, d, opt); return true;
+      case "analysis": return this.mergeAnalysis(id, d);
+      case ANALYSIS2: {
+        let a;
+        try { a = unpack(d); } catch (e) { console.error("Analyse nicht lesbar", id, e); return false; }
+        return this.mergeAnalysis(id, a);
+      }
       case "puzzle_log": case "conv_log": if (st.has(kind, id)) return false; await st.put(kind, id, d, opt); return true;
       case "puzzles": { const o = st.get("puzzles", id); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("puzzles", id, d, opt); return true; }
       case "conv": { const o = st.get("conv", id); if (o && (o.last || 0) >= (d.last || 0) && o.tries >= d.tries) return false; await st.put("conv", id, d, opt); return true; }

@@ -112,3 +112,12 @@ Wichtig: Der Testsatz soll stabil bleiben, damit Vergleiche über die Phasen gü
 ```
 node tests/konto.mjs      # Beherrschungswert, einmalig vs. wiederkehrend, Trend, Trainingsblöcke vorher/nachher, Tipps, Gewinn verwerten
 ```
+
+## Kompakter Abgleich (Supabase)
+`js/kompakt.js` schreibt Analysen für den Abgleich kürzer (Erklärungen und Zugnamen rechnet jedes Gerät neu, alles andere bleibt exakt).
+```
+node tests/kompakt.mjs                          # verlustfrei? Größe vorher/nachher (8 echte Partien, tests/kompakt-partien.json)
+git worktree add /tmp/alt origin/main           # alte App-Version zum Vergleich (optional)
+node tests/kompakt-browser.mjs /tmp/alt         # Browser-Test mit mehreren Geräten gegen einen nachgebauten Supabase-Server
+node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json: [{id, moves}])
+```
