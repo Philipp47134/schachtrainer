@@ -72,6 +72,12 @@ export async function evaluate(engine, b, nodes = NODES, multipv = 1) {
   };
 }
 
+// Mehrere Linien in einer Suche (Aufgabenpruefung, F8). Mit Zugfolge (Wiederholungen bekannt).
+// -> Liste nach multipv: {cp, mate, pv, score} aus Sicht der Seite am Zug
+export async function searchLines(engine, b, nodes = NODES, multipv = 1, searchmoves = null) {
+  return engine.analyse(rootOf(b), b.move_stack.map(m => m.uci()), { nodes }, multipv, searchmoves);
+}
+
 // ---------- Nachanalyse (Phase 2): nur fuer relevante Fehler ----------
 // Mehr Rechenzeit, MultiPV 3, lange Varianten bis zu einer ruhigen Stellung und eine Nullzug-Suche
 // (Was droht der Gegner, wenn man selbst nicht zieht?). Ergebnis wird an der Zeile gespeichert (row.deep).

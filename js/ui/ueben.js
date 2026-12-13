@@ -31,7 +31,7 @@ function trainPanel(msg = "") {
     check: own ? (z.after.check ? (z.color === "w" ? "b" : "w") : null) : miss ? (z.miss.check ? z.color : null) : z.pos.check ? z.color : null, sel: null, mark: null,
     arrow: miss ? z.miss.reply : done && !own ? z.best : null, side: ask ? z.color : null, legal: ask ? z.pos.legal : [] });
   names(); draw();
-  $("#panel").innerHTML = `<h2>${done ? "Lösung" : `${z.color === "w" ? "Weiß" : "Schwarz"} am Zug: ${z.avoid ? "Finde einen Zug ohne Blunder" : "Finde einen guten Zug"}`}</h2>
+  $("#panel").innerHTML = `<h2>${done ? "Lösung" : `${z.color === "w" ? "Weiß" : "Schwarz"} am Zug: ${z.avoid ? "Finde einen Zug ohne Blunder" : z.step > 1 ? `Finde den ${z.step}. Zug` : "Finde einen guten Zug"}`}</h2>
     <p class="dim">Aus deiner Partie gegen ${esc(z.opponent)}, Zug ${Math.ceil(z.ply / 2)}. ${done ? "" : trainTheme === "collapse" ? `Du stehst auf Gewinn (${Math.round(z.chance * 100)} %). Hier hast du den Sieg verspielt. Bring ihn sicher nach Hause.` : "Hier ging es schief."}</p><div role="status">${msg}</div>
     ${done ? `<p>Du hast damals ${z.played} gespielt. ${esc(z.text)}</p><p>Beste Fortsetzung: ${z.line}</p>${z.themes.length ? `<p class="dim">Thema: ${z.themes.join(", ")}</p>` : ""}` : z.hinted ? `<p>${z.hint}</p>` : ""}
     <div class="actions">${done ? '<button type="button" class="primary" id="next">Nächste Aufgabe</button><button type="button" id="game">Partie ansehen</button>' + (z.after && z.pv && z.pv.length ? '<button type="button" id="idea">Idee nochmal zeigen</button>' : "")
@@ -374,12 +374,23 @@ async function solve(u) {
   try {
     after = await api("position", { moves: [...z.moves, u] });
     if (puzzle === z && view === "train") { board.fen = after.fen; board.last = u; draw(); }  // Figur sichtbar ziehen
-    res = await api("try", { moves: z.moves, uci: u, best: z.best, limit: z.limit, played_uci: z.played_uci });
+    res = await api("try", { moves: z.moves, uci: u, best: z.best, limit: z.limit, played_uci: z.played_uci, avoid: !!z.avoid, step: z.step || 1 });
     ok = res.ok;
   } catch { z.state = "ask"; if (view === "train") trainPanel(`<p>${OFFLINE}</p>`); return; }
   if (puzzle !== z || view !== "train") return;
   if (!ok) await new Promise(r => setTimeout(r, 900));  // falschen Zug kurz stehen lassen
   if (puzzle !== z || view !== "train") return;
+  // F7: mehrzuegige Aufgabe. Gegner antwortet, dann ist der naechste eigene Zug dran.
+  if (ok && res.next) {
+    const nx = res.next;
+    let pos;
+    try { pos = await api("position", { moves: [...z.moves, u, nx.reply] }); } catch { pos = null; }
+    if (pos && puzzle === z && view === "train") {
+      const other = u !== z.best ? " Auch dieser Zug ist gut." : "";
+      Object.assign(z, { moves: [...z.moves, u, nx.reply], pos, best: nx.best, best_san: nx.best_san, played_uci: null, step: nx.step, state: "ask", hinted: false });
+      return trainPanel(`<p class="good-text"><b>Richtig!</b>${other} Der Gegner antwortet <b>${esc(nx.reply_san)}</b>. Finde den nächsten Zug.</p>`);
+    }
+  }
   if (ok) { z.after = after; z.mine = u; z.pv = res.pv || []; }
   if (ok) return endPuzzle(!z.wrong, `<p class="good-text"><b>Richtig!</b>${u === z.best ? "" : z.avoid ? ` Kein Blunder. Bester Zug wäre ${z.best_san} gewesen.` : " Auch dieser Zug ist gut."}</p>`);
   z.wrong++;

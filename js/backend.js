@@ -548,28 +548,44 @@ export class Backend {
       themes: names.map(n => n[0]), hint: names.length ? names[0][1] : "Prüfe zuerst alle Schachs, dann alle Schlagzüge, dann alle Drohungen.",
       opponent: g.me_white ? g.black : g.white, chance: Math.round(chance * 1000) / 1000 };
   }
-  async attempt(b, uci, best, limit = regeln.PUZZLE_FIND_LIMIT, played = null) {
-    const ev = bb => analysis.evaluate(this.engine, bb);
-    if (uci === best) {
-      b.push_uci(uci);
-      if (b.is_game_over()) return { ok: true, pv: [] };
-      return { ok: true, pv: ((await ev(b)).pv || []).slice(0, IDEA_PLIES) };
+  // Antwort auf eine Aufgabe pruefen (F8: eine Suche mit MultiPV statt zwei getrennter Bewertungen vor/nach dem Zug).
+  // opts.find: Aufgabe "Zug finden" (nicht "Fehler vermeiden"), opts.step: wievielter eigener Zug (F7 mehrzuegig).
+  async attempt(b, uci, best, limit = regeln.PUZZLE_FIND_LIMIT, played = null, opts = {}) {
+    const step = opts.step || 1;
+    const lines = await analysis.searchLines(this.engine, b, analysis.NODES, regeln.PUZZLE_MULTIPV);
+    const top = lines[0];
+    let line = lines.find(l => l.pv[0] === uci);
+    if (!line) line = (await analysis.searchLines(this.engine, b, analysis.NODES, 1, [uci]))[0];
+    const a = b.copy(); a.push_uci(uci);   // mit Zugfolge (Stellungswiederholung fuer die Engine)
+    const mate = a.is_checkmate();
+    const drop = mate ? 0 : top && line ? Math.max(0, analysis.win(top.score) - analysis.win(line.score)) : 1;
+    const out = { ok: regeln.attemptOk({ uci, best, played, drop, limit, mate }) };
+    if (out.ok) {
+      out.pv = mate || !line ? [] : line.pv.slice(1, 1 + IDEA_PLIES);
+      if (!mate && line && line.pv.length >= 3 && opts.find) {
+        const reply = Move.from_uci(line.pv[1]);
+        if (a.is_legal(reply)) {
+          const n = a.copy(); n.push(reply);
+          if (!n.is_game_over()) {
+            const nl = await analysis.searchLines(this.engine, n, analysis.NODES, 2);
+            const nb = nl[0] && nl[0].pv[0] ? Move.from_uci(nl[0].pv[0]) : null;
+            const recapture = !!nb && a.is_capture(reply) && nb.to_square === reply.to_square;
+            if (nb && regeln.puzzleContinues({ step, find: true, top: analysis.win(nl[0].score), second: nl[1] ? analysis.win(nl[1].score) : null,
+              mate: nl[0].mate, recapture, legal: n.legal_moves().length, topCp: nl[0].score, secondCp: nl[1] ? nl[1].score : null })) {
+              out.next = { reply: reply.uci(), reply_san: analysis.san_de(a, reply), best: nb.uci(), best_san: analysis.san_de(n, nb), step: step + 1 };
+            }
+          }
+        }
+      }
     }
-    const sign = b.turn ? 1 : -1;
-    const before = (await ev(b)).cp;
-    b.push_uci(uci);
-    if (b.is_checkmate()) return { ok: regeln.attemptOk({ uci, best, mate: true }) };
-    const after = await ev(b);
-    const drop = analysis.win(before * sign) - analysis.win(after.cp * sign);
-    const out = { ok: regeln.attemptOk({ uci, best, played, drop, limit }) };
-    if (out.ok) out.pv = (after.pv || []).slice(0, IDEA_PLIES);
-    if (!out.ok && after.pv && after.pv.length) {
-      const r = Move.from_uci(after.pv[0]);
-      Object.assign(out, { reply: r.uci(), reply_san: analysis.san_de(b, r), line: analysis.line_de(b, after.pv),
-        drop: Math.round(Math.max(drop, 0) * 100),
-        mate: after.mate !== null && after.mate * sign < 0 ? -after.mate * sign : null });
-      b.push(r);
-      Object.assign(out, { fen: b.board_fen(), check: b.is_check() });
+    if (!out.ok && line && line.pv.length > 1) {
+      const r = Move.from_uci(line.pv[1]);
+      if (a.is_legal(r)) {
+        Object.assign(out, { reply: r.uci(), reply_san: analysis.san_de(a, r), line: analysis.line_de(a, line.pv.slice(1)),
+          drop: Math.round(Math.max(drop, 0) * 100), mate: line.mate !== null && line.mate < 0 ? -line.mate : null });
+        a.push(r);
+        Object.assign(out, { fen: a.board_fen(), check: a.is_check() });
+      }
     }
     return out;
   }
@@ -863,7 +879,8 @@ export class Backend {
         return { ...position(b), ...r };
       }
       case "more": this.more(Math.max(1, Math.min(200, +d.n))); return this.status();
-      case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null);
+      case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null,
+        { find: d.avoid === false, step: Math.max(1, Math.min(regeln.PUZZLE_MAX_STEPS, +d.step || 1)) });
       case "conv_line": return this.conv_line(d.moves);
       case "conv_review": return this.conv_review(d.moves, +d.start, d.id || "");
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
