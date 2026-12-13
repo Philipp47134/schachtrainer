@@ -268,7 +268,13 @@ function go(n) {
   if (m) {
     const own = (ply % 2 === 1) === !!g.me_white;
     h = `<div class="head">${badge(m.cls)}${m.san}: ${CLS[m.cls][1]}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
-    if (m.text) h += `<p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}`;
+    if (m.text) {
+      h += `<p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}`;
+      // Phase B8: persoenlicher Hinweis, wenn dieser Fehlertyp bei dir oefter vorkommt (ab 3-mal)
+      const n = own && BAD.includes(m.cls) && g.tagCount ? g.tagCount[m.tag] || 0 : 0;
+      if (n >= 3) h += `<p class="tip dim">Das passiert dir öfter: „${esc(m.tag)}“ steht ${n}-mal in deinen ${g.tagGames} analysierten Partien. Achte bei den nächsten Partien besonders darauf.</p>`;
+    }
+    else if (m.good) h += `<p>${fmtExplain(m.good)}</p>`;   // Phase B6: Begruendung guter Zuege
     else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
     else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
     else if (m.best && m.loss >= .02) h += `<p>Noch besser: ${m.line}</p>`;
