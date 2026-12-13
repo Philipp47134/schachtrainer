@@ -8,6 +8,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Phase H (Strategie):** `node tests/strategie-unit.mjs` prüft `js/strategie.js` (Bauernstruktur, Vorposten, schlechter Läufer, Linien, Zentrum, Königssicherheit, Aktivität) und die Beleg-Regel. Vergleichsstand: `gold-phaseH.json`, `kontrolle-phaseH.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseH.json`). Ergebnis: `ergebnis-phase-h.md`.
 
+**Phase I (Eröffnungen):** `node tests/eroeffnung-unit.mjs` prüft `js/eroeffnung.js` (Erkennung auch nach Zugumstellung, Buchtiefe, Abweichung, Statistik, typische Fehler, Vorschläge). Browser: `node tests/eroeffnung-browser.mjs [import_analysis*.json ...] [--shots Ordner]`. Liste neu bauen: `node tests/werkzeuge/eroeffnungen-bauen.mjs`. Ergebnis: `ergebnis-phase-i.md`.
+
 # Tests für die Zug-Erklärungen (`js/explain.js`)
 
 **Phase C (gemeinsame Erkennungslogik):** `node tests/bereiche-unit.mjs` prüft `js/regeln.js` (Definitionen) und `js/motive.js` (Motive) sowie Analyse, Schwächenprofil, „Warum verloren?“, Verspielte Gewinne, Konvertieren und Aufgabenprüfung. Ergebnis: `ergebnis-phase-c.md`.

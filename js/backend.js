@@ -15,6 +15,7 @@ import { whyLost, REASONS } from "./whylost.js";
 import * as konto from "./konto.js";
 import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
+import * as eroeffnung from "./eroeffnung.js";
 
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
@@ -74,8 +75,97 @@ export class Backend {
     this.convSeed();
     this.work();
     setTimeout(() => this.refreshTexts(), 3000);
+    this.loadOpenings(base);
     return this;
   }
+  // ---------- Eroeffnungen (Phase I) ----------
+  // Liste laden (lib/eroeffnungen.json, ~100 KB gezippt), danach im Hintergrund jede Partie erkennen.
+  // Das Ergebnis liegt am Partie-Datensatz (g.eroe, nur lokal, wird nicht abgeglichen).
+  async loadOpenings(base = "") {
+    try {
+      const r = await fetch(base + "lib/eroeffnungen.json");
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      eroeffnung.setDaten(await r.json());
+      this.bump();
+      this.fillOpenings();
+    } catch (e) { console.error("Eröffnungsliste", e); }
+  }
+  openingOf(g) {
+    if (!eroeffnung.bereit() || !g || !Array.isArray(g.moves)) return null;
+    const e = g.eroe;
+    if (e && e.v === eroeffnung.VERSION && e.dv === eroeffnung.datenVersion()) return e;
+    try { g.eroe = eroeffnung.erkenne(g.moves); } catch (err) { console.error("Eröffnung", g.id, err); g.eroe = null; }
+    return g.eroe;
+  }
+  fillOpenings() {
+    const ok = g => g.eroe && g.eroe.v === eroeffnung.VERSION && g.eroe.dv === eroeffnung.datenVersion();
+    const todo = this.gamesAll().filter(g => !ok(g)).sort((a, b) => b.end_time - a.end_time);
+    if (!todo.length) return;
+    let i = 0;
+    const step = () => {
+      const rows = [], t0 = Date.now();
+      while (i < todo.length && Date.now() - t0 < 60) { const g = todo[i++]; this.openingOf(g); rows.push([g.id, g]); }
+      if (rows.length) this.store.putMany("games", rows);
+      if (i < todo.length) setTimeout(step, 15);
+      else this.bump();
+    };
+    setTimeout(step, 50);
+  }
+  // Halbzuege als Text mit Zugnummern (deutsche Figurenbuchstaben), z. B. "1. e4 c6 2. d4 d5"
+  lineText(moves, n) {
+    const b = new Board(), out = [];
+    for (let i = 0; i < n && i < moves.length; i++) {
+      const san = analysis.san_de(b, moves[i]);
+      out.push(i % 2 === 0 ? `${i / 2 + 1}. ${san}` : i === 0 ? `1. … ${san}` : san);
+      b.push_uci(moves[i]);
+    }
+    return out.join(" ");
+  }
+  sanAt(moves, ply, uci) { const b = Board.fromMoves(moves.slice(0, ply)); return analysis.san_de(b, uci); }
+  openingBrief(g) {
+    const e = this.openingOf(g);
+    if (!e) return null;
+    const out = { eco: e.eco, name: e.name, family: eroeffnung.familie(e.name), book: e.book, named: e.named, dev: null };
+    if (e.dev) {
+      const b = Board.fromMoves(g.moves.slice(0, e.dev.ply));
+      out.dev = { ply: e.dev.ply + 1, mine: e.dev.white === !!g.me_white, san: analysis.san_de(b, e.dev.uci),
+        book: e.dev.book.slice(0, 4).map(u => analysis.san_de(b, u)), more: Math.max(0, e.dev.book.length - 4) };
+    }
+    return out;
+  }
+  openings(tc = "") {
+    const ck = "open:" + tc;
+    if (this._cache[ck]) return this._cache[ck];
+    if (!eroeffnung.bereit()) return { loading: true };
+    const tcs = tc ? [tc] : ["rapid", "blitz", "daily"];
+    const gs = this.gamesAll().filter(g => g.source === "chess.com" && tcs.includes(g.time_class));
+    const liste = gs.map(g => {
+      const a = this.analysisOf(g.id);
+      return { id: g.id, me_white: g.me_white, result: g.result, moves: g.moves, end_time: g.end_time, info: this.openingOf(g), a, themes: a ? this.themesOf(g) : null };
+    }).filter(x => x.info);
+    const s = eroeffnung.statistik(liste);
+    const byId = new Map(gs.map(g => [g.id, g]));
+    const pz = (g, ply) => { const a = this.analysisOf(g.id), r = a && a.moves[ply - 1]; return r && (r.best || (a.pos[ply - 1] && a.pos[ply - 1].pv[0])) ? g.id + ":" + ply : null; };
+    const decorate = x => {
+      const g = byId.get(x.ref.id), a = this.analysisOf(g.id), p = a && a.pos[x.ref.ply - 1];
+      const best = x.kind === "repeat" && p && p.pv[0] && p.pv[0] !== x.uci ? this.sanAt(g.moves, x.ref.ply - 1, p.pv[0]) : null;
+      return { ...x, line: this.lineText(g.moves, x.ref.ply - 1), san: this.sanAt(g.moves, x.ref.ply - 1, x.uci), best, game: g.id, ply: x.ref.ply,
+        moveNo: Math.floor((x.ref.ply - 1) / 2) + 1, puzzle: x.kind === "repeat" ? pz(g, x.ref.ply) : x.ref.err ? pz(g, x.ref.err) : null };
+    };
+    s.tips = s.tips.map(t => {
+      if (t.ref) return decorate(t);
+      if (t.kind === "first") return { ...t, line: t.key.split(" ").length === 1 ? this.lineText([t.key], 1) : this.lineText(t.key.split(" "), 2) };
+      return t;
+    });
+    s.typical = s.typical.slice(0, 12).map(e => decorate({ ...e, kind: "repeat", ref: e.refs[0] }));
+    for (const c of ["w", "b"]) s.first[c] = s.first[c].map(x => ({ ...x, line: this.lineText(x.key.split(" "), x.key.split(" ").length) }));
+    s.families.forEach(f => { f.themes = f.themes.map(t => ({ ...t, name: (weakness.THEMES[t.id] || [t.id])[0] })); });
+    s.answers = s.answers.length;
+    s.tc = tc; s.games = liste.length; s.analysed = liste.filter(x => x.a).length;
+    s.pending = gs.length - liste.length;
+    return (this._cache[ck] = s);
+  }
+
   bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; }
 
   // ---------- Partien ----------
@@ -636,7 +726,8 @@ export class Backend {
     return (this._cache.games = this.gamesAll().sort((a, b) => b.end_time - a.end_time).map(g => {
       const a = this.analysisOf(g.id);
       return { id: g.id, source: g.source, end_time: g.end_time, time_class: g.time_class, white: g.white, black: g.black,
-        white_elo: g.white_elo, black_elo: g.black_elo, result: g.result, me_white: g.me_white, opening: g.opening,
+        white_elo: g.white_elo, black_elo: g.black_elo, result: g.result, me_white: g.me_white,
+        opening: (g.eroe && g.eroe.name) || g.opening, eco: g.eroe ? g.eroe.eco : "",
         aw: a ? a.acc_white : null, ab: a ? a.acc_black : null, done: a ? 1 : 0 };
     }));
   }
@@ -644,7 +735,9 @@ export class Backend {
     const src = this.store.get("games", gid);
     if (!src) return null;
     const g = { ...src, analysis: this.fresh(src, this.analysisOf(gid)) };
-    delete g.pgn; delete g.themes;
+    delete g.pgn; delete g.themes; delete g.eroe;
+    try { g.eroeffnung = this.openingBrief(src); } catch (e) { console.error("Eröffnung", gid, e); }
+    if (g.eroeffnung && g.eroeffnung.name) g.opening = g.eroeffnung.name;
     const b = new Board();
     g.fens = [b.board_fen()]; g.sans = [];
     for (const u of g.moves) { g.sans.push(analysis.san_de(b, u)); b.push_uci(u); g.fens.push(b.board_fen()); }
@@ -695,6 +788,7 @@ export class Backend {
       case "tactics": return this.tactic_stats(q.tc || "");
       case "collapse": return this.collapse();
       case "progress": return this.history();
+      case "openings": return this.openings(["rapid", "blitz", "bullet", "daily"].includes(q.tc) ? q.tc : "");
       case "goal": return this.goal(q.target, q.tc || "rapid");
       case "puzzle": return (q.id ? this.puzzle(q.id) : this.next_puzzle(q.theme || "", q.skip || "")) || { none: true };
       case "levels": return bots.LEVELS.map(l => ({ id: l.id, name: l.name }));

@@ -1,0 +1,9 @@
+lib/eroeffnungen.json wird aus der Liste "chess-openings" von Lichess gebaut:
+https://github.com/lichess-org/chess-openings (Dateien a.tsv bis e.tsv)
+
+Lizenz der Quelle (aus deren README):
+"As a collection of facts, this data set is in the public domain. Considerable effort was spent curating and
+cleaning the data. Insofar as that qualifies for copyright, the work is released under the CC0 Public Domain
+Dedication." https://creativecommons.org/publicdomain/zero/1.0/
+
+Neu bauen: node tests/werkzeuge/eroeffnungen-bauen.mjs [Ordner mit a.tsv ... e.tsv]
