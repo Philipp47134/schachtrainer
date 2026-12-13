@@ -13,6 +13,7 @@ import * as trainer from "./trainer.js";
 import { Store } from "./store.js";
 import { whyLost, REASONS } from "./whylost.js";
 import * as konto from "./konto.js";
+import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
 
 const IDEA_PLIES = 4;
@@ -581,6 +582,46 @@ export class Backend {
     r.open = this.openCount();
     return r;
   }
+  // ---------- Startseite "Heute" ----------
+  // Tagesplan aus dem Lernkonto (heute.js) + was heute schon erledigt ist. target = Elo-Ziel (für die Stufe der Bot-Partie).
+  today(target, lessonsDone = []) {
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const day = d0.getTime() / 1000, t = now();
+    const themed = new Map(this.themed().map(([gid, th]) => [gid, th]));
+    const themesOf = pid => { const k = pid.lastIndexOf(":"), th = themed.get(pid.slice(0, k)), e = th && th.errors.find(x => x.ply === +pid.slice(k + 1)); return e ? e.themes : []; };
+    const seen = new Map(this.store.all("puzzles").map(r => [r.id, r.due]));
+    // Fällig: gespeicherte Aufgaben mit Termin bis jetzt, die es noch gibt (Partie ausgewertet)
+    const dueIds = new Set([...seen].filter(([pid, d]) => d <= t && themed.has(pid.slice(0, pid.lastIndexOf(":")))).map(([pid]) => pid));
+    // Verfügbare Aufgaben je Thema (neu oder fällig), wie next_puzzle sie auswählt
+    const avail = {};
+    let availAll = 0;
+    for (const [gid, th] of themed) for (const e of th.errors) {
+      if (!e.me || !(regeln.PUZZLE_MIN_BEFORE <= e.before)) continue;
+      const pid = `${gid}:${e.ply}`;
+      if (seen.has(pid) && seen.get(pid) > t) continue;
+      availAll++;
+      for (const x of e.themes) avail[x] = (avail[x] || 0) + 1;
+    }
+    const log = this.store.all("puzzle_log").filter(r => r.pid), before = new Set(log.filter(r => r.ts < day).map(r => r.pid));
+    const done = { puzzles: 0, ok: 0, by: {}, bot: 0, conv: 0, lessons: [] };
+    // Wiederholungen heute: Aufgaben, die vor heute schon dran waren (jede nur einmal; wieder fällig = noch offen)
+    const repIds = new Set();
+    for (const r of log) if (r.ts >= day) {
+      done.puzzles++; if (r.ok) done.ok++;
+      if (before.has(r.pid)) repIds.add(r.pid);
+      for (const x of themesOf(r.pid)) done.by[x] = (done.by[x] || 0) + 1;
+    }
+    done.bot = this.gamesAll().filter(g => g.source === "bot" && g.end_time >= day).length;
+    done.conv = this.store.all("conv_log").filter(r => r.ts >= day).length;
+    done.lessons = LESSONS.filter(L => { const m = this.store.meta("lesson|" + L.id); return m && m.ts >= day; }).map(L => L.id);
+    target = Math.max(400, Math.min(3000, Math.round(+target || 1000)));
+    const lv = bots.LEVELS.map(l => l.id).filter(l => l <= 1200).reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a, 800);
+    const konto = this.lernkonto();
+    return { target, ...heute.plan({ konto, due: dueIds.size, reps: [...repIds].filter(pid => !dueIds.has(pid)).length, avail, availAll, done, level: lv, open: konto.open,
+      lessons: LESSONS.map(L => ({ id: L.id, title: L.title, weak: L.weak, steps: L.steps.length })),
+      lessonsDone: [...new Set([...lessonsDone, ...LESSONS.filter(L => this.store.meta("lesson|" + L.id)).map(L => L.id)])] }) };
+  }
+
   // Lektion erledigt: mit Datum merken (fuer Trainingsbloecke im Lernkonto), abgeglichen
   async lesson_done(id) {
     if (!LESSONS.some(L => L.id === id)) throw new Error("lesson");
@@ -649,6 +690,7 @@ export class Backend {
       case "profile": return this.profile();
       case "why_stats": return this.why_stats();
       case "konto": return this.lernkonto();
+      case "today": return this.today(q.target, (q.done || "").split(",").filter(Boolean));
       case "conv": return this.conv_next(q.skip || "", q.id || "");
       case "tactics": return this.tactic_stats(q.tc || "");
       case "collapse": return this.collapse();
