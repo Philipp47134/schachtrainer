@@ -188,6 +188,28 @@ export function refuteCause(b, m, pv, opts = {}) {
       && g0[S] && g0[S].type === slider.type && !attacksOn(g0, S).includes(X) && attacksOn(g1, S).includes(X))
       found.push({ j: -1, kind: "linie", pieces: [[P.type, X]],
         text: `${san} öffnet die Linie ${slider.type === QUEEN ? "der Dame" : slider.type === ROOK ? "des Turms" : "des Läufers"} auf ${sqName(S)}: Jetzt ist ${nomL(P.type)} auf ${sqName(X)} angegriffen, und ${x.san} schlägt zu` });
+    // 4. Überzahl am Feld: Vor dem Schlag greift der Gegner X öfter an, als es gedeckt ist (oder ein billigerer Stein greift an).
+    //    Hat ein früherer Zug des Gegners einen weiteren Angreifer dazugebracht, wird dieser genannt.
+    // Kein Fall für Überzahl: Der Stein hat gerade selbst auf X geschlagen (Zurückschlagen = Tausch, kein schwacher Stein)
+    const justTook = x.i === 0 ? !!g0[X] && m.to_square === X : st[x.i - 1].m.to_square === X && !!st[x.i - 1].b.grid()[X];
+    if (!justTook) {
+      const atk = attackersOn(g, !me, X), def = attackersOn(g, me, X);
+      const cheap = atk.some(s2 => v(g[s2].type) < VAL[P.type]);
+      if (atk.length > def.length || cheap) {
+        let add = null;
+        for (const y of st) {
+          if (y.i >= x.i || y.side === me) continue;
+          const gy = y.b.grid(), ny = gAfter(gy, y.m);
+          if (attackersOn(ny, !me, X).length > attackersOn(gy, !me, X).length && ny[X] && ny[X].color === me) add = y;
+        }
+        const zahl = n => ["keinmal", "einmal", "zweimal", "dreimal", "viermal"][n] || `${n}-mal`;
+        const DAT = { [PAWN]: "einem Bauern", [KNIGHT]: "einem Springer", [BISHOP]: "einem Läufer", [ROOK]: "einem Turm", [QUEEN]: "der Dame", [KING]: "dem König" };
+        const lage = def.length === 0 ? "ungedeckt" : cheap && atk.length <= def.length ? `von ${DAT[g[atk.find(s2 => v(g[s2].type) < VAL[P.type])].type]} angegriffen, ${P.type === QUEEN ? "die" : "der"} mehr wert ist als der Angreifer` : `${zahl(atk.length)} angegriffen und nur ${zahl(def.length)} gedeckt`;
+        const wer = add ? `${add.i === 0 ? `${Opp} antwortet ${add.san}` : `Nach ${st.slice(0, add.i + 1).map(z => z.san).join(" ")}`} und greift ${at(P.type, X)} ${def.length ? "noch einmal " : ""}an` : `Nach ${san}${x.i ? " " + st.slice(0, x.i).map(z => z.san).join(" ") : ""} steht ${nomL(P.type)} auf ${sqName(X)}`;
+        found.push({ j: add ? add.i : x.i, kind: "ueberzahl", pieces: [[P.type, X]], weak: !add,
+          text: add ? `${wer}: Jetzt ist ${nomL(P.type)} ${lage}, und ${x.san} gewinnt ${PRON(P.type)}` : `${wer} ${lage}: ${x.san} gewinnt ${PRON(P.type)}` });
+      }
+    }
     // 3. Verteidiger beseitigt: Ein früherer Schlag des Gegners nahm einen Stein, der X deckte
     for (const y of st) {
       if (y.i >= x.i || y.side === me) continue;
@@ -217,7 +239,7 @@ export function refuteCause(b, m, pv, opts = {}) {
   if (tr) found.push({ j: tr.j, kind: "gefangen", pieces: [[tr.type, tr.sq]],
     text: `Nach ${st.slice(0, tr.j + 1).map(z => z.san).join(" ")} sitzt ${nomL(tr.type)} auf ${sqName(tr.sq)} in der Falle: ${tr.type === QUEEN ? "Sie" : "Er"} ist angegriffen und hat kein sicheres Feld mehr${tr.capI > tr.j + 1 ? ` (${st.slice(tr.j + 1, tr.capI + 1).map(z => z.san).join(" ")})` : `, ${tr.capSan} holt ${PRON(tr.type)}`}` });
   if (!found.length) return null;
-  const ORDER = { deckung: 0, linie: 1, doppelangriff: 2, gefangen: 3, verteidiger: 4 };
+  const ORDER = { deckung: 0, linie: 1, doppelangriff: 2, gefangen: 3, verteidiger: 4, ueberzahl: 5 };
   found.sort((x, y) => x.j - y.j || ORDER[x.kind] - ORDER[y.kind]);
   return { ...found[0], lostSum: lost.reduce((s, [t]) => s + VAL[t], 0) };
 }

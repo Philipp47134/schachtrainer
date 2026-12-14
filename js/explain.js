@@ -628,9 +628,11 @@ function mechanismus(b, m, p, q, own, deep, r) {
   const pt = b.piece_type_at(m.from_square);
   const tctx = { ...(r.tctx || {}), sq: sqName(sq), piece: pcN(t, sq), pieceAcc: at(t, sq), mover: pcN(pt, m.from_square) };
   const unterm = (r.why || "").match(/Unterm Strich[^.]*\./);
-  const unsicher = (r.why || "").match(/ Unsicher: Es gibt eine fast gleich gute andere Antwort[^.]*\.?/);
+  // Unsicher-Hinweise der bisherigen Erklaerung bleiben (ehrlich: der Mechanismus macht die Variante nicht sicherer)
+  const unsicher = (r.why || "").match(/ Unsicher: [^.]*\.?/);
   const why = rc.text.replace(/\.?$/, ".") + (generic && unterm ? " " + unterm[0] : "") + (unsicher ? unsicher[0] : "");
-  const tag = J3_TAG[rc.kind];
+  // Ueberzahl am Feld: bestehende Tags (Bauer verloren / Figur ungedeckt / Figur haengen gelassen), nur der Text nennt den Mechanismus
+  const tag = rc.kind === "ueberzahl" ? (t === PAWN ? "Bauer verloren" : / ungedeckt/.test(rc.text) ? "Figur ungedeckt" : "Figur hängen gelassen") : J3_TAG[rc.kind];
   return { ...r, tag, kind: "lost", why: why.replace(/\.$/, ""), generic: false, tctx, mech: rc.kind,
     tip: TIPS[tag] ? TIPS[tag][0](tctx) : r.tip, sure: !unsicher,
     // Nebenursache, die nur denselben Gegenzug beschreibt ("Der Gegner antwortet Ke5 und greift ..."), entfaellt
