@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 15;  // 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 16;  // 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -282,14 +282,29 @@ function ledger(b, ucis, plies = PL) {
 }
 function ledgerRaw(b, ucis, plies) {
   const me = b.turn, c = b.copy(false), lost = [], won = [];
+  // Pruefung 100 Partien (14.12.): Steine im Text mit dem Feld nennen, auf dem sie JETZT stehen (Herkunft), nicht mit dem
+  // Feld, auf dem sie spaeter in der Variante geschlagen werden ("den Bauern e3", obwohl dort ein Turm steht, verwirrte).
+  // Viertes Element = Herkunftsfeld; Feld (zweites Element) bleibt fuer Belege (proofOf) unveraendert.
+  const from = new Map();
+  for (const [s0] of c.piece_map()) from.set(s0, s0);
   for (let i = 0; i < Math.min(plies, ucis.length); i++) {
     const mv = Move.from_uci(ucis[i]);
     if (!c.is_legal(mv)) break;
     if (c.is_capture(mv)) {
       const t = c.piece_type_at(mv.to_square) || PAWN, sq = c.is_en_passant(mv) ? mv.to_square + (c.turn ? -8 : 8) : mv.to_square;
-      (c.turn === me ? won : lost).push([t, sq, i]);
+      (c.turn === me ? won : lost).push([t, sq, i, from.has(sq) ? from.get(sq) : sq]);
+      from.delete(sq);
+    }
+    // Herkunft mitziehen (Rochade: Turm ebenfalls)
+    const o = from.has(mv.from_square) ? from.get(mv.from_square) : mv.from_square;
+    from.delete(mv.from_square); from.set(mv.to_square, o);
+    if (c.is_castling(mv)) {
+      const r = mv.to_square > mv.from_square ? [mv.from_square + 3, mv.from_square + 1] : [mv.from_square - 4, mv.from_square - 1];
+      const ro = from.has(r[0]) ? from.get(r[0]) : r[0]; from.delete(r[0]); from.set(r[1], ro);
     }
     c.push(mv);
+    // Der erste Zug ist der gespielte (bzw. beste) Zug: Steine heissen wie nach diesem Zug ("der Springer c5" nach Sc5)
+    if (i === 0) { from.clear(); for (const [s0] of c.piece_map()) from.set(s0, s0); }
   }
   const sum = won.reduce((x, [t]) => x + VAL[t], 0) - lost.reduce((x, [t]) => x + VAL[t], 0);
   return { lost, won, sum };
@@ -320,7 +335,8 @@ function ledgerText(L0, V) {
   // Gleichwertige Abtausche herausrechnen, nur der Rest zaehlt
   const L = netOf(L0);
   if (!L.lost.length) return "";
-  const lost = list(L.lost.map(([t, s]) => pcS(t, s))), won = list(L.won.map(([t, s]) => pcS(t, s)));
+  const nm = ([t, s, , o]) => pcS(t, o ?? s);
+  const lost = list(L.lost.map(nm)), won = list(L.won.map(nm));
   return L.won.length ? `Unterm Strich ${V.lose} ${lost} und ${V.get} nur ${won}.` : `Dabei ${V.lose} ${lost}.`;
 }
 // Erster eigener Stein, den der Gegner in seinen ersten beiden Antworten schlaegt -> [Typ, Feld] | null
@@ -516,6 +532,33 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null
   const r = explainDeep(b, m, p, q, cls, own, deep);
   // Phase B8: Lerntipp mit Textgedaechtnis neu waehlen (nur eigene Fehler, gleicher Kontext wie beim Befund)
   if (mem && own && r.tctx) r.tip = tipFor(r.tag, r.tctx, r.tkey, mem);
+  return klarer(b, m, p, q, own, r);
+}
+// Pruefung an 100 Partien (14.12.): zwei Faelle, in denen die Erklaerung den Zug nicht verstaendlich machte.
+// 1. Die Stellung bleibt klar gewonnen (vorher und nachher mindestens +4 oder Matt fuer dich), und der Befund ist nur ein
+//    Stellungstext: Dann ist der Zug nur ungenauer. Ein erfundener Stellungsgrund ("Königsstellung geschwächt" bei Matt in 9)
+//    wird durch eine ehrliche Aussage ersetzt.
+// 2. Die Widerlegung beginnt mit einem Schlag en passant: Das Wort fehlte, ohne es versteht man "bxa3" nach a4 nicht.
+export const KLAR_GEWONNEN = 400;
+function klarer(b, m, p, q, own, r) {
+  if (!r || !r.why || !p || !q) return r;
+  m = um(m);
+  const s = b.turn ? 1 : -1;
+  const won = x => x.mate != null ? x.mate * s > 0 : x.cp != null && x.cp * s >= KLAR_GEWONNEN;
+  const kind = r.tag === FALLBACK_TAG ? "pos" : (r.kind && r.kind !== "none" ? r.kind : kindOf(r.tag));
+  if (kind === "pos" && won(p) && won(q)) {
+    const ev = x => x.mate != null ? `Matt in ${Math.abs(x.mate)}` : evalStr(x.cp * s);
+    const wer = own ? "Du stehst" : `${b.turn ? "Weiß" : "Schwarz"} steht`;
+    const san = san_de(b, m);
+    r = { ...r, tag: "Gewinn bleibt", kind: "pos", side: [], sure: true, tctx: null,
+      why: `Kein schwerer Fehler: ${wer} nach ${san} weiter klar auf Gewinn (vorher ${ev(p)}, jetzt ${ev(q)}${own ? " aus deiner Sicht" : ""}). Der bessere Zug gewinnt nur schneller oder sicherer`,
+      tip: TIPS["Gewinn bleibt"][0]({}) };
+  }
+  const a = play(b, m), r0 = q.pv && q.pv[0] ? Move.from_uci(q.pv[0]) : null;
+  if (r0 && a.is_legal(r0) && a.is_en_passant(r0) && !/en passant/.test(r.why)) {
+    const ep = san_de(a, r0);
+    r = { ...r, why: `${r.why.replace(/\.?$/, ".")} ${ep} ist ein Schlag en passant („im Vorbeigehen“): Ein Bauer, der zwei Felder vorrückt, kann im nächsten Zug so geschlagen werden, als wäre er nur ein Feld gezogen` };
+  }
   return r;
 }
 function explainDeep(b, m, p, q, cls, own, deep) {
@@ -535,7 +578,7 @@ function explainDeep(b, m, p, q, cls, own, deep) {
   const K = x => x.tag === FALLBACK_TAG ? "pos" : (x.kind && x.kind !== "none" ? x.kind : kindOf(x.tag));
   if (r.sure !== false && r.tag !== FALLBACK_TAG && K(r0) !== K(r)) {
     r.sure = false;
-    r.why = `${r.why.replace(/\.?$/, ".")} Unsicher: Die kurze und die lange Prüfung finden verschiedene Ursachen${kindOf(r0.tag) === "pos" || r0.tag === FALLBACK_TAG ? "" : ` (kurz: ${r0.tag})`}`;
+    r.why = `${r.why.replace(/\.?$/, ".")} Unsicher: Eine zweite, kürzere Prüfung kommt zu einem anderen Ergebnis${kindOf(r0.tag) === "pos" || r0.tag === FALLBACK_TAG ? "" : ` (dort: ${r0.tag})`}`;
   }
   return r;
 }
@@ -659,7 +702,7 @@ function collect(b, m, p, q, cls, own, deep) {
   // Widerlegung so lang zeigen, dass alle genannten Schlagzuege drin sind
   const refLong = replyOk ? line_de(after, q.pv, 7) : "";
   const RL = (tag, why, o = {}) => altSafe
-    ? R(tag, `${why.replace(/\.?$/, ".")} Unsicher: Nach einer fast gleich starken anderen Antwort geht kein Material verloren`, { refute: refLong, sure: false, ...o })
+    ? R(tag, `${why.replace(/\.?$/, ".")} Unsicher: Es gibt eine fast gleich gute andere Antwort, nach der kein Material verloren geht`, { refute: refLong, sure: false, ...o })
     : R(tag, why, { refute: refLong, ...o });
   // Hauptursache = der groessere Anteil: verpasster Gewinn wiegt schwerer als ein kleinerer eigener Verlust
   const lostFirst = -dPlayed >= Math.max(0, dBest);
@@ -863,7 +906,7 @@ function collect(b, m, p, q, cls, own, deep) {
       const fl = NL.lost.find(x => x[2] === first);
       Object.assign(ctx, { piece: pcN(fl[0], fl[1]), pieceAcc: at(fl[0], fl[1]), sq: sqName(fl[1]) });
       ev({ ...EVL(NL.lost.map(([t, sq]) => [t, sq])), generic: true, late });
-      const lostS = list(NL.lost.map(([t, sq]) => pcS(t, sq))), wonS = list(NL.won.map(([t, sq]) => pcS(t, sq)));
+      const lostS = list(NL.lost.map(([t, sq, , o]) => pcS(t, o ?? sq))), wonS = list(NL.won.map(([t, sq, , o]) => pcS(t, o ?? sq)));
       RL(pawns && !NL.won.length ? "Bauer verloren" : "Taktik des Gegners übersehen", (NL.won.length ? `Nach ${san} ${V.lose} in der Variante unterm Strich ${lostS} und ${V.get} nur ${wonS}.` : `Nach ${san} ${V.lose} in der Variante ${lostS}.`)
         + (late ? " Unsicher: Der Verlust kommt erst spät in der Variante, der genaue Grund ist nicht sicher erkannt" : ""), late ? { sure: false } : {});
     }
@@ -912,7 +955,7 @@ function collect(b, m, p, q, cls, own, deep) {
     };
     // Gleichwertige Abtausche (z. B. Dame gegen Dame) nicht aufzaehlen, nur was netto bleibt
     const Lb0 = ledger(b, p.pv), Lb = { ...netOf(Lb0), sum: Lb0.sum };
-    const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2]) => pcS(t, q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2]) => pcS(t, q2)))}` : ""}.` : "";
+    const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2, , o]) => pcS(t, o ?? q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2, , o]) => pcS(t, o ?? q2)))}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
     // Phase 4: Damenfesselung (gegnerische Dame an den Koenig gefesselt). Beleg: die Dame selbst wird gewonnen.
     const damen = bm.tag === "pin" && bm.sqs[0][0] === QUEEN && bm.sqs[1][0] === KING && proofOf([bm.sqs[0]], Lb.won).proof;

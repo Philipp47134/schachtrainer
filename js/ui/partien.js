@@ -282,7 +282,7 @@ function go(n) {
     if (m.text) {
       h += `<p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}`;
       // Phase B8: persoenlicher Hinweis, wenn dieser Fehlertyp bei dir oefter vorkommt (ab 3-mal)
-      const n = own && BAD.includes(m.cls) && g.tagCount ? g.tagCount[m.tag] || 0 : 0;
+      const n = own && BAD.includes(m.cls) && g.tagCount && m.tag !== "Gewinn bleibt" ? g.tagCount[m.tag] || 0 : 0;
       if (n >= 3) h += `<p class="tip dim">Das passiert dir öfter: „${esc(m.tag)}“ steht ${n}-mal in deinen ${g.tagGames} analysierten Partien. Achte bei den nächsten Partien besonders darauf.</p>`;
     }
     else if (m.good) h += `<p>${fmtExplain(m.good)}</p>`;   // Phase B6: Begruendung guter Zuege
