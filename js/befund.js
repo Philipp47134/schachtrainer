@@ -18,7 +18,7 @@ const SIDE_POS = new Set(["Königsangriff zugelassen", "Königsstellung geschwä
 const SIDE_HOW = new Set(["Tempo hergegeben", "Gegner wird aktiv", "Freibauer unterschätzt"]);
 const MATERIAL = new Set(["lost", "won"]);
 // Eroeffnungs-Befunde beschreiben dieselbe Sache (Entwicklung) -> hoechstens einer
-const OPENING = new Set(["Rochade verpasst", "Dame zu früh", "Entwicklung vernachlässigt"]);
+const OPENING = new Set(["Rochade verpasst", "Dame zu früh", "Entwicklung vernachlässigt", "Entwicklungsrückstand"]);
 
 // Erster Satz ohne Unsicher-Zusatz, fuer die Nebenursache
 export function shortOf(f) {
@@ -94,7 +94,7 @@ export function decide(F) {
     for (const [f] of cand) {
       if (side.length >= 2) break;
       // je Art nur eine Nebenursache (zwei Saetze ueber denselben verpassten Gewinn waeren doppelt)
-      if (side.some(x => x.tag === f.tag || (x.kind === f.kind && MATERIAL.has(f.kind)) || (SIDE_HOW.has(x.tag) && SIDE_HOW.has(f.tag)) || (OPENING.has(x.tag) && OPENING.has(f.tag)))) continue;
+      if (side.some(x => x.tag === f.tag || (x.kind === f.kind && MATERIAL.has(f.kind)) || (SIDE_HOW.has(x.tag) && SIDE_HOW.has(f.tag)) || (OPENING.has(x.tag) && OPENING.has(f.tag)) || (main.tag === "Entwicklungsrückstand" && OPENING.has(f.tag)))) continue;
       side.push({ tag: f.tag, kind: f.kind, text: shortOf(f) });
     }
   }

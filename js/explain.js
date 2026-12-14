@@ -7,13 +7,13 @@ import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
 import { phase } from "./regeln.js";
 import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser } from "./endgame.js";
-import { strategicFindings, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
+import { strategicFindings, GM_AREAS, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 13;  // 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
+export const EXPLAIN_VERSION = 14;  // 14: Phase GM (Läuferpaar, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -962,13 +962,19 @@ function collect(b, m, p, q, cls, own, deep) {
   grp = 4.5;
   // Nur bei Fehlern bis 20 % (mistake): Ein Patzer hat fast immer eine konkrete Ursache, die Struktur erklaert ihn nicht.
   let planTxt = null;
-  if (cls === "mistake" && bestOk && p.mate === null && q.mate === null && Math.abs(diff) < 1) {
-    const SF = strategicFindings(g0, me, [m.uci(), ...rawQ], rawP);
+  // Phase GM (Grossmeister-Faktoren: Laeuferpaar, Freibauer, Entwicklungsrueckstand, Raum) auch bei Ungenauigkeiten, dort nur diese.
+  // Nur in offenen Stellungen (Bewertung vorher hoechstens +-3), sonst entscheidet anderes.
+  const gmOk = p.cp !== null && Math.abs(p.cp) <= 300;
+  if ((cls === "mistake" || (cls === "inaccuracy" && gmOk)) && bestOk && p.mate === null && q.mate === null && Math.abs(diff) < 1) {
+    const open = +(b.fen().split(" ")[5] || 1) <= 15;
+    const SF = strategicFindings(g0, me, [m.uci(), ...rawQ], rawP, { open, onlyGM: cls === "inaccuracy" })
+      .filter(x => gmOk || !GM_AREAS.has(x.area));
     // H10: Plan der besten Variante (mehrzuegiges Manoever auf ein starkes Feld) haengt an „Besser war“ der Stellungsbefunde
     const pl = planOf(g0, me, rawP, [m.uci(), ...rawQ]);
     if (pl) planTxt = `${betterTxt}, ${planText(pl)}`;
-    const w = own ? { dein: "dein", deine: "deine", deinen: "deinen", deinem: "deinem", eigener: "eigener" }
-      : { dein: `der ${me ? "weiße" : "schwarze"}`, deine: `die ${me ? "weißen" : "schwarzen"}`, deinen: `den ${me ? "weißen" : "schwarzen"}`, deinem: `dem ${me ? "weißen" : "schwarzen"}`, eigener: me ? "weißer" : "schwarzer" };
+    const w = own ? { dein: "dein", deine: "deine", deinen: "deinen", deinem: "deinem", eigener: "eigener", du: "du", dir: "dir", hast: "hast", deiner: "deiner", deinen2: "deinen", gibst: "gibst du", tauschst: "tauschst du" }
+      : { dein: `der ${me ? "weiße" : "schwarze"}`, deine: `die ${me ? "weißen" : "schwarzen"}`, deinen: `den ${me ? "weißen" : "schwarzen"}`, deinem: `dem ${me ? "weißen" : "schwarzen"}`, eigener: me ? "weißer" : "schwarzer",
+        du: who, dir: who, hast: "hat", deiner: `der ${me ? "weißen" : "schwarzen"}`, deinen2: `den ${me ? "weißen" : "schwarzen"}`, gibst: `gibt ${who}`, tauschst: `tauscht ${who}` };
     Object.assign(w, { san, bestSan, opp, Opp });
     const seen = new Set();
     for (const x of SF) {

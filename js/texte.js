@@ -117,6 +117,11 @@ Object.assign(TIPS, {
   "Zentrum aufgegeben": [c => "Gib das Zentrum nicht kampflos auf. Wenn deine Mittelbauern verschwinden, brauchst du Figuren oder Bauernhebel, die die gegnerischen Zentrumsbauern angreifen."],
   "Königsangriff vorbereitet": [c => "Zähle die gegnerischen Figuren, die auf deinen König zielen. Sind es drei oder mehr, geht die Verteidigung vor jedem eigenen Plan."],
   "Offene Linie vor dem König": [c => "Öffne keine Linie vor deinem eigenen König, solange der Gegner Dame und Türme hat. Kommt ein Turm darauf, stell einen eigenen dagegen."],
+  // Phase GM: Grossmeister-Faktoren
+  "Läuferpaar abgegeben": [c => "Gib einen Läufer nicht ohne Grund für einen Springer her. Das Läuferpaar ist auf Dauer ein Vorteil, besonders wenn sich die Stellung öffnet.", c => "Vor dem Tausch Läufer gegen Springer frag dich: Was bekomme ich dafür? Ohne Gewinn (Material, Struktur, Tempo) behält man die Läufer."],
+  "Freibauer für den Gegner": [c => "Ein Freibauer im Mittelspiel bindet deine Figuren. Prüf vor jedem Bauerntausch, ob danach ein gegnerischer Bauer frei laufen kann.", c => "Einen Freibauern blockiert man am besten mit einer Figur direkt vor ihm (oft dem Springer), bevor er weiter vorrückt."],
+  "Entwicklungsrückstand": [c => "In der Eröffnung zählt jedes Tempo: erst Leichtfiguren raus und rochieren, dann Pläne mit Bauern oder Dame.", c => "Zähle die entwickelten Figuren beider Seiten. Liegst du zwei Schritte zurück, ist Entwicklung wichtiger als jeder Bauerngewinn."],
+  "Raumnachteil": [c => "Wenn gegnerische Bauern weit in deine Hälfte kommen, fehlt deinen Figuren Platz. Greif die Bauernkette mit einem Bauernhebel an ihrer Basis an.", c => "Gegen Raumvorteil hilft Tauschen: Je weniger Figuren, desto weniger stört der fehlende Platz."],
   "Figur passiv": [c => "Frag bei jedem Plan: Welche meiner Figuren ist am schlechtesten? Bring sie auf ein Feld, auf dem sie mehr Felder kontrolliert.", c => "Eine Figur mit nur einem sicheren Feld spielt nicht mit. Zieh sie nicht dorthin, wo sie eingesperrt werden kann."],
 });
 export const POS_TIP = c => "Spiel die bessere Variante einmal am Brett nach und frag dich, was sie anders macht.";

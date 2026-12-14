@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { Board, Move } from "../js/pc.js";
-import { pawnWeaknesses, outposts, badBishops, lines, center, kingSafety, passive, strategicFindings, track, quietEnd, STRAT_TAGS, coordination, planOf, planText } from "../js/strategie.js";
+import { pawnWeaknesses, outposts, badBishops, lines, center, kingSafety, passive, strategicFindings, track, quietEnd, STRAT_TAGS, coordination, planOf, planText, bishopPair, passers, devLag, space } from "../js/strategie.js";
 import { explainFull, explainText, TIPS } from "../js/explain.js";
 import { THEMES, withStrat, profile } from "../js/weakness.js";
 import { account } from "../js/konto.js";
@@ -125,6 +125,48 @@ for (const tag of STRAT_TAGS) t(`Tipp fuer ${tag}`, !!TIPS[tag]);
   const gold = JSON.parse(fs.readFileSync(path.join(here, "gold.json"), "utf8")), gd = JSON.parse(fs.readFileSync(path.join(here, "gold-deep.json"), "utf8")).deep;
   const x = gold.find(y => y.id === 149), r = explainFull(new Board(x.fen), Move.from_uci(x.uci), x.p, x.q, x.cls, true, gd[149]);
   t("#149 Verdopplung zugelassen", r.tag === "Verdopplung zugelassen" && /Dame auf e7 und den Turm auf e8/.test(r.why) && /Bauern auf e3/.test(r.why), r.tag + ": " + r.why);
+}
+
+// Phase GM: Grossmeister-Faktoren (Laeuferpaar, Freibauer im Mittelspiel, Entwicklungsrueckstand, Raum)
+{
+  t("Laeuferpaar beim Gegner", keys(bishopPair(G("r2qk2r/ppp2ppp/2nb4/4p3/4P1b1/2N2N2/PPP2PPP/R2QK2R w KQkq - 0 1"), true)).includes("lp"));
+  t("kein Laeuferpaar-Befund, wenn beide es haben", !bishopPair(G("r2qk2r/ppp2ppp/2nb4/4p3/2B1P1b1/2N1BN2/PPP2PPP/R2QK2R w KQkq - 0 1"), true).length);
+  t("kein Laeuferpaar mit zwei gleichfarbigen Laeufern", !bishopPair(G("r2qk2r/ppp2ppp/2n1b3/4p3/4P1b1/2N2N2/PPP2PPP/R2QK2R w KQkq - 0 1"), true).length);
+  t("Freibauer e4 gedeckt (Mittelspiel)", keys(passers(G("r1b2rk1/pp4b1/8/5p2/2P1pP2/3B2QP/q5P1/3R1RK1 w - - 0 1"), true)).includes("fp:4"));
+  t("kein Freibauer, wenn ein Bauer davor steht", !passers(G("r1b2rk1/pp4b1/8/4pp2/2P1P3/3B2QP/q5P1/3R1RK1 w - - 0 1"), true).length);
+  t("kein Freibauer-Befund im Endspiel", !passers(G("6k1/8/8/5p2/4pP2/8/6P1/6K1 w - - 0 1"), true).length);
+  t("Entwicklungsrueckstand", devLag(G("rnbqkb1r/pppppppp/8/8/2B1P3/2N2N2/PPPP1PPP/R1BQ1RK1 b kq - 0 1"), false).length === 1);
+  t("kein Entwicklungsrueckstand bei einem Schritt", !devLag(G("r1bqkb1r/pppppppp/2n5/8/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 0 1"), false).length);
+  const sp = space(G("r1bqkbnr/pppp1ppp/8/3PP3/8/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 0 1"), false);
+  t("Raumnachteil d5/e5", sp.length === 1 && sp[0].ctl.length === 4, JSON.stringify(sp));
+  t("kein Raumnachteil mit eigenem Bauern in der gegnerischen Haelfte", !space(G("r1bqkbnr/ppp2ppp/8/3PPp2/4p3/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 0 1"), false).length);
+  for (const tag of ["Läuferpaar abgegeben", "Freibauer für den Gegner", "Entwicklungsrückstand", "Raumnachteil"]) t(`GM-Tag ${tag} in STRAT_TAGS`, STRAT_TAGS.has(tag));
+
+  // Echte Engine-Daten (tests/gm-faelle.json)
+  const F = JSON.parse(fs.readFileSync(path.join(here, "gm-faelle.json"), "utf8")), by = k => F.find(x => x.src.startsWith(k));
+  const exF = (x, own = true, cls = x.cls) => explainFull(new Board(x.fen), Move.from_uci(x.uci), x.p, x.q, cls, own);
+  // Philipps Partie: 5.Lxe5 war als "Entwicklung vernachlaessigt" erklaert
+  const ph = by("Philipp"), rp = exF(ph);
+  t("5.Lxe5: Laeuferpaar abgegeben", rp.tag === "Läuferpaar abgegeben", rp.tag);
+  t("5.Lxe5: Text nennt den Tausch", /^Mit Lxe5 gibst du deinen Läufer für einen Springer her\. Danach hat der Gegner das Läuferpaar \(am Ende der Variante Läufer auf c8 und f8\)/.test(rp.why), rp.why);
+  t("5.Lxe5: nicht mehr Entwicklung vernachlaessigt", !/Entwicklung/.test(explainText(rp)), explainText(rp));
+  const rpo = exF(ph, false);
+  t("5.Lxe5 aus Sicht des Gegners", /^Mit Lxe5 gibt Weiß den weißen Läufer für einen Springer her\. Danach hat Schwarz das Läuferpaar/.test(rpo.why) && /Weiß nur noch einen Läufer/.test(rpo.why), rpo.why);
+  t("5.Lxe5 als Patzer: kein Laeuferpaar", exF(ph, true, "blunder").tag !== "Läuferpaar abgegeben");
+  const r1 = exF(by("05bf730e"));
+  t("Lxc6 (Spanisch): Laeuferpaar abgegeben", r1.tag === "Läuferpaar abgegeben" && /^Mit Lxc6 gibst du/.test(r1.why), r1.tag + ": " + r1.why);
+  const r2 = exF(by("00b34e13"));
+  t("Ld7?: Springer schlaegt den Laeufer", r2.tag === "Läuferpaar abgegeben" && /schlägt der Gegner deinen Läufer auf d7 mit dem Springer/.test(r2.why), r2.why);
+  const r3 = exF(by("a38f2299"));
+  t("Gegenprobe +4,7: kein Laeuferpaar", r3.tag !== "Läuferpaar abgegeben", r3.tag);
+  const r4 = exF(by("16bc998d"));
+  t("f4?: Freibauer e4", r4.tag === "Freibauer für den Gegner" && /Freibauern auf e4, gedeckt von einem Bauern/.test(r4.why), r4.tag + ": " + r4.why);
+  const r5 = exF(by("c87fc69c"));
+  t("Sc6? (Sb4-c6 zurueck): Entwicklungsrueckstand", r5.tag === "Entwicklungsrückstand" && /Sb8, Sg8 und Lc8/.test(r5.why), r5.tag + ": " + r5.why);
+  t("Sc6?: Raumnachteil als Nebenursache", (r5.side || []).some(s => s.tag === "Raumnachteil"), JSON.stringify(r5.side));
+  t("Sc6?: Entwicklung vernachlaessigt nicht doppelt", !(r5.side || []).some(s => s.tag === "Entwicklung vernachlässigt"), JSON.stringify(r5.side));
+  const r6 = exF(by("9f53ce34"));
+  t("Ld7?: Raumnachteil c5/d6", r6.tag === "Raumnachteil" && /Bauern auf c5 und d6/.test(r6.why) && !/Felder[^.]*d6/.test(r6.why), r6.tag + ": " + r6.why);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
