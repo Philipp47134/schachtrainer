@@ -10,10 +10,11 @@ import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser }
 import { strategicFindings, GM_AREAS, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
+import { refuteCause } from "./mechanik.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 19;  // 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 20;  // 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -556,7 +557,7 @@ function explainCore(b, m, p, q, cls, own, deep) {
 // b: Stellung vor dem Zug, m: Partiezug, p/q: Bewertung vor/nach dem Zug (Sicht Weiss), own: Zug des Nutzers
 // -> { tag, why, refute, better, tip, text }
 export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null) {
-  const r = explainDeep(b, m, p, q, cls, own, deep);
+  const r = mechanismus(b, m, p, q, own, deep, explainDeep(b, m, p, q, cls, own, deep));
   // Phase B8: Lerntipp mit Textgedaechtnis neu waehlen (nur eigene Fehler, gleicher Kontext wie beim Befund)
   if (mem && own && r.tctx) r.tip = tipFor(r.tag, r.tctx, r.tkey, mem);
   return klarer(b, m, p, q, own, r);
@@ -602,6 +603,39 @@ function klarer(b, m, p, q, own, r) {
   }
   return r;
 }
+// Phase J3: Nennt die Erklaerung nur das Ergebnis ("Nach Lf5 verlierst du den Springer d6") oder einen Stellungstext,
+// obwohl in der Widerlegung ein eigener Stein netto faellt, wird der Mechanismus aus der Variante belegt (mechanik.js):
+// Deckung aufgegeben, Linie geoeffnet, Verteidiger geschlagen, Doppelangriff (auch durch Koenig/Bauer), gefangene Figur.
+const J3_TAG = { deckung: "Deckung aufgegeben", linie: "Linie geöffnet", verteidiger: "Verteidiger beseitigt", doppelangriff: "Gabel zugelassen", gefangen: "Figur gefangen" };
+const J3_GENERIC = new Set(["Taktik des Gegners übersehen", "Bauer verloren"]);
+function mechanismus(b, m, p, q, own, deep, r) {
+  if (!r || !deep || !deep.q || !deep.q.pv || !deep.q.pv.length) return r;
+  m = um(m);
+  const kind = r.tag === FALLBACK_TAG ? "pos" : (r.kind && r.kind !== "none" ? r.kind : kindOf(r.tag));
+  const generic = kind === "lost" && (r.generic || J3_GENERIC.has(r.tag));
+  if (!generic && kind !== "pos") return r;
+  const a = play(b, m), s = b.turn ? 1 : -1;
+  const rc = refuteCause(b, m, settle(a, deep.q.pv), { opp: own ? "Der Gegner" : (b.turn ? "Schwarz" : "Weiß") });
+  if (!rc) return r;
+  // Stellungstext ersetzen nur, wenn der Verlust die Bewertung erklaert (mindestens ein Bauer, Bewertung faellt entsprechend)
+  const pvq = settle(a, deep.q.pv);
+  // Der Verlust muss den Unterschied zur besten Variante ausmachen (verliert man den Stein dort auch, ist er nicht der Grund)
+  const nPlayed = net(b, [m.uci(), ...pvq], BILANZ_PLIES + 1, false);
+  const nBest = deep.p && deep.p.pv && deep.p.pv.length ? net(b, settle(b, deep.p.pv), BILANZ_PLIES, false) : 0;
+  if (nBest - nPlayed < 1) return r;
+  if (kind === "pos" && !(rc.lostSum >= 1 && nPlayed <= -1 && p && q && p.cp != null && q.cp != null && (p.cp - q.cp) * s >= Math.min(rc.lostSum, 3) * 60)) return r;
+  const [t, sq] = rc.pieces[0];
+  const pt = b.piece_type_at(m.from_square);
+  const tctx = { ...(r.tctx || {}), sq: sqName(sq), piece: pcN(t, sq), pieceAcc: at(t, sq), mover: pcN(pt, m.from_square) };
+  const unterm = (r.why || "").match(/Unterm Strich[^.]*\./);
+  const unsicher = (r.why || "").match(/ Unsicher: Es gibt eine fast gleich gute andere Antwort[^.]*\.?/);
+  const why = rc.text.replace(/\.?$/, ".") + (generic && unterm ? " " + unterm[0] : "") + (unsicher ? unsicher[0] : "");
+  const tag = J3_TAG[rc.kind];
+  return { ...r, tag, kind: "lost", why: why.replace(/\.$/, ""), generic: false, tctx, mech: rc.kind,
+    tip: TIPS[tag] ? TIPS[tag][0](tctx) : r.tip, sure: !unsicher,
+    // Nebenursache, die nur denselben Gegenzug beschreibt ("Der Gegner antwortet Ke5 und greift ..."), entfaellt
+    side: kind === "pos" ? [] : (r.side || []).filter(x => !["Tempo hergegeben", "Gegner wird aktiv"].includes(x.tag) && !(x.text && rc.text.includes(x.text.split(" ").slice(0, 4).join(" ")))) };
+}
 // Befunde mit klarem Mechanismus (Schritt 1): nur diese ersetzen eine allgemeine Erklaerung der langen Pruefung
 const MECH_TAGS = new Set(["Deckung aufgegeben", "Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Gefesselter Verteidiger", "Gabel zugelassen",
   "Fesselung zugelassen", "Damenfesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Figur gefangen", "Schlechter Tausch",
@@ -636,7 +670,7 @@ function explainDeep(b, m, p, q, cls, own, deep) {
 }
 // Art der Ursache eines Tags: Matt, Material verloren, Gewinn verpasst oder Stellung
 const KIND_MATE = /Matt|matt|Doppelschach/, KIND_LOST = new Set(["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
-  "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen",
+  "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Linie geöffnet", "Verteidiger beseitigt", "Gabel zugelassen", "Fesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen",
   "Umwandlung zugelassen", "Quadratregel übersehen", "Überlastung zugelassen", "Ablenkung zugelassen", "Zwischenzug des Gegners übersehen", "Damenfesselung zugelassen", "Zweizügige Drohung übersehen"]);
 const KIND_WON = new Set(["Materialgewinn verpasst", "Freies Material übersehen", "Bauerngewinn übersehen", "Gabel übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Taktik übersehen",
   "Umwandlung verpasst", "Freibauer-Lauf verpasst", "Überlastung übersehen", "Ablenkung übersehen", "Zwischenzug übersehen", "Damenfesselung übersehen"]);
