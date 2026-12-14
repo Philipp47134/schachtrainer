@@ -118,7 +118,7 @@ export class Sync {
     if (kind === "settings") return this.settingsRow();
     if (kind === "why") return this.store.meta("why|" + id);
     if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
-    if (kind === "botgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
+    if (kind === "botgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, colf, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
     return this.store.get(kind, id) ?? null;
   }
   async push() {

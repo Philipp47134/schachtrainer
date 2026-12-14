@@ -30,6 +30,20 @@ byteweise dieselbe Ausgabe. Einzeltests 874/874.
 - Analyse: ca. 0,25 s je Halbzug im Browser (40 Halbzüge 10,1 s), in Node 0,19–0,42 s je Halbzug inkl. Nachanalyse.
 - Noch nicht gemessen: Handy und echter Datenbestand (Gerät nicht erreichbar). Optimierung erst danach.
 
+**N4 mit echtem Datenbestand (14.12.):** Philipp misst bei normalem Öffnen: Handy 16 s, Laptop 4 s bis die Startseite steht.
+Nachgestellt mit `tests/werkzeuge/start-messen.mjs` (366 analysierte + 1.100 weitere Partien, „Heute“-Seite sichtbar):
+
+| | vorher | nachher |
+|---|---|---|
+| PC (ohne Drosselung) | 4,6 s | 0,4 s |
+| CPU 6× gedrosselt (≈ Handy) | 31 s | 1,4 s |
+
+Ursachen (Profil): 1. pc.js nutzte chess.js `move()`, `undo()` und `moves({verbose})`, die zu jedem Zug SAN und zwei FEN-Texte bauen
+(80 % der Rechenzeit); jetzt interne Züge, SAN nur bei Bedarf. Schwächen + Erklärungen für 366 Partien: 632 s → 33 s, Ergebnis byte-gleich
+(`tests/pc-unit.mjs`). 2. Erkannte Eröffnungen wurden nicht gespeichert, nur im Speicher: jeder Start erkannte alle Partien neu.
+3. Die Verspielt-Auswertung spielte jede Partie bei jedem Start nach; die Brett-Merkmale (Phase, Angriffszug) liegen jetzt am Partie-Datensatz
+(`collapse.boardFeatures`, Ergebnis byte-gleich).
+
 ## Tests
 - `node tests/phase-a.mjs`: Engine (normal, langsam -> stop, Hänger -> Neustart, Absturz, Neustart-Grenze, ohne Neustart),
   Abgleich (lessonsDone, Vereinigung, 600 Zeilen mit gleichem Zeitstempel, keine Doppelten).
