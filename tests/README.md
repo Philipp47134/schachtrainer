@@ -28,6 +28,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Lektionen (F6):** `node tests/lektionen-unit.mjs` prüft Aufbau, Legalität aller Züge, 5 Lektionen je Kategorie und dass jedes Brett-Thema eine Lektion hat. Mit Engine: `python3 tests/werkzeuge/lektionen-pruefen.py [id ...]` (python-chess + Stockfish).
 
+**Phase J (Erklärungen auf Top-Niveau):** Bewertung nach `bewertung-leitfaden.md`, Sätze A/B/C mit `node tests/pruefung-100.mjs [--b|--c]`, Blindsatz bauen mit `node tests/werkzeuge/satz-c.mjs`. Browser: `node tests/j-browser.mjs import_analysis*.json [--shots Ordner]`. Ergebnis: `ergebnis-phase-j.md`.
+
 **Prüfung an 100 Partien (14.12.):** `node tests/pruefung-100.mjs [--diff]` zeigt die Erklärungen zu 100 Fehlern aus 72 Partien außerhalb von Gold/Kontrolle neben der Handbewertung (R/T/F/G) und der Stockfish-Gegenprobe (`pruefung-100.json`). Ergebnis: `ergebnis-pruefung-100.md`.
 
 # Tests für die Zug-Erklärungen (`js/explain.js`)
