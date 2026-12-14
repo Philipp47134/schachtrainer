@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 13;  // 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
+export const EXPLAIN_VERSION = 14;  // 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -151,6 +151,30 @@ function undeveloped(b, color) {
   let n = 0;
   for (const t of [KNIGHT, BISHOP]) for (const s of HOME[color][t]) { const p = b.piece_at(s); if (p && p.type === t && p.color === color) n++; }
   return n;
+}
+// Abtausch Laeufer gegen Springer mit Rueckschlag (Engine-Antwort) bei gleichem Material.
+// pair: Ziehende Seite hatte das Laeuferpaar, danach hat es nur noch der Gegner. queens: Damentausch in den ersten 6 Halbzuegen der Antwort.
+function trade(b, m, reply, replyOk, pv) {
+  if (!replyOk || !b.is_capture(m) || reply.to_square !== m.to_square) return null;
+  const pt = b.piece_type_at(m.from_square), ct = b.piece_type_at(m.to_square);
+  if (pt !== BISHOP || ct !== KNIGHT) return null;
+  const me = b.turn, sqc = x => (file(x) + rank(x)) % 2;
+  const pair = c => { const l = b.pieces(BISHOP, c); return l.length >= 2 && new Set(l.map(sqc)).size === 2; };
+  if (net(b, [m.uci(), ...settle(play(b, m), pv || [])]) !== 0) return null;
+  let queens = "";
+  const c = play(b, m);
+  for (let i = 0; i < Math.min(6, (pv || []).length); i++) {
+    const x = Move.from_uci(pv[i]);
+    if (!c.is_legal(x)) break;
+    const cap = c.piece_type_at(x.to_square), pre = c.copy(false);
+    c.push(x);
+    if (cap === QUEEN) {
+      const y = pv[i + 1] ? Move.from_uci(pv[i + 1]) : null;
+      if (y && c.is_legal(y) && y.to_square === x.to_square) queens = line_de(pre, pv.slice(i, i + 2), 2);
+      break;
+    }
+  }
+  return { pair: pair(me) && pair(!me), queens };
 }
 function isDeveloping(b, m) {
   m = um(m);
@@ -1026,6 +1050,14 @@ function collect(b, m, p, q, cls, own, deep) {
     const hit = replyOk && after.attackers(!me, m.to_square).length === 0 && attackersOn(gAfter(g1, reply), !me, m.to_square).length > 0;
     RP("Dame zu früh", `Die Dame zieht nach ${sqName(m.to_square)}, während noch ${undeveloped(b, me)} Leichtfiguren zu Hause stehen.${hit ? ` ${Opp} entwickelt sich mit Tempo: ${rSan} greift die Dame an.` : " Sie kann leicht mit Tempo angegriffen werden."}`);
   }
+  // Abtausch statt Entwicklung: Laeufer schlaegt Springer, wird zurueckgeschlagen, und der Gegner behaelt das Laeuferpaar.
+  // Beleg: Rueckschlag ist die Engine-Antwort, Material bleibt gleich, die beste Variante tauscht nicht ebenso.
+  const tr = trade(b, m, reply, replyOk, q.pv);
+  if (tr && tr.pair && bestOk && !(b.piece_type_at(best.from_square) === BISHOP && b.piece_type_at(best.to_square) === KNIGHT)) {
+    const qx = tr.queens ? ` Danach werden in der Engine-Variante auch die Damen getauscht (${tr.queens}). Je weniger Figuren auf dem Brett stehen, desto stärker wird das Läuferpaar.` : "";
+    ev({ pieces: [[BISHOP, m.from_square]] });
+    RP("Läuferpaar abgegeben", `${san} gibt das Läuferpaar ab: Läufer gegen Springer, ${rSan} schlägt zurück, und ${opp} behält beide Läufer. ${own ? "Du hast" : `${who} hat`} nur noch einen.${qx}`);
+  }
   if (ph === "open" && bestOk && (isDeveloping(b, best) || b.is_castling(best)) && !isDeveloping(b, m) && !b.is_capture(m)) {
     const again = pt !== PAWN && b.move_stack.length >= 2 && b.move_stack.some((x, i) => i % 2 === b.move_stack.length % 2 && x.to_square === m.from_square);
     RP(b.is_castling(best) ? "Rochade verpasst" : "Entwicklung vernachlässigt",
@@ -1073,7 +1105,9 @@ function collect(b, m, p, q, cls, own, deep) {
   if (bm) {
     const T = { pawntrade: "Bauerntausch verpasst", attack: "Angriff verpasst", check: "Initiative verpasst", passer: "Freibauer vergessen", castle: "Rochade verpasst",
       develop: "Entwicklung vernachlässigt", file: "Offene Linie übersehen", king: "König nicht aktiviert", center: "Zentrum vernachlässigt", improve: "Figur nicht verbessert", capture: "Schlagzug übersehen" };
-    if (T[bm.tag]) RP(T[bm.tag], `${bestSan} ${bm.text}. ${san} lässt das aus.`, { better: "", ev: { viaBest: true } });
+    // Ein Schlag- oder Tauschzug wird nicht als "Entwicklung vernachlaessigt"/"Rochade verpasst" erklaert (wie die Regel oben)
+    const devTag = bm.tag === "develop" || bm.tag === "castle";
+    if (T[bm.tag] && !(devTag && b.is_capture(m))) RP(T[bm.tag], `${bestSan} ${bm.text}. ${san} lässt das aus.`, { better: "", ev: { viaBest: true } });
   }
   if (replyOk && !after.is_capture(reply)) {
     const rm = motive(after, reply, q.pv, { noSave: true });

@@ -226,5 +226,21 @@ for (const ph of ["open", "mid"])
   t("#182 ohne Nachanalyse unveraendert", !/Nebenvariante|fast so stark/.test(explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, null).why));
 }
 
+// Tauschzuege (Philipp 14.12.): 1.d4 Sc6 2.Lf4 e5 3.dxe5 d6 4.e3 Sxe5 5.Lxe5 war "Entwicklung vernachlaessigt"
+{
+  const r = ex("r1bqkbnr/ppp2ppp/3p4/4n3/5B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 0 5", "f4e5",
+    { cp: 38, mate: null, pv: ["g1f3", "e5d7", "b1c3", "g8f6", "d1e2", "g7g6", "e3e4", "f8g7"] },
+    { cp: -29, mate: null, pv: ["d6e5", "d1d8", "e8d8", "a2a4", "c7c6", "a4a5", "d8c7", "f1c4"] }, "inaccuracy");
+  t("Lxe5: Laeuferpaar abgegeben", r.tag === "Läuferpaar abgegeben", r.tag);
+  t("Lxe5: Damentausch genannt", /Damen getauscht \(6\. Dxd8\+ Kxd8\)/.test(r.why), r.why);
+  t("Lxe5: keine Entwicklung", !/Entwicklung|entwickelt keine/.test(r.why) && !(r.side || []).some(x => /Entwicklung/.test(x.tag)), explainText(r));
+  // Ohne Laeuferpaar (Lf1 fehlt): kein Laeuferpaar-Text, aber auch nicht "Entwicklung vernachlaessigt" fuer einen Schlagzug
+  const r2 = ex("r1bqkbnr/ppp2ppp/3p4/4n3/5B2/4P3/PPP2PPP/RN1QK1NR w KQkq - 0 5", "f4e5",
+    { cp: -475, mate: null, pv: ["b1c3", "f8e7", "d1e2", "e5g6", "e1c1", "a7a6", "h2h4", "h7h5"] },
+    { cp: -542, mate: null, pv: ["d6e5", "d1d8", "e8d8", "b1c3", "c7c6", "f2f4", "e5f4", "e3f4"] }, "inaccuracy");
+  t("Lxe5 ohne Paar: kein Laeuferpaar", r2.tag !== "Läuferpaar abgegeben", r2.tag);
+  t("Lxe5 ohne Paar: keine Entwicklung", r2.tag !== "Entwicklung vernachlässigt" && r2.tag !== "Rochade verpasst", r2.tag);
+}
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
