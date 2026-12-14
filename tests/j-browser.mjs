@@ -16,13 +16,15 @@ const SETS = { gold: [JSON.parse(fs.readFileSync(path.join(here, "gold.json"), "
 const FAELLE = [["gold", 115, "Gabel zugelassen", /Der Springer auf c6 greift den Läufer auf e7 und den Turm auf b8 gleichzeitig an/],
   ["kontrolle", 1040, "Verteidiger beseitigt", /tauscht mit Dxd3 Txd3 die Dame auf d3 ab, die den Bauern auf e4 gedeckt hat/],
   ["kontrolle", 1026, "Figur gefangen", /Läufer auf c5 in der Falle/],
-  ["gold", 88, "Gabel übersehen", /Se5 gewinnt Material\. Nach Se5 greift der Springer auf e5 die Dame auf d7 und den Springer auf c6/]];
+  ["gold", 88, "Gabel übersehen", /Se5 gewinnt Material\. Nach Se5 greift der Springer auf e5 die Dame auf d7 und den Springer auf c6/],
+  ["gold", 134, "Rochaderecht verloren", /antwortet Dh4\+, und dein König muss nach e2 ausweichen/],
+  ["kontrolle", 1102, "Gewinn bleibt", /weiter klar besser/]];
 const all = {};
 for (const f of args) Object.assign(all, JSON.parse(fs.readFileSync(f, "utf8")));
 const src = [];
 for (const [set, id] of FAELLE) {
   const g = SETS[set][0].find(x => x.id === id), a = all[g.game];
-  if (!a) { console.log("Partie fehlt:", set, id); continue; }
+  if (!a) { console.log("FEHLER: Partie fehlt:", set, id, "(Aufruf mit den import_analysis*.json)"); process.exitCode = 1; continue; }
   if (src.some(s => s.id === g.game)) continue;
   const an = JSON.parse(JSON.stringify(a));
   // Nachanalyse aus dem Testsatz für alle Stellungen dieser Partie, die im Satz vorkommen

@@ -221,7 +221,7 @@ for (const ph of ["open", "mid"])
   // #221: Ohne unbelegten Stellungstext bleibt die allgemeine Aussage (Nebenvariante ersetzt nur Stellungstexte)
   t("#221 bleibt allgemein", run(G, GD, 221).tag === FALLBACK_TAG, run(G, GD, 221).tag);
   // #250: Die beste Variante gewinnt selbst Material -> kein eigener Verlust aus der Nebenvariante
-  t("#250 kein Nebenvarianten-Verlust bei Gewinn in der besten Variante", run(G, GD, 250).tag === "Königsstellung geschwächt", run(G, GD, 250).tag);
+  t("#250 kein Nebenvarianten-Verlust bei Gewinn in der besten Variante", ["Königsstellung geschwächt", "Gewinn bleibt"].includes(run(G, GD, 250).tag), run(G, GD, 250).tag);
   // Ohne Nachanalyse (keine MultiPV) greift die Regel nie
   const g = G.find(x => x.id === 182);
   t("#182 ohne Nachanalyse unveraendert", !/Nebenvariante|fast so stark/.test(explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, null).why));
@@ -308,6 +308,16 @@ for (const ph of ["open", "mid"])
   // Phase J3: Mechanismus aus der Variante
   t("J3: Doppelangriff durch den König (Ke5 greift Lf5 und Sd6 an)", a2.tag === "Gabel zugelassen" && /König auf e5 greift den Läufer auf f5 und den Springer auf d6/.test(a2.why), a2.tag + " " + a2.why);
   t("J3: Nebenursache mit demselben Gegenzug entfällt", !(a2.side || []).some(x => /antwortet Ke5/.test(x.text)), JSON.stringify(a2.side));
+  // Phase J6 (2. Schritt): Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser"
+  const a27 = run(A, 27);
+  t("J6: Schach mit Tempo kostet die Rochade (Dh4+, Kd1)", a27.tag === "Rochaderecht verloren" && /Dh4\+/.test(a27.why) && /nach d1 ausweichen/.test(a27.why), a27.tag + " " + a27.why);
+  t("J6: Rochaderecht nicht als Nebenursache neben einer Gabel", !(run(A, 42).side || []).some(x => /ausweichen/.test(x.text)), JSON.stringify(run(A, 42).side));
+  const a47 = run(A, 47);
+  t("J6: sofort fallender Bauer als Nebenursache (Txc6)", (a47.side || []).some(x => /Bauer auf c6 ungedeckt: Txc6/.test(x.text)), JSON.stringify(a47.side));
+  const a93 = run(A, 93);
+  t("J6: weiter klar besser statt Stellungsgrund (Sxh4)", a93.tag === "Gewinn bleibt" && /weiter klar besser/.test(a93.why), a93.tag + " " + a93.why);
+  const a72 = run(A, 72);
+  t("J6: konkreter Schlag bleibt, nur Einordnung dazu (Txg7)", a72.tag === "Schlagzug übersehen" && /Trotzdem stehst du danach weiter klar besser/.test(a72.why), a72.tag + " " + a72.why);
 }
 {
   // Phase J3: Mechanismen direkt an Stellungen aus Gold/Kontrolle (refuteCause)
