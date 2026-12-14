@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 17;  // 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 18;  // 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -271,6 +271,19 @@ export function motive(b, m, pv = [], opts = {}) {
 const nomL = t => NOM[t].replace(/^D/, "d");                 // "der Läufer"
 const pcN = (t, sq) => `${nomL(t)} auf ${sqName(sq)}`;        // "der Läufer auf g5"
 const pcS = (t, sq) => `${ACC[t]} ${sqName(sq)}`;            // "den Läufer g5"
+// Schritt 4 (80-%-Plan): Bilanz kurz. Bis zu zwei Steine insgesamt mit Feld ("den Springer c7 ... den Bauern g6"),
+// sonst ohne Felder und zusammengezaehlt ("den Läufer und den Springer ... zwei Bauern"): Felder aus der Mitte einer
+// langen Variante verwirrten mehr, als sie erklaerten.
+const ZAHL = ["", "", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht"], PLUR = { [PAWN]: "Bauern", [KNIGHT]: "Springer", [BISHOP]: "Läufer", [ROOK]: "Türme", [QUEEN]: "Damen" };
+function stones(a) {
+  const n = {};
+  for (const [t] of a) n[t] = (n[t] || 0) + 1;
+  return list([QUEEN, ROOK, BISHOP, KNIGHT, PAWN].filter(t => n[t]).map(t => n[t] === 1 ? ACC[t] : `${ZAHL[n[t]] || n[t]} ${PLUR[t]}`));
+}
+function bil(lost, won) {
+  const kurz = lost.length + won.length <= 2, nm = ([t, sq, , o]) => pcS(t, o ?? sq);
+  return kurz ? [list(lost.map(nm)), list(won.map(nm))] : [stones(lost), stones(won)];
+}
 function hashStr(x) { let h = 7; for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) >>> 0; return h; }
 // Feste, aber je Stellung wechselnde Formulierung
 const pick = (arr, key) => arr[hashStr(key) % arr.length];
@@ -335,8 +348,7 @@ function ledgerText(L0, V) {
   // Gleichwertige Abtausche herausrechnen, nur der Rest zaehlt
   const L = netOf(L0);
   if (!L.lost.length) return "";
-  const nm = ([t, s, , o]) => pcS(t, o ?? s);
-  const lost = list(L.lost.map(nm)), won = list(L.won.map(nm));
+  const [lost, won] = bil(L.lost, L.won);
   return L.won.length ? `Unterm Strich ${V.lose} ${lost} und ${V.get} nur ${won}.` : `Dabei ${V.lose} ${lost}.`;
 }
 // Erster eigener Stein, den der Gegner in seinen ersten beiden Antworten schlaegt -> [Typ, Feld] | null
@@ -377,6 +389,21 @@ function nullThreat(b, deep) {
   const L = ledger(n, pv, 12);
   return { gain: net(n, pv, 12), san: san_de(n, mv), line: line_de(n, pv, 5), targets: L.won, first: t.pv[0], quiet: !n.is_capture(mv),
     mate: t.mate !== null && t.mate * s < 0 ? -t.mate * s : null };
+}
+// Schritt 2 (80-%-Plan): Was droht der Gegner nach seiner Antwort? (Nachanalyse: Nullzug nach der Antwort, deep.nul2)
+function replyThreat(ar0, reply, replyOk, deep) {
+  const t = deep && deep.nul2;
+  if (!t || !t.pv || !t.pv.length || !replyOk) return null;
+  const ar = play(ar0, reply);
+  if (ar.is_check()) return null;
+  const n = ar.copy(false);
+  n.push_null();
+  const mv = Move.from_uci(t.pv[0]);
+  if (!n.is_legal(mv)) return null;
+  const pv = settle(n, t.pv, 12), s = n.turn ? 1 : -1;
+  const L = netOf(ledger(n, pv, 12));
+  return { gain: net(n, pv, 12), san: san_de(n, mv), line: line_de(n, pv, 5), targets: L.won, first: t.pv[0],
+    mate: t.mate !== null && t.mate * s > 0 ? t.mate * s : null };
 }
 // Stellung am Ende einer Mattvariante
 function mateEnd(b, pv) {
@@ -858,7 +885,7 @@ function collect(b, m, p, q, cls, own, deep) {
       const nm = NAME[after.piece_type_at(reply.from_square)];
       ev({ ...EVL(tg.map(x => [n2[x].type, x])), direct: true });
       RL("Gabel zugelassen", pick([`${rSan} ist eine Gabel: ${nm === "Dame" ? "Die" : "Der"} ${nm} auf ${sqName(reply.to_square)} greift ${list(tg.map(x => at(n2[x].type, x)))} gleichzeitig an.`,
-        `Nach ${san} hat ${opp} die Gabel ${rSan}. Angegriffen sind ${list(tg.map(x => pcN(n2[x].type, x)))}, beide kann man nicht retten.`], key) + (story ? " " + story : ""));
+        `Nach ${san} hat ${opp} die Gabel ${rSan}. Angegriffen sind ${list(tg.map(x => pcN(n2[x].type, x)))}, man kann nicht ${tg.length > 2 ? "alle" : "beide"} retten.`], key) + (story ? " " + story : ""));
     }
     const g2 = gAfter(g1, reply), lt = lineTactic(g2, reply.to_square);
     if (lt && lg >= 2) {
@@ -941,7 +968,7 @@ function collect(b, m, p, q, cls, own, deep) {
       const fl = NL.lost.find(x => x[2] === first);
       Object.assign(ctx, { piece: pcN(fl[0], fl[1]), pieceAcc: at(fl[0], fl[1]), sq: sqName(fl[1]) });
       ev({ ...EVL(NL.lost.map(([t, sq]) => [t, sq])), generic: true, late });
-      const lostS = list(NL.lost.map(([t, sq, , o]) => pcS(t, o ?? sq))), wonS = list(NL.won.map(([t, sq, , o]) => pcS(t, o ?? sq)));
+      const [lostS, wonS] = bil(NL.lost, NL.won);
       RL(pawns && !NL.won.length ? "Bauer verloren" : "Taktik des Gegners übersehen", (NL.won.length ? `Nach ${san} ${V.lose} in der Variante unterm Strich ${lostS} und ${V.get} nur ${wonS}.` : `Nach ${san} ${V.lose} in der Variante ${lostS}.`)
         + (late ? " Unsicher: Der Verlust kommt erst spät in der Variante, der genaue Grund ist nicht sicher erkannt" : ""), late ? { sure: false } : {});
     }
@@ -990,7 +1017,8 @@ function collect(b, m, p, q, cls, own, deep) {
     };
     // Gleichwertige Abtausche (z. B. Dame gegen Dame) nicht aufzaehlen, nur was netto bleibt
     const Lb0 = ledger(b, p.pv), Lb = { ...netOf(Lb0), sum: Lb0.sum };
-    const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${list(Lb.won.map(([t, q2, , o]) => pcS(t, o ?? q2)))}${Lb.lost.length ? ` und gibst ${list(Lb.lost.map(([t, q2, , o]) => pcS(t, o ?? q2)))}` : ""}.` : "";
+    const [bW, bL] = bil(Lb.won, Lb.lost);
+    const bstory = Lb.sum === dBest && Lb.won.length ? `In der Variante holst du ${bW}${Lb.lost.length ? ` und gibst ${bL}` : ""}.` : "";
     if (bm.tag === "win") Object.assign(ctx, { pieceAcc: at(b.piece_type_at(best.to_square) || PAWN, best.to_square) });
     // Phase 4: Damenfesselung (gegnerische Dame an den Koenig gefesselt). Beleg: die Dame selbst wird gewonnen.
     const damen = bm.tag === "pin" && bm.sqs[0][0] === QUEEN && bm.sqs[1][0] === KING && proofOf([bm.sqs[0]], Lb.won).proof;
@@ -1088,6 +1116,29 @@ function collect(b, m, p, q, cls, own, deep) {
       // Laeuferpaar: Damentausch in der Variante nennen (je weniger Figuren, desto staerker die Laeufer)
       const qx = x.area === "paar" ? queensIn(after, rawQ) : "";
       RP(tag, stratText(x, w) + (qx ? ` Danach werden in der Engine-Variante auch die Damen getauscht (${qx}). Je weniger Figuren auf dem Brett stehen, desto stärker wird das Läuferpaar.` : ""), { refute: line_de(after, rawQ, Math.max(x.plyA - 1, 1)), label: "Variante", ev: { proof: true, strat: x.area } });
+    }
+  }
+  // Schritt 2 (80-%-Plan): Drohung nach der Engine-Antwort. Die Nachanalyse rechnet in der Stellung nach der Antwort einen
+  // Nullzug (nul2): Was holt der Gegner, wenn man nicht reagiert? Ist das viel (mindestens zwei Bauern oder Matt), stand die
+  // Drohung vor dem Zug nicht schon (nul), und kostet der Zug mindestens einen Bauern an Bewertung, ist sie der konkrete Grund,
+  // den sonst ein allgemeiner Stellungstext ersetzt ("Gegner wird aktiv", "Tempo hergegeben", Fallback).
+  // Gruppe 4.85: nach allem Material (auch dem aus Nebenvarianten, 4.8), vor den unbelegten Stellungstexten (5).
+  grp = 4.85;
+  drohung: {
+    // Nur nach einer ruhigen Antwort: Nach einem Schlag muss man zuerst zurueckschlagen, der Nullzug waere kein sinnvoller Vergleich.
+    const nt = replyOk && !after.is_capture(reply) ? replyThreat(after, reply, replyOk, deep) : null;
+    const nt0 = nullThreat(b, deep);
+    const neu = nt && !(nt0 && (nt0.first === nt.first || (nt0.mate && nt.mate)) );
+    if (neu && (nt.mate || nt.gain >= 2) && evB - evA >= 100 && q.mate === null) {
+      // Nur Steine, die der Gegner mit dem ersten oder zweiten Drohzug dort schlaegt, wo sie jetzt stehen (hoechstens zwei)
+      const tg = nt.targets.filter(x => x[2] <= 2 && (x[3] ?? x[1]) === x[1]).slice(0, 2);
+      // Der gezogene Stein selbst: Das ist meist eine Flucht vor einer alten Drohung auf ein neues angegriffenes Feld, nicht eine neue Drohung
+      if (tg.some(x => x[1] === m.to_square)) break drohung;
+      if (!nt.mate && !tg.length) break drohung;
+      Object.assign(ctx, { threat: nt.san, pieceAcc: tg.length ? at(tg[0][0], tg[0][3] ?? tg[0][1]) : "" });
+      const was = nt.mate ? `Matt (${nt.line})` : `${nt.san} (${nt.line}), danach ${tg.length === 1 ? "fällt" : "fallen"} ${list(tg.map(([t, sq, , o]) => pcN(t, o ?? sq)))}`;
+      R("Drohung zugelassen", `${Opp} antwortet ${rSan} und droht ${was}. ${san} lässt das zu.`,
+        { label: "Antwort", ev: { proof: true, threat: true } });
     }
   }
   // Phase B5b: Material in einer fast gleich starken Nebenvariante. Die Hauptvariante der Engine verliert nichts, aber eine

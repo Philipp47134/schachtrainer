@@ -82,6 +82,7 @@ export const TIPS = {
   "Dame zu früh": [c => "In der Eröffnung zuerst Springer und Läufer entwickeln. Die Dame kommt später, sonst verliert sie Zeit."],
   "Entwicklung vernachlässigt": [c => "Bis zur Rochade: jeder Zug eine neue Figur. Doppelzüge und Bauernzüge am Rand kosten Zeit."],
   "Rochade verpasst": [c => "Rochiere in den ersten zehn Zügen. Ein König in der Mitte wird zum Ziel, sobald Linien aufgehen."],
+  "Drohung zugelassen": [c => `Frag dich nach jedem Zug: Was will der Gegner als Nächstes? Hier drohte nach seiner Antwort ${c.threat}.`],
   "Tempo hergegeben": [c => `Frag dich vor dem Zug, ob der Gegner danach mit Angriff auf eine Figur antworten kann. Hier traf es ${c.pieceAcc}.`],
   "Freibauer unterschätzt": [c => "Gegnerische Freibauern früh blockieren, am besten mit einer Leichtfigur direkt vor dem Bauern."],
   "Bauernschwäche": [c => "Vermeide Doppel- und isolierte Bauern ohne Gegenwert. Sie werden im Endspiel oft zur Zielscheibe."],

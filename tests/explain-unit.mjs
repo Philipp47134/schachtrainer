@@ -249,7 +249,8 @@ for (const ph of ["open", "mid"])
   const r1 = ex("r3kbr1/pp1n1p1p/4p2p/2ppP1q1/3P4/2N2NP1/PPPQ1P1P/2KR3R b q - 2 11", "c5d4",
     {"cp": 10, "mate": null, "pv": ["g5d2", "d1d2", "h6h5", "c1b1", "a8c8", "c3e2", "g8g4", "h2h3"]}, {"cp": 414, "mate": null, "pv": ["f3g5", "d4c3", "d2c3", "h6g5", "c1b1", "f8c5", "f2f4", "c5b6"]}, "miss");
   const x1 = explainText(r1);
-  t("Bilanz: Feld der Figur jetzt", /Springer c3 und den Springer f3/.test(x1) && !/Springer g5/.test(x1), x1);
+  // Schritt 4 (80-%-Plan): mehr als zwei Steine -> ohne Felder, zusammengezaehlt
+  t("Bilanz: kurz ohne Felder bei mehr als zwei Steinen", /verlierst du die Dame und bekommst nur zwei Springer/.test(x1) && !/Springer g5/.test(x1), x1);
   t("Bilanz: Material bleibt Material", r1.tag === "Figur eingestellt", r1.tag);
   // en passant wird erklaert (52.a4 bxa3+ mit Abzugsschach; 24.f4 exf3)
   const r2 = ex("8/6k1/6P1/K7/1p6/1PbB4/P1P5/8 w - - 1 52", "a2a4",
@@ -286,6 +287,17 @@ for (const ph of ["open", "mid"])
   t("S1: Deckung aufgegeben im zweiten Gegenzug (c5, d6 fällt)", b5.tag === "Deckung aufgegeben" && /erst Sb5/.test(b5.why) && /Lxd6/.test(b5.why), b5.tag + " " + b5.why);
   const b20 = run(B, 20);
   t("S1: Drohung bestand schon vorher bleibt Hauptursache (Sf3, Läufer c1)", b20.tag === "Drohung übersehen", b20.tag);
+  // Schritt 2 (Drohung nach der Antwort, Nachanalyse nul2) und Schritt 4 (Bilanz kurz)
+  const a17 = run(A, 17);
+  t("S2: Drohung nach der Antwort (Sb5 droht Sxd6+)", a17.tag === "Drohung zugelassen" && /droht Sxd6\+/.test(a17.why) && /Bauer auf d6/.test(a17.why), a17.tag + " " + a17.why);
+  const a37 = run(A, 37);
+  t("S2: keine Drohung nach einer schlagenden Antwort (Lxf3)", a37.tag !== "Drohung zugelassen", a37.tag);
+  const a98 = run(A, 98);
+  t("S2: Drohung statt Fallback (T4a7 droht Txc7)", a98.tag === "Drohung zugelassen" && /Turm auf c7/.test(a98.why), a98.tag);
+  const a42 = run(A, 42);
+  t("S4: Gabel mit drei Zielen sagt nicht 'beide'", /nicht alle retten/.test(a42.why) && !/beide/.test(a42.why), a42.why);
+  const a13 = run(A, 13);
+  t("S4: Bilanz zusammengezaehlt", /den Läufer und den Springer und bekommst nur zwei Bauern/.test(a13.why), a13.why);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);

@@ -81,7 +81,7 @@ export async function searchLines(engine, b, nodes = NODES, multipv = 1, searchm
 // ---------- Nachanalyse (Phase 2): nur fuer relevante Fehler ----------
 // Mehr Rechenzeit, MultiPV 3, lange Varianten bis zu einer ruhigen Stellung und eine Nullzug-Suche
 // (Was droht der Gegner, wenn man selbst nicht zieht?). Ergebnis wird an der Zeile gespeichert (row.deep).
-export const DEEP_VERSION = 1;
+export const DEEP_VERSION = 2;   // 2: nul2 = Drohung nach der Engine-Antwort (80-%-Plan Schritt 2)
 export const DEEP = { nodes: 300000, multipv: 3, nullNodes: 100000, extNodes: 40000, minPlies: 16, maxPlies: 20 };
 export const isRelevant = row => row && ["mistake", "blunder", "miss"].includes(row.cls) && !!row.best;
 // Ruhig = letzter Zug war kein Schlag/keine Umwandlung und es steht kein Schach
@@ -143,6 +143,22 @@ export async function deepen(engine, b, m, p, cfg = DEEP) {
     if (!n.is_check() && !n.is_game_over()) {
       const ln = await engine.analyse(n.fen(), [], { nodes: cfg.nullNodes }, 1);
       if (ln[0]) out.nul = { ...pack(ln[0], -s), pv: await longLine(engine, n, ln[0].pv, { ...cfg, minPlies: 2, maxPlies: 12 }) };
+    }
+  }
+  // 4. Nullzug nach der Engine-Antwort (Schritt 2, 80-%-Plan): Was droht der Gegner, wenn man auf seine Antwort nicht reagiert?
+  const r0 = out.q && out.q.pv && out.q.pv[0];
+  if (r0 && !t) {
+    const ar = a.copy(false); const rm = Move.from_uci(r0);
+    if (ar.is_legal(rm)) {
+      ar.push(rm);
+      if (!ar.is_check() && !ar.is_game_over()) {
+        const f = ar.fen().split(" "); f[1] = f[1] === "w" ? "b" : "w"; f[3] = "-";
+        const n = new Board(f.join(" "));
+        if (!n.is_check() && !n.is_game_over()) {
+          const ln = await engine.analyse(n.fen(), [], { nodes: cfg.nullNodes }, 1);
+          if (ln[0]) out.nul2 = { ...pack(ln[0], -s), pv: await longLine(engine, n, ln[0].pv, { ...cfg, minPlies: 2, maxPlies: 12 }) };
+        }
+      }
     }
   }
   out.ms = Date.now() - t0;
