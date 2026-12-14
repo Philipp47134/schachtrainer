@@ -97,6 +97,8 @@ export const TIPS = {
   "Bauerntausch verpasst": [c => "Prüf bei Bauernspannung, ob das Schlagen Linien für deine Figuren öffnet oder eine Schwäche beim Gegner schafft."],
   "Freibauer vergessen": [c => "Freibauern müssen laufen. Jeder Schritt nach vorn bindet mehr gegnerische Figuren."],
   "Schlagzug übersehen": [c => "Schau vor jedem Zug zuerst alle Schlagzüge an, auch wenn du einen anderen Plan hast."],
+  "Läuferpaar abgegeben": [c => "Gib das Läuferpaar nicht ohne Grund für einen Springer her. Zwei Läufer werden stärker, je offener das Brett und je weniger Figuren übrig sind.",
+    c => "Bevor du Läufer gegen Springer tauschst, frag dich: Was bekommst du dafür? Ohne konkreten Gewinn behalte lieber beide Läufer."],
   "Abtausch verpasst": [c => c.ahead ? "Wenn du mehr Material hast, tausche Figuren. Jede getauschte Figur macht deinen Vorteil größer."
     : "Tausche gegnerische Figuren ab, die aktiv stehen und deine Stellung bedrängen."],
   [FALLBACK_TAG]: [c => "Vergleiche deinen Zug mit dem besten: Was macht der bessere Zug, das deiner nicht macht? Oft ist es Aktivität, Druck oder Sicherheit.",
