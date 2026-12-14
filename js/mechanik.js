@@ -6,7 +6,7 @@
 // Reine Logik auf Brett und Variante, ohne Engine.
 import { Move, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attacksOn, attackersOn } from "./pc.js";
 import { VAL, see, san_de } from "./analysis.js";
-import { gAfter } from "./motive.js";
+import { gAfter, lineTactic } from "./motive.js";
 import { ACC, NOM, list } from "./texte.js";
 
 const nomL = t => NOM[t].replace(/^D/, "d");
@@ -180,7 +180,7 @@ export function refuteCause(b, m, pv, opts = {}) {
     const pre = x.i === 0 ? "" : `${Opp} spielt ${st.slice(0, x.i).map(y => y.san).join(" ")}, dann `;
     // 1. Deckung aufgegeben
     if (before && attacksOn(g0, m.from_square).includes(X) && !(g1[m.to_square] && attacksOn(g1, m.to_square).includes(X)))
-      found.push({ j: -1, kind: "deckung", pieces: [[P.type, X]],
+      found.push({ j: -1, kind: "deckung", pieces: [[P.type, X]], immediate: x.i === 0 && !(st[1] && st[1].m.to_square === X && st[1].side === me),
         text: `${NOM[g0[m.from_square].type]} auf ${sqName(m.from_square)} hat ${at(P.type, X)} gedeckt. Nach ${san} fehlt diese Deckung: ${pre ? Cap1(pre) : ""}${pre ? "schlägt " : ""}${x.san}${pre ? "" : " schlägt zu"}` });
     // 2. Linie geöffnet: Der schlagende Langschrittler sah X vorher nicht, weil der gezogene Stein dazwischen stand
     const S = x.m.from_square, slider = g[S];
@@ -206,7 +206,10 @@ export function refuteCause(b, m, pv, opts = {}) {
         const DAT = { [PAWN]: "einem Bauern", [KNIGHT]: "einem Springer", [BISHOP]: "einem Läufer", [ROOK]: "einem Turm", [QUEEN]: "der Dame", [KING]: "dem König" };
         const lage = def.length === 0 ? "ungedeckt" : cheap && atk.length <= def.length ? `von ${DAT[g[atk.find(s2 => v(g[s2].type) < VAL[P.type])].type]} angegriffen, ${P.type === QUEEN ? "die" : "der"} mehr wert ist als der Angreifer` : `${zahl(atk.length)} angegriffen und nur ${zahl(def.length)} gedeckt`;
         const wer = add ? `${add.i === 0 ? `${Opp} antwortet ${add.san}` : `Nach ${st.slice(0, add.i + 1).map(z => z.san).join(" ")}`} und greift ${at(P.type, X)} ${def.length ? "noch einmal " : ""}an` : `Nach ${san}${x.i ? " " + st.slice(0, x.i).map(z => z.san).join(" ") : ""} steht ${nomL(P.type)} auf ${sqName(X)}`;
-        found.push({ j: add ? add.i : x.i, kind: "ueberzahl", pieces: [[P.type, X]], weak: !add,
+        // Der Stein kam erst in der Variante auf X (eigener Zug in der Widerlegung): nicht die Ursache
+        const arrived = st.some(z => z.i < x.i && z.side === me && z.m.to_square === X);
+        if (!arrived) found.push({ j: add ? add.i : x.i, kind: "ueberzahl", pieces: [[P.type, X]], weak: !add,
+          immediate: x.i === 0 && !(st[1] && st[1].m.to_square === X && st[1].side === me),
           text: add ? `${wer}: Jetzt ist ${nomL(P.type)} ${lage}, und ${x.san} gewinnt ${PRON(P.type)}` : `${wer} ${lage}: ${x.san} gewinnt ${PRON(P.type)}` });
       }
     }
@@ -251,4 +254,85 @@ function between(s1, s2) {
   const out = [];
   for (let f = f1 + df, r = r1 + dr; f !== f2 || r !== r2; f += df, r += dr) out.push(r * 8 + f);
   return out;
+}
+
+// ---------- Gewinn in der besten Variante (J5): Warum gewinnt der bessere Zug Material? ----------
+// b: Stellung vor dem Zug, pv: beste Variante ab b (erster Zug = bester Zug). Erster gegnerischer Stein, den man in den
+// ersten beiden eigenen Zügen netto gewinnt, und der Grund: Doppelangriff, Fesselung/Spieß, gefangene Figur,
+// Verteidiger geschlagen, ungedeckt/zu schwach gedeckt. -> { kind, text, pieces, j, wonSum } | null
+const DAT = { [PAWN]: "einem Bauern", [KNIGHT]: "einem Springer", [BISHOP]: "einem Läufer", [ROOK]: "einem Turm", [QUEEN]: "der Dame", [KING]: "dem König" };
+export function bestCause(b, pv, opts = {}) {
+  const me = b.turn, st = walk(b, pv, opts.plies ?? 12);
+  if (st.length < 1) return null;
+  const won = netLost(st, !me);   // Steine des Gegners, netto
+  if (!won.length) return null;
+  const first = Math.min(...won.map(l => l[2]));
+  if (first > 4) return null;
+  const x = st[first], g = x.b.grid(), P = g[x.m.to_square], X = x.m.to_square;
+  if (!P || P.color === me || P.type === KING) return null;
+  const wonSum = won.reduce((a, [t]) => a + VAL[t], 0);
+  const lead = j => j === 0 ? `${st[0].san}` : `${st.slice(0, j + 1).map(z => z.san).join(" ")}`;
+  const found = [];
+  const wonFirst = won.filter(l => l[2] === first);
+  const da = doubleAttack(st, me, wonFirst, 2);
+  if (da) {
+    const by = da.by === KING ? "der König" : da.by === PAWN ? "der Bauer" : nomL(da.by);
+    const tgs = da.targets.filter(([t]) => t !== KING), chk = da.targets.some(([t]) => t === KING);
+    found.push({ j: da.j, kind: "doppelangriff", pieces: [da.fallen],
+      text: `Nach ${lead(da.j)} greift ${by} auf ${sqName(da.sq)} ${list([...(chk ? ["den König (Schach)"] : []), ...tgs.map(([t, s2]) => at(t, s2))])} gleichzeitig an (Doppelangriff), und ${da.capSan} holt ${ACC[da.fallen[0]]}` });
+  }
+  const tr = trappedIn(st, me, wonFirst, 2);
+  if (tr) found.push({ j: tr.j, kind: "gefangen", pieces: [[tr.type, tr.sq]],
+    text: `${lead(tr.j)} fängt ${ACC[tr.type]} auf ${sqName(tr.sq)}: ${tr.type === QUEEN ? "Sie" : "Er"} ist angegriffen und hat kein sicheres Feld mehr, ${tr.capSan} holt ${PRON(tr.type)}` });
+  // Fesselung/Spieß durch einen eigenen Zug in den ersten beiden Zügen, die den gefallenen Stein betrifft
+  for (const y of st) {
+    if (y.i > 2 || y.side !== me) continue;
+    const n = gAfter(y.b.grid(), y.m), lt = lineTactic(n, y.m.to_square);
+    if (!lt) continue;
+    const [ft, fs] = lt.front, [bt, bs] = lt.back;
+    if (!(fs === X || bs === X) || (fs === X ? ft : bt) !== P.type) continue;
+    found.push({ j: y.i, kind: lt.kind, pieces: [[P.type, X]],
+      text: lt.kind === "pin"
+        ? `${lead(y.i)} fesselt ${at(ft, fs)} an ${bt === KING ? "den König" : at(bt, bs)}${bt === KING ? ": Er darf nicht wegziehen" : ""}, und ${x.san} gewinnt ${ACC[P.type]}`
+        : `${lead(y.i)} greift ${at(ft, fs)} an, dahinter steht ${at(bt, bs)} (Spieß), und ${x.san} gewinnt ${ACC[P.type]}` });
+    break;
+  }
+  // Verteidiger zuerst geschlagen
+  for (const y of st) {
+    if (y.i >= first || y.side !== me) continue;
+    const gy = y.b.grid(), D = gy[y.m.to_square];
+    if (!D || D.color === me || !attacksOn(gy, y.m.to_square).includes(X) || !gy[X] || gy[X].color === me) continue;
+    found.push({ j: y.i, kind: "verteidiger", pieces: [[P.type, X]],
+      text: `${lead(y.i)} schlägt ${at(D.type, y.m.to_square)}, ${D.type === QUEEN ? "die" : "der"} ${at(P.type, X)} gedeckt hat, danach holt ${x.san} ${ACC[P.type]}` });
+    break;
+  }
+  // ungedeckt / zu schwach gedeckt (der Stein hat nicht gerade selbst geschlagen)
+  const justTook = first > 0 && st[first - 1].m.to_square === X && !!st[first - 1].b.grid()[X];
+  if (!justTook) {
+    const atk = attackersOn(g, me, X), def = attackersOn(g, !me, X), cheap = atk.some(s2 => v(g[s2].type) < VAL[P.type]);
+    if (atk.length > def.length || cheap) {
+      const zahl = n => ["keinmal", "einmal", "zweimal", "dreimal", "viermal"][n] || `${n}-mal`;
+      const lage = def.length === 0 ? "ungedeckt" : cheap && atk.length <= def.length ? `von ${DAT[g[atk.find(s2 => v(g[s2].type) < VAL[P.type])].type]} angegriffen, ${P.type === QUEEN ? "die" : "der"} mehr wert ist als der Angreifer` : `${zahl(atk.length)} angegriffen und nur ${zahl(def.length)} gedeckt`;
+      found.push({ j: first, kind: "ueberzahl", pieces: [[P.type, X]], weak: true,
+        text: first === 0 ? `${x.san} schlägt ${at(P.type, X)}, ${P.type === QUEEN ? "die" : "der"} ${lage} ist` : `Nach ${lead(first - 1)} ist ${nomL(P.type)} auf ${sqName(X)} ${lage}, und ${x.san} gewinnt ${PRON(P.type)}` });
+    }
+  }
+  if (!found.length) return null;
+  const ORDER = { doppelangriff: 0, pin: 1, skewer: 1, gefangen: 2, verteidiger: 3, ueberzahl: 4 };
+  found.sort((p1, p2) => p1.j - p2.j || ORDER[p1.kind] - ORDER[p2.kind]);
+  return { ...found[0], wonSum };
+}
+
+// Geht der Stein, der jetzt (in b) auf sq steht, in der Variante pv netto verloren? (Stein wird über seine Züge verfolgt;
+// ein gleichartiger Rückgewinn kurz danach hebt den Verlust auf, wie in netLost)
+export function capturedIn(b, pv, sq, plies = 12) {
+  const st = walk(b, pv, plies), victim = b.piece_at(sq) ? b.color_at(sq) : b.turn;
+  let cur = sq, hit = null;
+  for (const x of st) {
+    if (hit === null && x.m.to_square === cur && x.b.grid()[cur] && x.b.grid()[cur].color !== x.side) hit = x;
+    if (hit === null && x.m.from_square === cur) cur = x.m.to_square;
+  }
+  if (!hit) return false;
+  const typ = hit.b.grid()[cur].type;
+  return netLost(st, victim).some(([t, , i]) => t === typ && i === hit.i);
 }

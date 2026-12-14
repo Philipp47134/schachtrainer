@@ -608,12 +608,15 @@ function klarer(b, m, p, q, own, r) {
 // Deckung aufgegeben, Linie geoeffnet, Verteidiger geschlagen, Doppelangriff (auch durch Koenig/Bauer), gefangene Figur.
 const J3_TAG = { deckung: "Deckung aufgegeben", linie: "Linie geöffnet", verteidiger: "Verteidiger beseitigt", doppelangriff: "Gabel zugelassen", gefangen: "Figur gefangen" };
 const J3_GENERIC = new Set(["Taktik des Gegners übersehen", "Bauer verloren"]);
+// Stellungsbefunde, die selbst schon einen Mechanismus nennen, werden nicht ersetzt
+const J3_KEEP = new Set(["Drohung zugelassen", "Gewinn bleibt"]);
 function mechanismus(b, m, p, q, own, deep, r) {
   if (!r || !deep || !deep.q || !deep.q.pv || !deep.q.pv.length) return r;
   m = um(m);
   const kind = r.tag === FALLBACK_TAG ? "pos" : (r.kind && r.kind !== "none" ? r.kind : kindOf(r.tag));
   const generic = kind === "lost" && (r.generic || J3_GENERIC.has(r.tag));
   if (!generic && kind !== "pos") return r;
+  if (J3_KEEP.has(r.tag)) return r;
   const a = play(b, m), s = b.turn ? 1 : -1;
   const rc = refuteCause(b, m, settle(a, deep.q.pv), { opp: own ? "Der Gegner" : (b.turn ? "Schwarz" : "Weiß") });
   if (!rc) return r;
@@ -622,18 +625,29 @@ function mechanismus(b, m, p, q, own, deep, r) {
   // Der Verlust muss den Unterschied zur besten Variante ausmachen (verliert man den Stein dort auch, ist er nicht der Grund)
   const nPlayed = net(b, [m.uci(), ...pvq], BILANZ_PLIES + 1, false);
   const nBest = deep.p && deep.p.pv && deep.p.pv.length ? net(b, settle(b, deep.p.pv), BILANZ_PLIES, false) : 0;
+  // (Gemessen 14.12.: Bei gleicher Bilanz wie die beste Variante trennt auch "Stein fällt sofort und ohne Rückschlag"
+  // nicht sicher zwischen Ursache und Stellungsfehler, Gold #109 wurde schlechter. Darum nur bei echtem Unterschied.)
   if (nBest - nPlayed < 1) return r;
-  if (kind === "pos" && !(rc.lostSum >= 1 && nPlayed <= -1 && p && q && p.cp != null && q.cp != null && (p.cp - q.cp) * s >= Math.min(rc.lostSum, 3) * 60)) return r;
+  if (kind === "pos" && !(rc.lostSum >= 1 && nPlayed <= -1 && p && q && p.cp != null && q.cp != null && (p.cp - q.cp) * s >= Math.min(rc.lostSum, 3) * 50)) return r;
   const [t, sq] = rc.pieces[0];
   const pt = b.piece_type_at(m.from_square);
   const tctx = { ...(r.tctx || {}), sq: sqName(sq), piece: pcN(t, sq), pieceAcc: at(t, sq), mover: pcN(pt, m.from_square) };
   const unterm = (r.why || "").match(/Unterm Strich[^.]*\./);
   // Unsicher-Hinweise der bisherigen Erklaerung bleiben (ehrlich: der Mechanismus macht die Variante nicht sicherer)
-  const unsicher = (r.why || "").match(/ Unsicher: [^.]*\.?/);
-  const why = rc.text.replace(/\.?$/, ".") + (generic && unterm ? " " + unterm[0] : "") + (unsicher ? unsicher[0] : "");
+  let unsicher = (r.why || "").match(/ Unsicher: [^.]*\.?/);
+  const whyOf = u => rc.text.replace(/\.?$/, ".") + (generic && unterm ? " " + unterm[0] : "") + (u ? u[0] : "");
   // Ueberzahl am Feld: bestehende Tags (Bauer verloren / Figur ungedeckt / Figur haengen gelassen), nur der Text nennt den Mechanismus
-  const tag = rc.kind === "ueberzahl" ? (t === PAWN ? "Bauer verloren" : / ungedeckt/.test(rc.text) ? "Figur ungedeckt" : "Figur hängen gelassen") : J3_TAG[rc.kind];
-  return { ...r, tag, kind: "lost", why: why.replace(/\.$/, ""), generic: false, tctx, mech: rc.kind,
+  const tag0 = rc.kind === "ueberzahl" ? (t === PAWN ? "Bauer verloren" : / ungedeckt/.test(rc.text) ? "Figur ungedeckt" : "Figur hängen gelassen") : J3_TAG[rc.kind];
+  const tag = tag0;
+  // "Eine zweite Prüfung kommt zu einem anderen Ergebnis (dort: Bauer verloren)" passt nicht mehr, wenn das jetzt die Erklärung ist
+  if (unsicher && kindOf(tag) === "lost" && new RegExp(`zweite, kürzere Prüfung[^.]*\\(dort: (${[...KIND_LOST].join("|")})\\)`).test(unsicher[0])) unsicher = null;
+  // Stellungstext ohne "Besser war": den besten Zug mit seinem Motiv nennen
+  let better = r.better;
+  if (!better && kind === "pos" && p && p.pv && p.pv[0] && p.pv[0] !== m.uci()) {
+    const bm0 = Move.from_uci(p.pv[0]);
+    if (b.is_legal(bm0)) { const mo = motive(b, bm0, p.pv); better = `${san_de(b, bm0)}${mo ? `, ${mo.text}` : ""}`; }
+  }
+  return { ...r, better, tag, kind: "lost", why: whyOf(unsicher).replace(/\.$/, ""), generic: false, tctx, mech: rc.kind,
     tip: TIPS[tag] ? TIPS[tag][0](tctx) : r.tip, sure: !unsicher,
     // Nebenursache, die nur denselben Gegenzug beschreibt ("Der Gegner antwortet Ke5 und greift ..."), entfaellt
     side: kind === "pos" ? [] : (r.side || []).filter(x => !["Tempo hergegeben", "Gegner wird aktiv"].includes(x.tag) && !(x.text && rc.text.includes(x.text.split(" ").slice(0, 4).join(" ")))) };
