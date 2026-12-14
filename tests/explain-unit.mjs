@@ -300,11 +300,32 @@ for (const ph of ["open", "mid"])
   t("S4: Bilanz zusammengezaehlt", /den Läufer und den Springer und bekommst nur zwei Bauern/.test(a13.why), a13.why);
   // Schritt 5: Folge aussprechen (Gewinn -> remis) und Dauerschach der kurzen Pruefung bei Bewertung 0
   const a2 = run(A, 2);
-  t("S5: Endspiel-Folge genannt (Gewinn weg, remis)", /Damit ist der Gewinn weg/.test(a2.why) && /remis/.test(a2.why), a2.why);
+  t("S5: Endspiel-Folge genannt (Gewinn weg, remis)", /(Damit|Nach Lf5) ist der Gewinn weg/.test(a2.why) && /remis/.test(a2.why), a2.why);
   const a68 = run(A, 68);
   t("S5: Dauerschach statt spaeter Materialbilanz bei 0,0", a68.tag === "Dauerschach zugelassen", a68.tag);
   const a76 = run(A, 76);
   t("S5: Vorteil weg auch im Mittelspiel (ausgeglichen)", /Nach Tab8 ist der Vorteil weg/.test(a76.why), a76.why);
+  // Phase J3: Mechanismus aus der Variante
+  t("J3: Doppelangriff durch den König (Ke5 greift Lf5 und Sd6 an)", a2.tag === "Gabel zugelassen" && /König auf e5 greift den Läufer auf f5 und den Springer auf d6/.test(a2.why), a2.tag + " " + a2.why);
+  t("J3: Nebenursache mit demselben Gegenzug entfällt", !(a2.side || []).some(x => /antwortet Ke5/.test(x.text)), JSON.stringify(a2.side));
+}
+{
+  // Phase J3: Mechanismen direkt an Stellungen aus Gold/Kontrolle (refuteCause)
+  const { refuteCause } = await import("../js/mechanik.js");
+  const { settle } = await import("../js/explain.js");
+  const sets = { gold: [JSON.parse(fs.readFileSync(path.join(here, "gold.json"), "utf8")), JSON.parse(fs.readFileSync(path.join(here, "gold-deep.json"), "utf8")).deep],
+    kontrolle: [JSON.parse(fs.readFileSync(path.join(here, "kontrolle.json"), "utf8")), JSON.parse(fs.readFileSync(path.join(here, "kontrolle-deep.json"), "utf8")).deep] };
+  const rc = (set, id) => { const g = sets[set][0].find(x => x.id === id), d = sets[set][1][id]; const b = new Board(g.fen), m = Move.from_uci(g.uci), a = b.copy(false); a.push(m); return refuteCause(b, m, settle(a, d.q.pv)); };
+  const g115 = rc("gold", 115);
+  t("J3: Doppelangriff Sxc6 (Läufer e7, Turm b8)", g115 && g115.kind === "doppelangriff" && /Läufer auf e7 und den Turm auf b8/.test(g115.text), g115 && g115.text);
+  const g209 = rc("gold", 209);
+  t("J3: Linie geöffnet (Ke3 gibt die 2. Reihe frei, Txc2)", g209 && g209.kind === "linie" && /Turms auf g2/.test(g209.text), g209 && g209.text);
+  const k1040 = rc("kontrolle", 1040);
+  t("J3: Verteidiger abgetauscht (Dxd3 Txd3, dann Sxe4)", k1040 && k1040.kind === "verteidiger" && /tauscht mit Dxd3 Txd3 die Dame auf d3 ab, die den Bauern auf e4/.test(k1040.text), k1040 && k1040.text);
+  const k1038 = rc("kontrolle", 1038);
+  t("J3: Fällt zuerst der gezogene Stein, keine Deckungs-Erklärung für einen späteren", !k1038 || k1038.kind !== "deckung", k1038 && k1038.text);
+  const k1026 = rc("kontrolle", 1026);
+  t("J3: gefangene Figur (Läufer c5 nach b4)", k1026 && k1026.kind === "gefangen" && /Läufer auf c5 in der Falle/.test(k1026.text), k1026 && k1026.text);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);

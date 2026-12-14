@@ -24,7 +24,7 @@ const isRel = cls => ["mistake", "blunder", "miss"].includes(cls);
 export const CAT = {
   MATT_ZUGELASSEN: ["Matt zugelassen", "Mattdrohung übersehen", "Grundreihenmatt", "Ersticktes Matt", "Doppelschach"],
   MATT_VERPASST: ["Matt verpasst", "Grundreihenmatt verpasst", "Matt übersehen"],
-  MATERIAL_VERLOREN: ["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Gefesselter Verteidiger",
+  MATERIAL_VERLOREN: ["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Deckung aufgegeben", "Linie geöffnet", "Verteidiger beseitigt", "Gefesselter Verteidiger",
     "Figur gefangen", "Drohung übersehen", "Schlechter Tausch", "Bauer verloren", "Gabel zugelassen", "Fesselung zugelassen",
     "Spieß zugelassen", "Abzug zugelassen", "Taktik des Gegners übersehen", "Umwandlung zugelassen",
     // Phase 4
