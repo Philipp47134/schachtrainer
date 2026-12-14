@@ -36,6 +36,9 @@ function better(a, b) {
   if (MATERIAL.has(a.kind) && a.kind === b.kind) {
     if (!!a.generic !== !!b.generic) return a.generic ? 1 : -1;
     if (a.generic) return a.rank - b.rank;
+    // Schritt 1 (80-%-Plan): Der Stein, den der Gegner sofort schlaegt, erklaert den Zug direkt (Deckung weg, ungedeckt, eingestellt).
+    // Das geht einer indirekten Erklaerung vor, auch wenn die laengere Variante dort mehr Material zaehlt.
+    if (!!a.direct !== !!b.direct) return a.direct ? -1 : 1;
     if (!!a.late !== !!b.late) return a.late ? 1 : -1;
     const ma = a.mat ?? 0, mb = b.mat ?? 0;
     if (ma !== mb) return mb - ma;
@@ -45,6 +48,8 @@ function better(a, b) {
   return a.rank - b.rank;
 }
 
+const THREAT = new Set(["Drohung übersehen", "Zweizügige Drohung übersehen"]);
+const MECH = new Set(["Gabel zugelassen", "Fesselung zugelassen", "Damenfesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Figur gefangen", "Gefesselter Verteidiger", "Überlastung zugelassen", "Ablenkung zugelassen"]);
 export function decide(F) {
   // 1. Belege pruefen: konkrete Behauptungen ohne Beleg in der Variante fallen weg
   const valid = F.filter(f => f.proof !== false);
@@ -99,6 +104,12 @@ export function decide(F) {
     }
   }
   // Phase 4: Neben einem verpassten Matt ist ein zugelassenes Patt/Dauerschach kein Folgefehler, sondern der Grund, warum der Zug so schlecht ist
+  // Schritt 1 (80-%-Plan): "Drohung übersehen" sagt, DASS etwas drohte. Gibt es fuer dieselbe Sache einen belegten Mechanismus
+  // (Gabel, Fesselung, gefangene Figur ...), kommt dessen erster Satz dazu, damit man versteht, WARUM der Stein faellt.
+  if (THREAT.has(main.tag)) {
+    const mech = valid.find(f => MECH.has(f.tag) && f.proof === true && f !== main);
+    if (mech) main = { ...main, why: `${main.why.replace(/\.?$/, ".")} ${shortOf(mech)}`.replace(/\.$/, ""), mech: mech.tag };
+  }
   // Pruefung 100 Partien (14.12.): Fuehrt der Zug sofort ins Patt bzw. Dauerschach, ist das die Hauptsache (aus Gewinn wird Remis);
   // das verpasste Matt steht dann als Nebenursache. Vorher stand das Patt nur unter "Außerdem".
   if (main.kind === "matev") {
