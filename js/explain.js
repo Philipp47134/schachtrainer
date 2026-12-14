@@ -10,7 +10,7 @@ import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser }
 import { strategicFindings, GM_AREAS, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
-import { refuteCause } from "./mechanik.js";
+import { refuteCause, bestCause } from "./mechanik.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
@@ -610,10 +610,25 @@ const J3_TAG = { deckung: "Deckung aufgegeben", linie: "Linie geöffnet", vertei
 const J3_GENERIC = new Set(["Taktik des Gegners übersehen", "Bauer verloren"]);
 // Stellungsbefunde, die selbst schon einen Mechanismus nennen, werden nicht ersetzt
 const J3_KEEP = new Set(["Drohung zugelassen", "Gewinn bleibt"]);
+// Phase J5: Verpasster Gewinn nur als Bilanz ("Lg5 gewinnt Material. In der Variante holst du ...") -> Mechanismus der besten Variante
+const J5_TAG = { doppelangriff: "Gabel übersehen", pin: "Fesselung übersehen", skewer: "Spieß übersehen", gefangen: "Taktik übersehen", verteidiger: "Taktik übersehen", ueberzahl: "Freies Material übersehen" };
+function gewinnMechanismus(b, m, p, own, deep, r) {
+  if (!deep.p || !deep.p.pv || !deep.p.pv.length || !p || !p.pv || deep.p.pv[0] !== p.pv[0]) return r;
+  const bc = bestCause(b, settle(b, deep.p.pv));
+  if (!bc || bc.wonSum < 2 || (bc.kind === "ueberzahl" && bc.j > 0)) return r;
+  // nur, wenn die eigene Erklaerung den gleichen Stein meint oder gar keinen nennt (allgemeine Bilanz)
+  const bm0 = Move.from_uci(deep.p.pv[0]), bs = san_de(b, bm0);
+  const tag = J5_TAG[bc.kind];
+  const why = `${bs} gewinnt Material. ${bc.text}`;
+  const rest = (r.why || "").match(/ Unsicher: [^.]*\.?/);
+  const tctx = { ...(r.tctx || {}), sq: sqName(bc.pieces[0][1]), piece: pcN(bc.pieces[0][0], bc.pieces[0][1]), pieceAcc: at(bc.pieces[0][0], bc.pieces[0][1]) };
+  return { ...r, tag, why: why.replace(/\.?$/, ".") + (rest ? rest[0].replace(/\.$/, "") : ""), generic: false, mech: bc.kind, proof: true, pieces: bc.pieces, tctx, tip: TIPS[tag] ? TIPS[tag][0](tctx) : r.tip };
+}
 function mechanismus(b, m, p, q, own, deep, r) {
   if (!r || !deep || !deep.q || !deep.q.pv || !deep.q.pv.length) return r;
   m = um(m);
   const kind = r.tag === FALLBACK_TAG ? "pos" : (r.kind && r.kind !== "none" ? r.kind : kindOf(r.tag));
+  if (kind === "won" && (r.generic || r.tag === "Taktik übersehen")) return gewinnMechanismus(b, m, p, own, deep, r);
   const generic = kind === "lost" && (r.generic || J3_GENERIC.has(r.tag));
   if (!generic && kind !== "pos") return r;
   if (J3_KEEP.has(r.tag)) return r;
@@ -647,7 +662,7 @@ function mechanismus(b, m, p, q, own, deep, r) {
     const bm0 = Move.from_uci(p.pv[0]);
     if (b.is_legal(bm0)) { const mo = motive(b, bm0, p.pv); better = `${san_de(b, bm0)}${mo ? `, ${mo.text}` : ""}`; }
   }
-  return { ...r, better, tag, kind: "lost", why: whyOf(unsicher).replace(/\.$/, ""), generic: false, tctx, mech: rc.kind,
+  return { ...r, better, tag, kind: "lost", why: whyOf(unsicher).replace(/\.$/, ""), generic: false, tctx, mech: rc.kind, proof: true, pieces: rc.pieces,
     tip: TIPS[tag] ? TIPS[tag][0](tctx) : r.tip, sure: !unsicher,
     // Nebenursache, die nur denselben Gegenzug beschreibt ("Der Gegner antwortet Ke5 und greift ..."), entfaellt
     side: kind === "pos" ? [] : (r.side || []).filter(x => !["Tempo hergegeben", "Gegner wird aktiv"].includes(x.tag) && !(x.text && rc.text.includes(x.text.split(" ").slice(0, 4).join(" ")))) };

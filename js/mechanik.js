@@ -271,7 +271,9 @@ export function bestCause(b, pv, opts = {}) {
   const x = st[first], g = x.b.grid(), P = g[x.m.to_square], X = x.m.to_square;
   if (!P || P.color === me || P.type === KING) return null;
   const wonSum = won.reduce((a, [t]) => a + VAL[t], 0);
+  // "Lc5 fesselt ..." bzw. "Nach Td2 Txe3 fesselt Lc5 ..."
   const lead = j => j === 0 ? `${st[0].san}` : `${st.slice(0, j + 1).map(z => z.san).join(" ")}`;
+  const subj = (j, verb) => j === 0 ? `${st[0].san} ${verb}` : `Nach ${st.slice(0, j).map(z => z.san).join(" ")} ${verb} ${st[j].san}`;
   const found = [];
   const wonFirst = won.filter(l => l[2] === first);
   const da = doubleAttack(st, me, wonFirst, 2);
@@ -283,7 +285,7 @@ export function bestCause(b, pv, opts = {}) {
   }
   const tr = trappedIn(st, me, wonFirst, 2);
   if (tr) found.push({ j: tr.j, kind: "gefangen", pieces: [[tr.type, tr.sq]],
-    text: `${lead(tr.j)} fängt ${ACC[tr.type]} auf ${sqName(tr.sq)}: ${tr.type === QUEEN ? "Sie" : "Er"} ist angegriffen und hat kein sicheres Feld mehr, ${tr.capSan} holt ${PRON(tr.type)}` });
+    text: `${subj(tr.j, "fängt")} ${ACC[tr.type]} auf ${sqName(tr.sq)}: ${tr.type === QUEEN ? "Sie" : "Er"} ist angegriffen und hat kein sicheres Feld mehr, ${tr.capSan} holt ${PRON(tr.type)}` });
   // Fesselung/Spieß durch einen eigenen Zug in den ersten beiden Zügen, die den gefallenen Stein betrifft
   for (const y of st) {
     if (y.i > 2 || y.side !== me) continue;
@@ -293,8 +295,8 @@ export function bestCause(b, pv, opts = {}) {
     if (!(fs === X || bs === X) || (fs === X ? ft : bt) !== P.type) continue;
     found.push({ j: y.i, kind: lt.kind, pieces: [[P.type, X]],
       text: lt.kind === "pin"
-        ? `${lead(y.i)} fesselt ${at(ft, fs)} an ${bt === KING ? "den König" : at(bt, bs)}${bt === KING ? ": Er darf nicht wegziehen" : ""}, und ${x.san} gewinnt ${ACC[P.type]}`
-        : `${lead(y.i)} greift ${at(ft, fs)} an, dahinter steht ${at(bt, bs)} (Spieß), und ${x.san} gewinnt ${ACC[P.type]}` });
+        ? `${subj(y.i, "fesselt")} ${at(ft, fs)} an ${bt === KING ? "den König" : at(bt, bs)}${bt === KING ? ": Er darf nicht wegziehen" : ""}, und ${x.san} gewinnt ${ACC[P.type]}`
+        : `${subj(y.i, "greift")} ${at(ft, fs)} an, dahinter steht ${at(bt, bs)} (Spieß), und ${x.san} gewinnt ${ACC[P.type]}` });
     break;
   }
   // Verteidiger zuerst geschlagen
@@ -303,12 +305,12 @@ export function bestCause(b, pv, opts = {}) {
     const gy = y.b.grid(), D = gy[y.m.to_square];
     if (!D || D.color === me || !attacksOn(gy, y.m.to_square).includes(X) || !gy[X] || gy[X].color === me) continue;
     found.push({ j: y.i, kind: "verteidiger", pieces: [[P.type, X]],
-      text: `${lead(y.i)} schlägt ${at(D.type, y.m.to_square)}, ${D.type === QUEEN ? "die" : "der"} ${at(P.type, X)} gedeckt hat, danach holt ${x.san} ${ACC[P.type]}` });
+      text: `${subj(y.i, "schlägt")} ${at(D.type, y.m.to_square)}, ${D.type === QUEEN ? "die" : "der"} ${at(P.type, X)} gedeckt hat, danach holt ${x.san} ${ACC[P.type]}` });
     break;
   }
   // ungedeckt / zu schwach gedeckt (der Stein hat nicht gerade selbst geschlagen)
   const justTook = first > 0 && st[first - 1].m.to_square === X && !!st[first - 1].b.grid()[X];
-  if (!justTook) {
+  if (!justTook && VAL[P.type] >= 3) {
     const atk = attackersOn(g, me, X), def = attackersOn(g, !me, X), cheap = atk.some(s2 => v(g[s2].type) < VAL[P.type]);
     if (atk.length > def.length || cheap) {
       const zahl = n => ["keinmal", "einmal", "zweimal", "dreimal", "viermal"][n] || `${n}-mal`;
