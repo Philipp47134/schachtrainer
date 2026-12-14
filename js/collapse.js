@@ -16,8 +16,21 @@ function reason(term, won) {
   return t || "?";
 }
 
-// g: Partie mit analysis (Objekt) und themes (Objekt)
-export function one_game(g) {
+// Brett-Merkmale der eigenen Zuege (Phase, Angriffszug). Haengen nur von den Zuegen ab und werden darum
+// am Partie-Datensatz gespeichert (backend.perGame), sonst muesste jeder Start alle Partien nachspielen.
+export const FEAT_VERSION = 1;
+export function boardFeatures(moves, me) {
+  const board = new Board(), phase_ = [], attack = [];
+  for (let i = 0; i < moves.length; i++) {
+    if (board.turn === !!me) { phase_.push(phase(board)); attack.push(is_aggressive(board, Move.from_uci(moves[i])) ? 1 : 0); }
+    board.push_uci(moves[i]);
+  }
+  return { v: FEAT_VERSION, n: moves.length, me: !!me, phase: phase_, attack };
+}
+export const featuresFit = (f, moves, me) => !!f && f.v === FEAT_VERSION && f.n === moves.length && f.me === !!me;
+
+// g: Partie mit analysis (Objekt) und themes (Objekt); feat: boardFeatures (optional, sonst hier berechnet)
+export function one_game(g, feat = null) {
   const a = g.analysis, moves = g.moves, pos = a.pos, info = a.moves;
   const me = !!g.me_white, sign = me ? 1 : -1;
   const w = pos.map(p => win(p.cp * sign));
@@ -25,16 +38,14 @@ export function one_game(g) {
   const cd = clockData(g.pgn, moves.length);
   const themes = {};
   if (g.themes) for (const e of g.themes.errors) themes[e.ply] = e.themes;
-  const board = new Board(), mine = [];
-  for (let i = 0; i < moves.length; i++) {
-    if (board.turn === me) {
-      const m = info[i];
-      mine.push({ ply: i + 1, before: w[i], after: w[i + 1], loss: m.loss, cls: m.cls, san: m.san, tag: m.tag || "",
-        themes: themes[i + 1] || [], phase: phase(board), attack: is_aggressive(board, Move.from_uci(moves[i])),
-        clock: cd.before && i < cd.before.length ? cd.before[i] : null,
-        spent: cd.spent && i < cd.spent.length ? cd.spent[i] : null, best: "best" in m });
-    }
-    board.push_uci(moves[i]);
+  const f = featuresFit(feat, moves, me) ? feat : boardFeatures(moves, me), mine = [];
+  // Weiss zieht in den geraden Halbzuegen (Partien beginnen in der Grundstellung)
+  for (let i = me ? 0 : 1, k = 0; i < moves.length; i += 2, k++) {
+    const m = info[i];
+    mine.push({ ply: i + 1, before: w[i], after: w[i + 1], loss: m.loss, cls: m.cls, san: m.san, tag: m.tag || "",
+      themes: themes[i + 1] || [], phase: f.phase[k], attack: !!f.attack[k],
+      clock: cd.before && i < cd.before.length ? cd.before[i] : null,
+      spent: cd.spent && i < cd.spent.length ? cd.spent[i] : null, best: "best" in m });
   }
   const peak = Math.max(...w);
   const out = { id: g.id, tc: g.time_class, t: g.end_time, res, base: cd.base, reason: reason(cd.term, res === 1),

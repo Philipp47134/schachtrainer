@@ -19,6 +19,11 @@ export class Move {
   eq(m) { return m && m.from_square === this.from_square && m.to_square === this.to_square && (m.promotion || null) === (this.promotion || null); }
 }
 const asMove = m => typeof m === "string" ? Move.from_uci(m) : m;
+// Leistung (Start am Handy): chess.js baut fuer move(), undo() und moves({verbose}) zu jedem Zug ein Objekt mit SAN und
+// zwei FEN-Texten und erzeugt dafuer alle legalen Zuege mehrfach. Hier werden die internen Zuege direkt benutzt
+// (gleiche Regeln, gleiche Ergebnisse), SAN nur bei Bedarf.
+const x88 = s => (7 - (s >> 3)) * 16 + (s & 7), fromX88 = x => (7 - (x >> 4)) * 8 + (x & 7);
+const fits = (x, m) => x.to === x88(m.to_square) && (!x.promotion || x.promotion === L[m.promotion]);
 
 const KN = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
 const KG = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -66,6 +71,15 @@ export class Board {
     this._g = null; this._legal = null;
   }
   static fromMoves(ucis) { const b = new Board(); for (const u of ucis) b.push_uci(u); return b; }
+  // SAN des zuletzt gezogenen Zuges: erst bei Bedarf (Zug kurz zuruecknehmen, SAN bilden, wieder ziehen)
+  get last_san() {
+    if (this._san === undefined) {
+      const c = this.c, mo = this._mo;
+      if (!mo) return (this._san = null);
+      c._undoMove(); this._san = c._moveToSan(mo, c._moves({ legal: true })); c._makeMove(mo);
+    }
+    return this._san;
+  }
   _dirty() { this._g = null; this._legal = null; }
   get turn() { return this.c.turn() === "w"; }
   get fullmove_number() { return this.c.moveNumber(); }
@@ -99,22 +113,29 @@ export class Board {
     m = asMove(m);
     if (m.null) { // Nullzug: Seite wechseln, en passant loeschen
       const f = this.fen().split(" "); f[1] = f[1] === "w" ? "b" : "w"; f[3] = "-";
-      this.c = new Chess(f.join(" "), { skipValidation: true }); this.root = this.c.fen(); this.move_stack = []; this._dirty();
+      this.c = new Chess(f.join(" "), { skipValidation: true }); this.root = this.c.fen(); this.move_stack = []; this._mo = null; this._san = undefined; this._dirty();
       return;
     }
-    const r = this.c.move({ from: sqName(m.from_square), to: sqName(m.to_square), promotion: m.promotion ? L[m.promotion] : undefined });
-    this.last_san = r ? r.san : null;
+    const c = this.c, mo = c._moves({ legal: true, square: sqName(m.from_square) }).find(x => fits(x, m));
+    if (!mo) throw new Error(`Invalid move: ${m.uci ? m.uci() : JSON.stringify(m)}`);
+    c._makeMove(mo); c._incPositionCount();
+    this._mo = mo; this._san = undefined;
     this.move_stack.push(m); this._dirty();
   }
   push_uci(u) { this.push(Move.from_uci(u)); }
   push_null() { this.push({ null: true }); }
-  pop() { this.c.undo(); this._dirty(); return this.move_stack.pop(); }
+  pop() { const c = this.c, h = c._hash; if (c._undoMove()) c._decPositionCount(h); this._mo = null; this._san = undefined; this._dirty(); return this.move_stack.pop(); }
   peek() { return this.move_stack[this.move_stack.length - 1]; }
   legal_moves() {
-    if (!this._legal) this._legal = this.c.moves({ verbose: true }).map(v => new Move(sqIdx(v.from), sqIdx(v.to), v.promotion ? T[v.promotion] : null));
+    if (!this._legal) this._legal = this.c._moves({ legal: true }).map(v => new Move(fromX88(v.from), fromX88(v.to), v.promotion ? T[v.promotion] : null));
     return this._legal;
   }
-  is_legal(m) { m = asMove(m); return this.legal_moves().some(x => x.eq(m)); }
+  is_legal(m) {
+    m = asMove(m);
+    if (!m || m.null) return false;
+    if (this._legal) return this._legal.some(x => x.eq(m));
+    return this.c._moves({ legal: true, square: sqName(m.from_square) }).some(x => fits(x, m) && (!!x.promotion === !!m.promotion));
+  }
   is_en_passant(m) { m = asMove(m); return this.piece_type_at(m.from_square) === PAWN && file(m.from_square) !== file(m.to_square) && !this.piece_at(m.to_square); }
   is_capture(m) { m = asMove(m); const t = this.piece_at(m.to_square); return (!!t && t.color !== this.turn) || this.is_en_passant(m); }
   is_castling(m) { m = asMove(m); return this.piece_type_at(m.from_square) === KING && Math.abs(file(m.from_square) - file(m.to_square)) > 1; }

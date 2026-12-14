@@ -81,6 +81,8 @@ async function run(viewport, name) {
   if (pz) { await pz.click(); await page.waitForFunction(() => view === "train" && puzzle, null, { timeout: 20000 }).catch(() => {}); ok(await page.evaluate(() => view === "train" && !!puzzle), `${name}: Üben öffnet die Aufgabe`); }
   // Partienliste zeigt den neuen Namen
   await page.click("#tab-games");
+  // Liste wird nach dem Klick erst geladen: warten statt sofort lesen (sonst je nach Tempo leer)
+  await page.waitForFunction(() => /Game|Defense|Opening|Gambit|Attack/.test(document.querySelector("#panel").textContent), null, { timeout: 15000 }).catch(() => {});
   const lst = await page.textContent("#panel");
   ok(/Game|Defense|Opening|Gambit|Attack/.test(lst), `${name}: Partienliste mit Eröffnungsnamen`);
   // I7: Lernkonto zaehlt Fehler je Eroeffnung, Heute hat den Punkt "Eroeffnung ueben"

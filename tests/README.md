@@ -143,3 +143,5 @@ node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json
 ```
 
 **Letzte offene Punkte (D3, D5, E6, A1):** `node tests/offen-unit.mjs` prüft Aufgaben-Details (Zug, Zeit, Tipp), Lektions-Durchgänge mit Fehlern je Schritt, den Schwerpunkt der Trainingspartie aus dem Lernkonto und den Abgleich zwischen zwei Geräten (nachgestellter Server; deckte auf, dass Lektionen, „Warum verloren?“-Gründe und Konvertieren-Fehler vorher nie hochgeladen wurden). Browser: `node tests/offen-browser.mjs [import_analysis*.json] [--shots Ordner]`.
+
+**Startzeit (N4):** `T=6 node tests/werkzeuge/start-messen.mjs` misst den Start mit 1.466 Partien (Handy per CPU-Drosselung). `node tests/pc-unit.mjs` prüft, dass js/pc.js genau wie chess.js zieht (SAN, FEN, legale Züge, Zurücknehmen).

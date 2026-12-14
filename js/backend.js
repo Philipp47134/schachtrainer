@@ -110,7 +110,19 @@ export class Backend {
     const e = g.eroe;
     if (e && e.v === eroeffnung.VERSION && e.dv === eroeffnung.datenVersion()) return e;
     try { g.eroe = eroeffnung.erkenne(g.moves); } catch (err) { console.error("Eröffnung", g.id, err); g.eroe = null; }
+    this.saveSoon(g);   // speichern, sonst wird jede Partie bei jedem Start neu erkannt
+    if (this._cache) delete this._cache.games;   // Partienliste zeigt den Eroeffnungsnamen
     return g.eroe;
+  }
+  // Partien, an denen nur Zwischenergebnisse (Eroeffnung) neu berechnet wurden, gesammelt lokal speichern
+  saveSoon(g) {
+    if (!g || !g.id || !this.store || this.store.get("games", g.id) !== g) return;   // nur echte Datensaetze, keine Kopien
+    (this._dirtyGames ||= new Map()).set(g.id, g);
+    if (this._dirtyTimer) return;
+    this._dirtyTimer = setTimeout(() => {
+      const rows = [...this._dirtyGames]; this._dirtyGames.clear(); this._dirtyTimer = null;
+      if (rows.length) this.store.putMany("games", rows);
+    }, 500);
   }
   fillOpenings() {
     const ok = g => g.eroe && g.eroe.v === eroeffnung.VERSION && g.eroe.dv === eroeffnung.datenVersion();
@@ -557,7 +569,13 @@ export class Backend {
     let e = this._per.get(g.id);
     if (!e || e.a !== a) { e = { a }; this._per.set(g.id, e); }
     if (!(kind in e)) {
-      try { e[kind] = kind === "tac" ? tactics.game_events(g.moves, a) : collapse.one_game({ ...g, analysis: a }); }
+      try {
+        if (kind === "tac") e[kind] = tactics.game_events(g.moves, a);
+        else {
+          if (!collapse.featuresFit(g.colf, g.moves, g.me_white)) { g.colf = collapse.boardFeatures(g.moves, g.me_white); this.saveSoon(g); }
+          e[kind] = collapse.one_game({ ...g, analysis: a }, g.colf);
+        }
+      }
       catch (err) { console.error(err); e[kind] = null; }
     }
     return e[kind];
@@ -1005,7 +1023,7 @@ export class Backend {
     const src = this.store.get("games", gid);
     if (!src) return null;
     const g = { ...src, analysis: this.fresh(src, this.analysisOf(gid)) };
-    delete g.pgn; delete g.themes; delete g.eroe;
+    delete g.pgn; delete g.themes; delete g.eroe; delete g.colf;
     try { g.eroeffnung = this.openingBrief(src); } catch (e) { console.error("Eröffnung", gid, e); }
     if (g.eroeffnung && g.eroeffnung.name) g.opening = g.eroeffnung.name;
     const b = new Board();
