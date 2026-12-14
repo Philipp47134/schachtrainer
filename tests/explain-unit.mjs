@@ -265,5 +265,28 @@ for (const ph of ["open", "mid"])
   t("Gewinn bleibt: Tipp", /einfachsten sicheren Weg/.test(r4.tip || ""), r4.tip);
 }
 
+// ---------- 80-%-Plan, Schritt 1: Mechanismus zuerst (Faelle aus tests/pruefung-100*.json, mit Nachanalyse) ----------
+{
+  const A = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "pruefung-100.json"), "utf8"));
+  const B = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "pruefung-100b.json"), "utf8"));
+  const run = (S, n) => { const g = S[n - 1]; return explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, g.deep); };
+  const a53 = run(A, 53);
+  t("S1: Deckung aufgegeben trotz langer Variante (Kh2, Springer f3)", a53.tag === "Deckung aufgegeben" && /König auf g2 hat den Springer auf f3 gedeckt/.test(a53.why), a53.tag + " " + a53.why);
+  const a57 = run(A, 57);
+  t("S1: direkter Verlust vor indirekter Fesselung (Dh3, Turm b3)", a57.tag === "Deckung aufgegeben" && /Turm auf b3/.test(a57.why), a57.tag);
+  const a88 = run(A, 88);
+  t("S1: Mechanismus Bauerngabel genannt (f4)", /Gabel/.test(a88.why) && /Dame auf g3/.test(a88.why), a88.tag + " " + a88.why);
+  const a86 = run(A, 86);
+  t("S1: Fesselung bei zweizügiger Drohung genannt", /fesselt die Dame/.test(a86.why), a86.why);
+  const a79 = run(A, 79);
+  t("S1: gleicher Abtausch ist keine ungedeckte Figur (Lxf3)", !["Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt"].includes(a79.tag), a79.tag);
+  const a21 = run(A, 21);
+  t("S1: Schlagzug mit Verlust bleibt Schlechter Tausch (Dxf7)", a21.tag === "Schlechter Tausch", a21.tag);
+  const b5 = run(B, 5);
+  t("S1: Deckung aufgegeben im zweiten Gegenzug (c5, d6 fällt)", b5.tag === "Deckung aufgegeben" && /erst Sb5/.test(b5.why) && /Lxd6/.test(b5.why), b5.tag + " " + b5.why);
+  const b20 = run(B, 20);
+  t("S1: Drohung bestand schon vorher bleibt Hauptursache (Sf3, Läufer c1)", b20.tag === "Drohung übersehen", b20.tag);
+}
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

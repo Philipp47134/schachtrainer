@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 16;  // 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 17;  // 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -561,6 +561,10 @@ function klarer(b, m, p, q, own, r) {
   }
   return r;
 }
+// Befunde mit klarem Mechanismus (Schritt 1): nur diese ersetzen eine allgemeine Erklaerung der langen Pruefung
+const MECH_TAGS = new Set(["Deckung aufgegeben", "Figur ungedeckt", "Figur hängen gelassen", "Figur eingestellt", "Gefesselter Verteidiger", "Gabel zugelassen",
+  "Fesselung zugelassen", "Damenfesselung zugelassen", "Spieß zugelassen", "Abzug zugelassen", "Figur gefangen", "Schlechter Tausch",
+  "Gabel übersehen", "Freies Material übersehen", "Fesselung übersehen", "Spieß übersehen", "Abzug übersehen", "Damenfesselung übersehen"]);
 function explainDeep(b, m, p, q, cls, own, deep) {
   if (!deep || !deep.p || !deep.q) return explainCore(b, m, p, q, cls, own, null);
   // Nachanalyse: lange Varianten, Materialbilanz bis zur letzten ruhigen Stellung (hoechstens BILANZ_PLIES).
@@ -576,6 +580,10 @@ function explainDeep(b, m, p, q, cls, own, deep) {
   const r0 = explainCore(b, m, p, q, cls, own, null);
   // Art der Ursache: Endspiel-Befunde (Phase F) tragen ihre Art selbst (Material verloren/verpasst oder Stellung)
   const K = x => x.tag === FALLBACK_TAG ? "pos" : (x.kind && x.kind !== "none" ? x.kind : kindOf(x.tag));
+  // Schritt 1 (80-%-Plan): Findet die kurze Pruefung einen konkreten Mechanismus (Deckung aufgegeben, Gabel, ungedeckte Figur ...)
+  // und die lange nur eine allgemeine Materialbilanz oder einen Stellungstext, ist die kurze Erklaerung die verstaendlichere.
+  const spec = x => x && x.tag !== FALLBACK_TAG && !x.generic && x.proof !== false && x.sure !== false && !x.alt && (K(x) === "lost" || K(x) === "won");
+  if (!spec(r) && spec(r0) && MECH_TAGS.has(r0.tag) && (K(r) === K(r0) || K(r) === "pos")) return r0;
   if (r.sure !== false && r.tag !== FALLBACK_TAG && K(r0) !== K(r)) {
     r.sure = false;
     r.why = `${r.why.replace(/\.?$/, ".")} Unsicher: Eine zweite, kürzere Prüfung kommt zu einem anderen Ergebnis${kindOf(r0.tag) === "pos" || r0.tag === FALLBACK_TAG ? "" : ` (dort: ${r0.tag})`}`;
@@ -699,6 +707,11 @@ function collect(b, m, p, q, cls, own, deep) {
   const Lp = ledger(b, [m.uci(), ...(q.pv || [])]);
   const story = Lp.sum === dPlayed ? ledgerText(Lp, V) : "";
   const NL = netOf(Lp), EVL = pcs => proofOf(pcs, NL.lost);
+  // Schritt 1 (80-%-Plan): direkter Mechanismus = der Gegner schlaegt den genannten Stein sofort mit der Engine-Antwort.
+  // Beleg auch dann, wenn die lange Variante spaeter gleichartige Steine tauscht (netOf hebt sie sonst auf), solange
+  // insgesamt wirklich Material verloren geht. direct: hat Vorrang vor indirekten Erklaerungen (befund.js better()).
+  const tausch = b.is_capture(m) && replyOk && reply.to_square === m.to_square && VAL[b.piece_type_at(m.to_square) || PAWN] >= VAL[pt];
+  const EVD = pcs => { const e = EVL(pcs); return e.proof ? { ...e, direct: true } : !tausch && Lp.sum <= -Math.min(2, VAL[pcs[0][0]]) ? { ...e, proof: true, mat: VAL[pcs[0][0]], ply: 1, direct: true } : e; };
   // Widerlegung so lang zeigen, dass alle genannten Schlagzuege drin sind
   const refLong = replyOk ? line_de(after, q.pv, 7) : "";
   const RL = (tag, why, o = {}) => altSafe
@@ -767,7 +780,7 @@ function collect(b, m, p, q, cls, own, deep) {
     const old = thrBefore.find(x => x.sq !== m.from_square && after.piece_at(x.sq) && after.piece_at(x.sq).color === me && reply.to_square === x.sq);
     if (old && lg >= 2 && !b.is_capture(m)) {
       Object.assign(ctx, { piece: pcN(old.type, old.sq), pieceAcc: at(old.type, old.sq), sq: sqName(old.sq) });
-      ev(EVL([[old.type, old.sq]]));
+      ev(EVD([[old.type, old.sq]]));
       RL("Drohung übersehen", pick([`${Opp} drohte schon vorher, ${at(old.type, old.sq)} zu schlagen. ${san} ändert daran nichts.`,
         `${Cap(pcN(old.type, old.sq))} war schon angegriffen. ${san} rettet ${old.type === QUEEN ? "sie" : "ihn"} nicht, und ${rSan} schlägt zu.`], key) + (story ? " " + story : ""));
     }
@@ -789,7 +802,7 @@ function collect(b, m, p, q, cls, own, deep) {
     if (b.is_capture(m) && after.is_capture(reply) && reply.to_square === m.to_square && gainG(g0, m) < 0 && diff >= 2) {
       const gave = pt, got = b.piece_type_at(m.to_square) || PAWN;
       Object.assign(ctx, { piece: pcN(gave, m.to_square), pieceAcc: at(gave, m.to_square) });
-      ev(EVL([[gave, m.to_square]]));
+      ev({ ...EVL([[gave, m.to_square]]), direct: true });
       RL("Schlechter Tausch", pick([`${san} gibt ${ACC[gave]} für ${ACC[got]}: ${rSan} schlägt zurück.`,
         `Das Feld ${sqName(m.to_square)} ist gedeckt. Nach ${san} ${rSan} ist ${nomL(gave)} weg, geholt wurde nur ${nomL(got)}.`], key) + (story ? " " + story : ""));
     }
@@ -799,11 +812,11 @@ function collect(b, m, p, q, cls, own, deep) {
       const pin = pinnedDefender(gAfter(g1, reply), me, sq);
       if (pin && attackersOn(g1, me, sq).length) {
         ctx.pinned = pcN(pin.type, pin.sq);
-        ev(EVL([[capT, sq]]));
+        ev(EVD([[capT, sq]]));
         RL("Gefesselter Verteidiger", `${Cap(pcN(capT, sq))} scheint gedeckt, aber ${pcN(pin.type, pin.sq)} ist an den König gefesselt und darf nach ${rSan} nicht zurückschlagen.` + (story ? " " + story : ""));
       }
       const loose = after.attackers(me, sq).length === 0;
-      if (moved) ev(EVL([[capT, sq]])), RL(loose ? "Figur ungedeckt" : "Figur hängen gelassen", loose
+      if (moved) ev(EVD([[capT, sq]])), RL(loose ? "Figur ungedeckt" : "Figur hängen gelassen", loose
         ? pick([`${Cap(pcN(capT, sq))} steht nach ${san} ungedeckt. ${rSan} schlägt ${capT === QUEEN ? "sie" : "ihn"} einfach.`,
             `Auf ${sqName(sq)} hat ${nomL(capT)} keinen Schutz: ${rSan} nimmt ${capT === QUEEN ? "sie" : "ihn"} kostenlos.`], key)
         : pick([`${Cap(pcN(capT, sq))} ist öfter angegriffen als gedeckt und geht mit ${rSan} verloren.`,
@@ -811,17 +824,39 @@ function collect(b, m, p, q, cls, own, deep) {
       // eigener Zug hat eine Deckung weggenommen?
       const defBefore = b.attackers(me, sq), defAfter = after.attackers(me, sq);
       if (defBefore.includes(m.from_square) && !defAfter.includes(m.to_square))
-        ev(EVL([[capT, sq]])), RL("Deckung aufgegeben", pick([`${Cap(pcN(pt, m.from_square))} hat ${at(capT, sq)} gedeckt. Nach ${san} fehlt diese Deckung und ${rSan} schlägt zu.`,
-          `Mit ${san} zieht ${nomL(pt)} weg und lässt ${at(capT, sq)} ohne Schutz zurück. ${rSan} nutzt das sofort.`], key) + (story ? " " + story : ""));
-      ev(EVL([[capT, sq]]));
+        ev(EVD([[capT, sq]])), RL("Deckung aufgegeben", pick([`${Cap(pcN(pt, m.from_square))} hat ${at(capT, sq)} gedeckt, nach ${san} fehlt diese Deckung und ${rSan} schlägt zu.`,
+          `Mit ${san} zieht ${nomL(pt)} weg und lässt ${at(capT, sq)} ohne Schutz zurück, ${rSan} nutzt das sofort.`], key) + (story ? " " + story : ""));
+      ev(EVD([[capT, sq]]));
       RL("Figur eingestellt", `${Cap(pcN(capT, sq))} geht verloren: ${rSan}.` + (story ? " " + story : ""));
+    }
+    // Schritt 1: Deckung aufgegeben auch fuer Bauern (sofort geschlagen) und wenn der Stein erst im zweiten Gegenzug faellt
+    // (der Gegner spielt erst einen Zug mit Tempo, dann schlaegt er den Stein, den der gezogene Stein gedeckt hatte).
+    const deckWeg = sq0 => b.attackers(me, sq0).includes(m.from_square) && !after.attackers(me, sq0).includes(m.to_square) && sq0 !== m.from_square;
+    if (capT === PAWN && gainG(g1, reply) >= 1 && diff >= 1 && deckWeg(reply.to_square)) {
+      const sq = reply.to_square;
+      Object.assign(ctx, { piece: pcN(PAWN, sq), pieceAcc: at(PAWN, sq), sq: sqName(sq) });
+      ev(EVD([[PAWN, sq]]));
+      RL("Deckung aufgegeben", `${Cap(pcN(pt, m.from_square))} hat ${at(PAWN, sq)} gedeckt, nach ${san} fehlt diese Deckung und ${rSan} schlägt zu.` + (story ? " " + story : ""));
+    }
+    if (!capT && q.pv && q.pv.length >= 3) {
+      const c = after.copy(false), u1 = Move.from_uci(q.pv[1]), u2 = Move.from_uci(q.pv[2]);
+      if (tryPush(c, reply) && c.is_legal(u1) && !c.is_capture(u1)) {
+        const sanMine = san_de(c, u1); c.push(u1);
+        const t2 = c.is_legal(u2) && c.is_capture(u2) ? (c.piece_type_at(u2.to_square) || PAWN) : null, sq = u2.to_square;
+        if (t2 && t2 !== KING && b.piece_type_at(sq) === t2 && b.color_at(sq) === me && deckWeg(sq) && gainG(c.grid(), u2) >= 1 && diff >= 1) {
+          Object.assign(ctx, { piece: pcN(t2, sq), pieceAcc: at(t2, sq), sq: sqName(sq) });
+          ev(EVL([[t2, sq]]));
+          RL("Deckung aufgegeben", `${Cap(pcN(pt, m.from_square))} hat ${at(t2, sq)} gedeckt, nach ${san} fehlt diese Deckung: ${Opp} spielt erst ${rSan}, und nach ${sanMine} schlägt ${opp} mit ${san_de(c, u2)} zu.` + (story ? " " + story : ""),
+            { refute: line_de(after, q.pv, 7) });
+        }
+      }
     }
     const fk = forkG(g1, reply);
     if (fk.length >= 2 && lg >= 2) {
       const n2 = gAfter(g1, reply), tg = attacksOn(n2, reply.to_square).filter(x => n2[x] && n2[x].color === me && fk.includes(n2[x].type));
       ctx.sq = sqName(reply.to_square);
       const nm = NAME[after.piece_type_at(reply.from_square)];
-      ev(EVL(tg.map(x => [n2[x].type, x])));
+      ev({ ...EVL(tg.map(x => [n2[x].type, x])), direct: true });
       RL("Gabel zugelassen", pick([`${rSan} ist eine Gabel: ${nm === "Dame" ? "Die" : "Der"} ${nm} auf ${sqName(reply.to_square)} greift ${list(tg.map(x => at(n2[x].type, x)))} gleichzeitig an.`,
         `Nach ${san} hat ${opp} die Gabel ${rSan}. Angegriffen sind ${list(tg.map(x => pcN(n2[x].type, x)))}, beide kann man nicht retten.`], key) + (story ? " " + story : ""));
     }
