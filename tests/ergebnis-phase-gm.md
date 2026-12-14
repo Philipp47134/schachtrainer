@@ -7,7 +7,7 @@ Auftrag: „alle fortgeschrittenen Faktoren, auf die ein Großmeister immer scha
 Ein Befund erscheint nur, wenn beide Engine-Varianten (Partiezug + Widerlegung, bester Zug + Fortsetzung) am Ende
 gleiches Material haben, das Merkmal am Ende der Widerlegung und 2 Halbzüge davor besteht, in der besten Variante nicht,
 vorher nicht. Neu: Die GM-Faktoren gelten auch für **Ungenauigkeiten** (dort nur sie, nicht die alten Phase-H-Befunde),
-nur bei Bewertung vorher höchstens ±3, nie bei Patzern. EXPLAIN_VERSION 14 (alte Analysen werden beim Start neu erklärt).
+nur bei Bewertung vorher höchstens ±3, nie bei Patzern. EXPLAIN_VERSION 15 (alte Analysen werden beim Start neu erklärt).
 
 ## Eingebaut (js/strategie.js, Gruppe 4.5)
 | Faktor | Tag | Zusatzbeleg | Treffer in 3.555 echten Zügen (Ungenauigkeit+Fehler) | Handprüfung |
@@ -30,7 +30,13 @@ Werkzeug: `node tests/werkzeuge/gm-kandidaten.mjs` (SHOW=… zeigt die Fälle).
 - Lange Diagonale, Löcher ohne Figur: schon in Phase H zu unsicher.
 
 ## Tests
-- `node tests/strategie-unit.mjs`: 94 (neu 27: Merkmale an Lehrbuchstellungen, echte Engine-Daten `tests/gm-faelle.json`, Gegenproben Patzer und +4,7).
-- `node tests/explain-unit.mjs` 912, gut-unit 14, bereiche-unit 88, endgame-unit 59, lektionen-unit 425, eroeffnung-unit 58: alle ok.
+- `node tests/strategie-unit.mjs`: 95 (neu 28: Merkmale an Lehrbuchstellungen, echte Engine-Daten `tests/gm-faelle.json`, Gegenproben Patzer und +4,7).
+- `node tests/explain-unit.mjs` 918, gut-unit 14, bereiche-unit 88, endgame-unit 59, lektionen-unit 425, eroeffnung-unit 58: alle ok.
 - Gold/Kontrolle gegen B5b: 0 besser, 0 schlechter (dort nur Fehler/Patzer; 2 Erklärungen zeigen neue Befunde).
 - Browser: `node tests/gm-browser.mjs [import_analysis*.json] [--shots Ordner]` (PC + Handy, 366 Partien): alte Erklärung wird ersetzt, jede neue Art erscheint in der Partieanalyse, keine Konsolenfehler.
+
+## Zusammenführung mit PR #53
+PR #53 (anderer Thread, gleicher Auftrag) hat parallel eine einfache Tauschregel „Läuferpaar abgegeben“ (Gruppe 5: Läufer schlägt Springer,
+Rückschlag ist die Engine-Antwort) und die Sperre „kein Entwicklung vernachlässigt bei Schlagzügen“ gebracht. Beides bleibt.
+Der belegte GM-Befund (Gruppe 4.5) hat Vorrang; die einfache Regel greift nur, wenn er nicht greift (z. B. bei Patzern).
+Den Damentausch in der Variante nennt jetzt auch der GM-Befund. EXPLAIN_VERSION 15. Echte Züge: „Läuferpaar abgegeben“ 48× als Hauptursache (beide Regeln).
