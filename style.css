@@ -67,7 +67,8 @@ main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28p
 .mistake { background: #cf7426; } .miss { background: #d9584c; } .blunder { background: #c22f2a; }
 
 #panel { background: var(--panel); border-radius: 8px; padding: 18px; min-height: 420px; max-height: calc(100vh - 92px); overflow-y: auto; scrollbar-gutter: stable; }
-.filters { display: flex; gap: 8px; margin-bottom: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.filters select { flex: 1 1 140px; min-width: 0; }
 .row { display: grid; grid-template-columns: 10px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 9px 4px; }
 .row:hover { background: var(--raised); }
 .row i { width: 10px; height: 10px; border-radius: 50%; background: #7d8a93; }
@@ -313,3 +314,6 @@ table.otab th { white-space: normal; font-size: 12px; }
 .listhead h2 { margin-bottom: 12px; }
 .syncform textarea, .syncform select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .syncform textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13px; resize: vertical; width: 100%; box-sizing: border-box; }
+/* PGN-Datei wird ins Fenster gezogen */
+body.dropping::after { content: "PGN-Datei hier loslassen zum Importieren"; position: fixed; inset: 12px; z-index: 50; display: flex; align-items: center; justify-content: center;
+  border: 3px dashed var(--accent, #c9a227); border-radius: 12px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 1.2em; pointer-events: none; }

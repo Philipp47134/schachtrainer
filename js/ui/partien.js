@@ -4,7 +4,7 @@
 // Ladereihenfolge steht in js/main.js (UI_FILES).
 // ---------- Zustand ----------
 let view = "games", games = [], levels = [], review = null, ply = 0, showBest = false;
-let filter = { tc: "", res: "" }, shown = 60;
+let filter = { tc: "", res: "", src: "" }, shown = 60;
 let play = null, setup = { level: 800, color: "w", time: "", trainer: true };
 // Versteckte Fehler: etwa jede n-te Partie baut der Bot einmal einen Fehler mit Taktik-Haken ein (0 = aus)
 const HIDDEN = [[0, "Aus"], [8, "Selten"], [6, "Ab und zu"], [4, "Öfter"]];
@@ -101,14 +101,18 @@ function setView(v) {
 
 // ---------- Partienliste ----------
 const SRC_NAME = { lichess: "Lichess", pgn: "PGN" };
+// Quelle: importierte Partien liegen nach Datum zwischen den chess.com-Partien und waren sonst kaum zu finden
+const SRC_FILTER = { "chess.com": g => g.source === "chess.com", imp: g => g.source === "lichess" || g.source === "pgn", bot: g => g.source === "bot" };
 async function loadGames() { games = await api("games"); if (view === "games") listPanel(); }
 function listPanel() {
-  const f = games.filter(g => (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res));
+  const f = games.filter(g => (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res) && (!SRC_FILTER[filter.src] || SRC_FILTER[filter.src](g)));
+  const nImp = games.filter(SRC_FILTER.imp).length;
   const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   const top = $("#panel").scrollTop;
   $("#panel").innerHTML = `<div class="listhead"><h2>${f.length} Partien</h2><button type="button" id="imp-open" class="quiet">Importieren / PGN</button></div>
     <div class="filters"><select id="f-tc" aria-label="Spielart">${opt("", "Alle Spielarten", filter.tc)}${Object.entries(TC).map(([k, t]) => opt(k, t, filter.tc)).join("")}</select>
-    <select id="f-res" aria-label="Ergebnis">${opt("", "Alle Ergebnisse", filter.res)}${opt("win", "Gewonnen", filter.res)}${opt("loss", "Verloren", filter.res)}${opt("draw", "Remis", filter.res)}</select></div>
+    <select id="f-res" aria-label="Ergebnis">${opt("", "Alle Ergebnisse", filter.res)}${opt("win", "Gewonnen", filter.res)}${opt("loss", "Verloren", filter.res)}${opt("draw", "Remis", filter.res)}</select>
+    <select id="f-src" aria-label="Quelle">${opt("", "Alle Quellen", filter.src)}${opt("chess.com", "chess.com", filter.src)}${opt("imp", `Lichess / PGN (${nImp})`, filter.src)}${opt("bot", "Gegen den Bot", filter.src)}</select></div>
     ${f.slice(0, shown).map(g => {
       const [opp, elo, acc] = g.me_white ? [g.black, g.black_elo, g.aw] : [g.white, g.white_elo, g.ab];
       const o = outcomeOf(g), d = new Date(g.end_time * 1000);
@@ -121,6 +125,7 @@ function listPanel() {
   $("#panel").scrollTop = top;
   $("#f-tc").onchange = e => { filter.tc = e.target.value; shown = 60; listPanel(); };
   $("#f-res").onchange = e => { filter.res = e.target.value; shown = 60; listPanel(); };
+  $("#f-src").onchange = e => { filter.src = e.target.value; shown = 60; listPanel(); };
   $("#imp-open").onclick = () => setView("import");
   if ($("#more")) $("#more").onclick = () => { shown += 100; listPanel(); };
   document.querySelectorAll(".row").forEach(b => b.onclick = () => openGame(b.dataset.id));
