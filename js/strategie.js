@@ -184,6 +184,73 @@ export function passive(g, c) {
   return out;
 }
 
+// ---------- 8. Grossmeister-Faktoren (Phase GM) ----------
+// Laeuferpaar: Der Gegner hat zwei Laeufer auf verschiedenen Farben, c nicht mehr.
+const pairOf = (g, c) => { const b = ofType(g, c, BISHOP); return b.length >= 2 && new Set(b.map(lightSq)).size === 2; };
+export function bishopPair(g, c) {
+  return pairOf(g, !c) && !pairOf(g, c) ? [{ key: "lp", sqs: ofType(g, !c, BISHOP) }] : [];
+}
+// Mittelspiel: beide Seiten haben noch mindestens drei Figuren (ohne Bauern und Koenig)
+const midgame = g => ofType(g, true, KNIGHT, BISHOP, ROOK, QUEEN).length >= 3 && ofType(g, false, KNIGHT, BISHOP, ROOK, QUEEN).length >= 3;
+// Freibauer des Gegners im Mittelspiel: kein Bauer von c auf derselben oder einer Nachbarlinie vor ihm, ab seiner 4. Reihe,
+// und entweder von einem Bauern gedeckt oder schon in der Haelfte von c (ab seiner 5. Reihe). Schluessel = Linie (der Bauer zieht weiter).
+export function passers(g, c) {
+  if (!midgame(g)) return [];
+  const out = [], pa = pawnAttacks(g, !c), mine = ofType(g, c, PAWN);
+  const seen = new Set();
+  for (const s of ofType(g, !c, PAWN).sort((a, b) => rr(b, !c) - rr(a, !c))) {
+    const f = file(s), r = rr(s, !c);
+    if (seen.has(f) || r < 3) continue;
+    seen.add(f);
+    if (mine.some(q => Math.abs(file(q) - f) <= 1 && rr(q, !c) > r)) continue;
+    const prot = pa.has(s);
+    if (prot || r >= 4) out.push({ key: `fp:${f}`, sq: s, file: f, prot });
+  }
+  return out;
+}
+// Entwicklung: Leichtfiguren nicht mehr auf dem Ausgangsfeld + Rochade (Koenig auf der Grundreihe auf b/c/g-h-Seite)
+const HOMEF = { [KNIGHT]: [1, 6], [BISHOP]: [2, 5] };
+export function devScore(g, c) {
+  let n = 0;
+  const home = [];
+  for (const t of [KNIGHT, BISHOP]) for (const f of HOMEF[t]) {
+    const s = square(f, c ? 0 : 7);
+    if (g[s] && g[s].type === t && g[s].color === c) home.push(s); else n++;
+  }
+  const k = ofType(g, c, KING)[0], castled = k !== undefined && rr(k, c) === 0 && (file(k) >= 6 || file(k) <= 2);
+  return { n: n + (castled ? 1 : 0), home, castled };
+}
+// Entwicklungsrueckstand (nur Eroeffnung, beide Damen noch da): Gegner ist mindestens zwei Entwicklungsschritte voraus
+export function devLag(g, c) {
+  if (!ofType(g, c, QUEEN).length || !ofType(g, !c, QUEEN).length) return [];
+  const a = devScore(g, c), b = devScore(g, !c);
+  return b.n - a.n >= 2 ? [{ key: "ev", mine: a, theirs: b }] : [];
+}
+// Raumnachteil (Mittelspiel mit Damen): mindestens zwei gegnerische Bauern auf c-f stehen in der Haelfte von c (ab ihrer 5. Reihe),
+// kein eigener Bauer auf c-f ist so weit. sqs: Felder in der Haelfte von c, die diese Bauern angreifen.
+export function space(g, c) {
+  if (!ofType(g, c, QUEEN).length || !ofType(g, !c, QUEEN).length || !midgame(g)) return [];
+  const op = ofType(g, !c, PAWN).filter(s => file(s) >= 2 && file(s) <= 5 && rr(s, !c) >= 4);
+  const mp = ofType(g, c, PAWN).filter(s => file(s) >= 2 && file(s) <= 5 && rr(s, c) >= 4);
+  if (op.length < 2 || mp.length) return [];
+  const ctl = [...new Set(op.flatMap(s => attacksOn(g, s)))].filter(t => rr(t, c) <= 3 && !isP(g, t, !c)).sort((a, b) => a - b);
+  return [{ key: "rm", sqs: op.sort((a, b) => file(a) - file(b)), ctl }];
+}
+// Tausch Laeufer gegen Springer in der Variante: Wurde ein Laeufer von c gegen einen Springer des Gegners getauscht?
+// -> { how, sq } | null. how: "own" (der Partiezug schlaegt mit dem Laeufer einen Springer), "mine" (spaeter in der Variante
+// schlaegt ein Laeufer von c einen Springer), "nxb" (ein gegnerischer Springer schlaegt einen Laeufer von c), "net" (sonst, nur in der Bilanz)
+function bishopForKnight(t, n, c) {
+  let lostB = null, lostN = false, how = null, sq = null;
+  for (let i = 0; i < n; i++) {
+    const g = t.grids[i], m = t.moves[i], p = g[m.from_square], v = g[m.to_square];
+    if (!v) continue;
+    if (p.color !== c && v.type === BISHOP) { if (lostB === null) lostB = m.to_square; if (!how && p.type === KNIGHT) { how = "nxb"; sq = m.to_square; } }
+    if (p.color === c && v.type === KNIGHT) { lostN = true; if (!how && p.type === BISHOP) { how = i === 0 ? "own" : "mine"; sq = m.to_square; } }
+  }
+  if (lostB === null || !lostN) return null;
+  return how ? { how, sq } : { how: "net", sq: lostB };
+}
+
 // ---------- Varianten ----------
 // Variante Zug fuer Zug auf dem Raster; verfolgt, wo die Steine der Ausgangsstellung stehen (Herkunftsfeld -> Feld).
 export function track(g0, ucis, max = 12) {
@@ -222,8 +289,14 @@ export function quietEnd(t) {
 
 // ---------- Beleg-Regel ----------
 // Merkmale einer Stellung aus Sicht von c (alles, was fuer c schlecht ist), als Map key -> Eintrag
-function features(g, c) {
+function features(g, c, o = {}) {
   const F = new Map(), add = (area, x) => F.set(x.key, { area, ...x });
+  // Phase GM: Laeuferpaar, Freibauer, Entwicklung (nur Eroeffnung), Raum
+  for (const x of bishopPair(g, c)) add("paar", x);
+  for (const x of passers(g, c)) add("frei", x);
+  if (o.open) for (const x of devLag(g, c)) add("entw", x);
+  for (const x of space(g, c)) add("raum", x);
+  if (o.onlyGM) return F;
   for (const x of pawnWeaknesses(g, c)) add("bauern", x);
   for (const x of outposts(g, c)) add("feld", x);
   for (const x of badBishops(g, c)) add("laeufer", x);
@@ -234,7 +307,8 @@ function features(g, c) {
   return F;
 }
 // Rang der Bereiche (wichtigster zuerst): Koenig vor Vorposten vor Linien vor Laeufer vor Bauern vor Zentrum vor Aktivitaet
-const AREA_RANK = { koenig: 0, feld: 1, linie: 2, laeufer: 3, bauern: 4, zentrum: 5, aktiv: 6 };
+const AREA_RANK = { koenig: 0, feld: 1, linie: 2, paar: 2.5, laeufer: 3, frei: 3.5, bauern: 4, entw: 4.5, zentrum: 5, raum: 5.5, aktiv: 6 };
+export const GM_AREAS = new Set(["paar", "frei", "entw", "raum"]);
 
 // b0: Raster vor dem Partiezug, me: Farbe des Ziehenden, lineA: [Partiezug, ...Widerlegung], lineB: beste Variante (uci)
 // -> [{ area, key, ...Daten, endA, plyA, lineA (Zuege bis Ende) }] nach Wichtigkeit sortiert; leer, wenn kein Beleg
@@ -247,10 +321,17 @@ export function strategicFindings(g0, me, lineA, lineB, opts = {}) {
   const eA = tA.grids[nA], eB = tB.grids[nB], pA = tA.grids[nA - 2];
   // 1. Gleiches Material am Ende beider Varianten
   if (materialG(eA, me) !== materialG(eB, me)) return [];
-  const fA = features(eA, me), fA2 = features(pA, me), fB = features(eB, me), f0 = features(g0, me);
+  const fo = { open: !!opts.open, onlyGM: !!opts.onlyGM };
+  const fA = features(eA, me, fo), fA2 = features(pA, me, fo), fB = features(eB, me, fo), f0 = features(g0, me, fo);
   const out = [];
   for (const [k, x] of fA) {
     if (!fA2.has(k) || fB.has(k) || f0.has(k)) continue;        // 2. dauerhaft, 3. bester Zug vermeidet es, 4. neu
+    // Laeuferpaar: nur wenn in der Widerlegung wirklich ein eigener Laeufer gegen einen Springer getauscht wird
+    if (x.area === "paar") {
+      const tr = bishopForKnight(tA, nA, me);
+      if (!tr) continue;
+      x.trade = tr;
+    }
     // 5. Der Gegner nutzt die Schwaeche am Ende der Variante
     if (x.area === "bauern") {
       const pr = pressure(eA, x.sq, me);
@@ -270,6 +351,7 @@ export function strategicFindings(g0, me, lineA, lineB, opts = {}) {
     }
     out.push({ ...x, endA: eA, plyA: nA });
   }
+  if (opts.onlyGM) return out.sort((a, b) => AREA_RANK[a.area] - AREA_RANK[b.area]);
   // 7. Figurenaktivitaet: dieselbe Figur (Herkunftsfeld) ist am Ende der Widerlegung passiv, in der besten Variante aktiv (>= 4 sichere Felder)
   const pasA = new Set(passive(eA, me).map(x => x.sq)), pasA2 = new Set(passive(pA, me).map(x => x.sq));
   const whereA2 = track(g0, lineA, nA - 2).where;
@@ -298,6 +380,7 @@ export const TAGS = {
   iso: "Isolierter Bauer", dbl: "Doppelbauer", bw: "Rückständiger Bauer", feld: "Vorposten für den Gegner", laeufer: "Schlechter Läufer",
   of: "Offene Linie abgegeben", hv: "Verdopplung zugelassen", r7: "Turm auf der 2. Reihe zugelassen", zentrum: "Zentrum aufgegeben", ka: "Königsangriff vorbereitet", kf: "Offene Linie vor dem König",
   aktiv: "Figur passiv",
+  paar: "Läuferpaar abgegeben", frei: "Freibauer für den Gegner", entw: "Entwicklungsrückstand", raum: "Raumnachteil",
 };
 export const STRAT_TAGS = new Set(Object.values(TAGS));
 export function tagOf(x) {
@@ -331,6 +414,23 @@ export function textOf(x, w) {
       return `Nach ${w.san} richten sich ${x.atk.length} gegnerische Figuren auf die Felder um ${w.deinen} König auf ${S(x.k)} (${liste(x.atk.map(s => `${NAMEN[g[s].type]} ${S(s)}`))}).${tail}`;
     case "Offene Linie vor dem König":
       return `Nach ${w.san} ist die ${FL[x.file]}-Linie neben ${w.deinem} König offen, und ${w.opp} steht mit ${DAT[g[x.sq].type]} auf ${S(x.sq)} darauf.${tail}`;
+    case "Läuferpaar abgegeben": {
+      const ls = liste(x.sqs.map(S)), q = S(x.trade.sq), how = {
+        own: `Mit ${w.san} ${w.gibst} ${w.deinen} Läufer für einen Springer her`,
+        mine: `Nach ${w.san} ${w.tauschst} in der Variante ${w.deinen} Läufer auf ${q} gegen einen Springer`,
+        nxb: `Nach ${w.san} schlägt ${w.opp} ${w.deinen} Läufer auf ${q} mit dem Springer`,
+        net: `Nach ${w.san} wird ${w.dein} Läufer (zuerst auf ${q} geschlagen) gegen einen Springer getauscht`,
+      }[x.trade.how];
+      return `${how}. Danach hat ${w.opp} das Läuferpaar (am Ende der Variante Läufer auf ${ls}), ${w.du} nur noch einen Läufer. Zwei Läufer decken Felder beider Farben und werden stärker, je offener die Stellung wird.${tail}`;
+    }
+    case "Freibauer für den Gegner":
+      return `Nach ${w.san} bekommt ${w.opp} einen Freibauern auf ${S(x.sq)}${x.prot ? ", gedeckt von einem Bauern" : ""}: Kein ${w.eigener} Bauer kann ihn mehr aufhalten, also müssen Figuren ihn bewachen.${tail}`;
+    case "Entwicklungsrückstand": {
+      const NAMS = { [KNIGHT]: "S", [BISHOP]: "L" }, home = x.mine.home.map(s => NAMS[g[s].type] + S(s));
+      return `Nach ${w.san} ist ${w.opp} in der Entwicklung klar voraus: Am Ende der Variante hat ${w.opp} ${x.theirs.castled ? "rochiert und " : ""}${x.theirs.n - (x.theirs.castled ? 1 : 0)} Leichtfiguren entwickelt, bei ${w.dir} stehen noch ${liste(home)} auf der Grundreihe${x.mine.castled ? "" : ` und ${w.dein} König ist nicht rochiert`}.${tail}`;
+    }
+    case "Raumnachteil":
+      return `Nach ${w.san} stehen die gegnerischen Bauern auf ${liste(x.sqs.map(S))} schon in ${w.deiner} Hälfte und nehmen ${w.deinen2} Figuren die Felder ${liste(x.ctl.map(S))}. Hinter ihnen ${w.hast} ${w.du} wenig Platz zum Umgruppieren.${tail}`;
     case "Figur passiv":
       return `Nach ${w.san} steht ${w.dein} ${NAMEN[x.type]} am Ende der Variante passiv auf ${S(x.sq)}: ${x.mobA === 1 ? "nur ein sicheres Feld" : x.mobA === 0 ? "kein sicheres Feld" : `nur ${x.mobA} sichere Felder`}. In der Variante nach ${w.bestSan} hat er auf ${S(x.sqB)} ${x.mobB}.`;
   }

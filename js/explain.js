@@ -7,13 +7,13 @@ import { VAL, see, material, san_de, line_de, de } from "./analysis.js";
 import { decide } from "./befund.js";
 import { phase } from "./regeln.js";
 import { pawnsOnly, rooksOnly, opposition, inSquare, squareText, rookAndPasser } from "./endgame.js";
-import { strategicFindings, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
+import { strategicFindings, GM_AREAS, tagOf as stratTag, textOf as stratText, planOf, planText } from "./strategie.js";
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 14;  // 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8 (Begruendung guter Zuege, Textgedaechtnis fuer Lerntipps). 11: Phase B5b (Material in fast gleich starker Nebenvariante statt unbelegtem Stellungstext). 10: Phase B5 (Bewertungs-Pruefung relativ, Netto-Bilanz nach Zeitnaehe)
+export const EXPLAIN_VERSION = 15;  // 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -161,8 +161,11 @@ function trade(b, m, reply, replyOk, pv) {
   const me = b.turn, sqc = x => (file(x) + rank(x)) % 2;
   const pair = c => { const l = b.pieces(BISHOP, c); return l.length >= 2 && new Set(l.map(sqc)).size === 2; };
   if (net(b, [m.uci(), ...settle(play(b, m), pv || [])]) !== 0) return null;
-  let queens = "";
-  const c = play(b, m);
+  return { pair: pair(me) && pair(!me), queens: queensIn(play(b, m), pv) };
+}
+// Damentausch in den ersten 6 Halbzuegen einer Variante ab Stellung c0 -> "6. Dxd8+ Kxd8" oder ""
+function queensIn(c0, pv) {
+  const c = c0.copy(false);
   for (let i = 0; i < Math.min(6, (pv || []).length); i++) {
     const x = Move.from_uci(pv[i]);
     if (!c.is_legal(x)) break;
@@ -170,11 +173,10 @@ function trade(b, m, reply, replyOk, pv) {
     c.push(x);
     if (cap === QUEEN) {
       const y = pv[i + 1] ? Move.from_uci(pv[i + 1]) : null;
-      if (y && c.is_legal(y) && y.to_square === x.to_square) queens = line_de(pre, pv.slice(i, i + 2), 2);
-      break;
+      return y && c.is_legal(y) && y.to_square === x.to_square ? line_de(pre, pv.slice(i, i + 2), 2) : "";
     }
   }
-  return { pair: pair(me) && pair(!me), queens };
+  return "";
 }
 function isDeveloping(b, m) {
   m = um(m);
@@ -986,20 +988,28 @@ function collect(b, m, p, q, cls, own, deep) {
   grp = 4.5;
   // Nur bei Fehlern bis 20 % (mistake): Ein Patzer hat fast immer eine konkrete Ursache, die Struktur erklaert ihn nicht.
   let planTxt = null;
-  if (cls === "mistake" && bestOk && p.mate === null && q.mate === null && Math.abs(diff) < 1) {
-    const SF = strategicFindings(g0, me, [m.uci(), ...rawQ], rawP);
+  // Phase GM (Grossmeister-Faktoren: Laeuferpaar, Freibauer, Entwicklungsrueckstand, Raum) auch bei Ungenauigkeiten, dort nur diese.
+  // Nur in offenen Stellungen (Bewertung vorher hoechstens +-3), sonst entscheidet anderes.
+  const gmOk = p.cp !== null && Math.abs(p.cp) <= 300;
+  if ((cls === "mistake" || (cls === "inaccuracy" && gmOk)) && bestOk && p.mate === null && q.mate === null && Math.abs(diff) < 1) {
+    const open = +(b.fen().split(" ")[5] || 1) <= 15;
+    const SF = strategicFindings(g0, me, [m.uci(), ...rawQ], rawP, { open, onlyGM: cls === "inaccuracy" })
+      .filter(x => gmOk || !GM_AREAS.has(x.area));
     // H10: Plan der besten Variante (mehrzuegiges Manoever auf ein starkes Feld) haengt an „Besser war“ der Stellungsbefunde
     const pl = planOf(g0, me, rawP, [m.uci(), ...rawQ]);
     if (pl) planTxt = `${betterTxt}, ${planText(pl)}`;
-    const w = own ? { dein: "dein", deine: "deine", deinen: "deinen", deinem: "deinem", eigener: "eigener" }
-      : { dein: `der ${me ? "weiße" : "schwarze"}`, deine: `die ${me ? "weißen" : "schwarzen"}`, deinen: `den ${me ? "weißen" : "schwarzen"}`, deinem: `dem ${me ? "weißen" : "schwarzen"}`, eigener: me ? "weißer" : "schwarzer" };
+    const w = own ? { dein: "dein", deine: "deine", deinen: "deinen", deinem: "deinem", eigener: "eigener", du: "du", dir: "dir", hast: "hast", deiner: "deiner", deinen2: "deinen", gibst: "gibst du", tauschst: "tauschst du" }
+      : { dein: `der ${me ? "weiße" : "schwarze"}`, deine: `die ${me ? "weißen" : "schwarzen"}`, deinen: `den ${me ? "weißen" : "schwarzen"}`, deinem: `dem ${me ? "weißen" : "schwarzen"}`, eigener: me ? "weißer" : "schwarzer",
+        du: who, dir: who, hast: "hat", deiner: `der ${me ? "weißen" : "schwarzen"}`, deinen2: `den ${me ? "weißen" : "schwarzen"}`, gibst: `gibt ${who}`, tauschst: `tauscht ${who}` };
     Object.assign(w, { san, bestSan, opp, Opp });
     const seen = new Set();
     for (const x of SF) {
       const tag = stratTag(x);
       if (seen.has(tag)) continue;
       seen.add(tag);
-      RP(tag, stratText(x, w), { refute: line_de(after, rawQ, Math.max(x.plyA - 1, 1)), label: "Variante", ev: { proof: true, strat: x.area } });
+      // Laeuferpaar: Damentausch in der Variante nennen (je weniger Figuren, desto staerker die Laeufer)
+      const qx = x.area === "paar" ? queensIn(after, rawQ) : "";
+      RP(tag, stratText(x, w) + (qx ? ` Danach werden in der Engine-Variante auch die Damen getauscht (${qx}). Je weniger Figuren auf dem Brett stehen, desto stärker wird das Läuferpaar.` : ""), { refute: line_de(after, rawQ, Math.max(x.plyA - 1, 1)), label: "Variante", ev: { proof: true, strat: x.area } });
     }
   }
   // Phase B5b: Material in einer fast gleich starken Nebenvariante. Die Hauptvariante der Engine verliert nichts, aber eine
@@ -1053,7 +1063,8 @@ function collect(b, m, p, q, cls, own, deep) {
   // Abtausch statt Entwicklung: Laeufer schlaegt Springer, wird zurueckgeschlagen, und der Gegner behaelt das Laeuferpaar.
   // Beleg: Rueckschlag ist die Engine-Antwort, Material bleibt gleich, die beste Variante tauscht nicht ebenso.
   const tr = trade(b, m, reply, replyOk, q.pv);
-  if (tr && tr.pair && bestOk && !(b.piece_type_at(best.from_square) === BISHOP && b.piece_type_at(best.to_square) === KNIGHT)) {
+  // Phase GM: Hat der belegte Strategie-Befund (Gruppe 4.5) das Laeuferpaar schon erklaert, nicht noch einmal
+  if (tr && tr.pair && bestOk && !F.some(f => f.tag === "Läuferpaar abgegeben") && !(b.piece_type_at(best.from_square) === BISHOP && b.piece_type_at(best.to_square) === KNIGHT)) {
     const qx = tr.queens ? ` Danach werden in der Engine-Variante auch die Damen getauscht (${tr.queens}). Je weniger Figuren auf dem Brett stehen, desto stärker wird das Läuferpaar.` : "";
     ev({ pieces: [[BISHOP, m.from_square]] });
     RP("Läuferpaar abgegeben", `${san} gibt das Läuferpaar ab: Läufer gegen Springer, ${rSan} schlägt zurück, und ${opp} behält beide Läufer. ${own ? "Du hast" : `${who} hat`} nur noch einen.${qx}`);
