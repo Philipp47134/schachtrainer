@@ -752,14 +752,16 @@ export class Backend {
     }
     return out;
   }
-  async rate(pid, ok) {
+  // D3: neben richtig/falsch auch der erste gezogene Zug (uci), die Zeit in Sekunden, ob ein Tipp genommen
+  // und ob die Loesung gezeigt wurde. Alles optional (aeltere Eintraege haben es nicht).
+  async rate(pid, ok, det = {}) {
     if (!this.puzzle(pid)) throw new Error("puzzle");
     const old = this.store.get("puzzles", pid);
     const streak = ok ? (old ? old.streak : 0) + 1 : 0;
     const days = ok ? STEPS[Math.min(streak, STEPS.length) - 1] : 0;
     await this.store.put("puzzles", pid, { id: pid, due: now() + (ok ? days * DAY : 600), streak, tries: (old ? old.tries : 0) + 1, ts: now() });
     const id = uid();
-    await this.store.put("puzzle_log", id, { id, pid, ts: now(), ok: ok ? 1 : 0 });
+    await this.store.put("puzzle_log", id, { id, pid, ts: now(), ok: ok ? 1 : 0, ...regeln.puzzleDetail(det) });
     return { days };
   }
   history() {
@@ -884,13 +886,14 @@ export class Backend {
         errors: themed.get(g.id).errors.filter(e => e.me).map(e => ({ ply: e.ply, themes: e.themes, loss: e.loss, attack: !!e.attack, ...(e.strat ? { strat: e.strat } : {}) })) }));
     const themesAt = (gid, ply) => { const t = themed.get(gid), e = t && t.errors.find(x => x.ply === ply); return e ? e.themes : []; };
     const aufgaben = this.store.all("puzzle_log").filter(r => r.pid).sort((a, b) => a.ts - b.ts)
-      .map(r => ({ ts: r.ts, ok: !!r.ok, themes: themesAt(...pid2(r.pid)) }));
+      .map(r => ({ ts: r.ts, ok: !!r.ok, themes: themesAt(...pid2(r.pid)), ...(r.hint ? { hint: true } : {}), ...(r.sec != null ? { sec: r.sec } : {}) }));
     const tests = [];
     for (const g of this.gamesAll()) if (g.tests) for (const x of g.tests) if (x.verdict === "pass" || x.verdict === "fail") tests.push({ ts: g.end_time, theme: x.theme, verdict: x.verdict });
     let done = [];
     try { done = JSON.parse(localStorage.getItem("lessonsDone") || "[]"); } catch { /* leer */ }
     const lektionen = LESSONS.filter(L => done.includes(L.id) || this.store.meta("lesson|" + L.id))
-      .map(L => { const m = this.store.meta("lesson|" + L.id); return { id: L.id, title: L.title, ts: m ? m.ts : null, themes: L.weak.map(w => w === "collapse" ? "conv" : w) }; });
+      .map(L => { const m = this.store.meta("lesson|" + L.id), r = this.lessonRuns(L.id).at(-1);
+        return { id: L.id, title: L.title, ts: m ? m.ts : null, themes: L.weak.map(w => w === "collapse" ? "conv" : w), ...(r ? { errors: r.errors, runs: this.lessonRuns(L.id).length } : {}) }; });
     const gruende = [];
     for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r) gruende.push({ gid: k.slice(4), r: v.r });
     const konvPartien = this.collapse_games().filter(c => c.peak >= collapse.WINNING).sort((a, b) => a.t - b.t)
@@ -965,10 +968,20 @@ export class Backend {
       lessonsDone: [...new Set([...lessonsDone, ...LESSONS.filter(L => this.store.meta("lesson|" + L.id)).map(L => L.id)])] }) };
   }
 
+  // D5: alle Durchgaenge einer Lektion, aelteste zuerst
+  lessonRuns(id) {
+    const out = [];
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("lessonrun|") && v && v.lid === id) out.push(v);
+    return out.sort((a, b) => a.ts - b.ts);
+  }
+
   // Lektion erledigt: mit Datum merken (fuer Trainingsbloecke im Lernkonto), abgeglichen
-  async lesson_done(id) {
+  async lesson_done(id, steps = null, hints = null) {
     if (!LESSONS.some(L => L.id === id)) throw new Error("lesson");
     if (!this.store.meta("lesson|" + id)) await this.store.put("meta", "lesson|" + id, { ts: now() }, { sync: "lesson" });
+    // D5: jeder Durchgang mit den Fehlern je Schritt (falsche Zuege) und genommenen Tipps, abgeglichen
+    const run = regeln.lessonRun(id, steps, hints, now(), uid());
+    if (run) await this.store.put("meta", "lessonrun|" + run.id, run, { sync: "lessonrun" });
     return { ok: true };
   }
 
@@ -1073,7 +1086,7 @@ export class Backend {
         const b = replay(d.moves);
         if (outcome(b)) return position(b);
         const clock = d.clock ? Object.fromEntries(["left", "inc", "base"].map(k => [k, Math.max(0, +d.clock[k])])) : null;
-        const w = d.trainer ? weakness.weights(this.profile()) : null;
+        const w = d.trainer ? weakness.focusWeights(weakness.weights(this.profile()), d.focus) : null;
         const r = await trainer.turn(this.bot, b, +d.level, clock, w, d.test || null,
           !!d.hidden && b.move_stack.length >= +d.hidden, d.premove || null, !!d.ponder);
         const mv = r.move; delete r.move;
@@ -1087,13 +1100,13 @@ export class Backend {
       case "conv_line": return this.conv_line(d.moves);
       case "conv_review": return this.conv_review(d.moves, +d.start, d.id || "");
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
-      case "rate": return this.rate(d.id, !!d.ok);
+      case "rate": return this.rate(d.id, !!d.ok, d);
       case "why_reason": return this.why_reason(String(d.id), d.r ?? null);
       case "save": return this.save(d);
       case "import_pgn": return this.import_pgn(d.text, d.side);
       case "import_lichess": return this.import_lichess(d.user, d.max);
       case "export_pgn": return this.export_pgn(Array.isArray(d.ids) ? d.ids.map(String) : null);
-      case "lesson_done": return this.lesson_done(String(d.id));
+      case "lesson_done": return this.lesson_done(String(d.id), d.steps, d.hints);
     }
     throw new Error("not found: " + p);
   }

@@ -49,7 +49,8 @@ export class Store {
   put(t, k, v, { sync = SYNCED.has(t) ? t : null, fromRemote = false } = {}) {
     this.m[t].set(k, v);
     const stores = [t];
-    const ob = sync && !fromRemote ? `${sync}|${k}` : null;
+    // meta-Schluessel tragen die Art schon vorn ("lesson|id"): nicht doppelt ("lesson|lesson|id"), sonst findet push() die Zeile nicht
+    const ob = sync && !fromRemote ? (t === "meta" && k.startsWith(sync + "|") ? k : `${sync}|${k}`) : null;
     if (ob) { stores.push("outbox"); this.m.outbox.set(ob, 1); }
     const tx = this._tx(stores, t);
     if (!tx) return Promise.resolve(false);

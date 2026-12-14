@@ -148,6 +148,16 @@ function combine(parts) {
   return round(have.reduce((s, p) => s + p.score * p.w, 0) / w);
 }
 
+// D3: Tipp und Zeit der letzten Aufgaben (nur Eintraege, die das schon speichern). sec = Median in Sekunden.
+export function puzzleDetails(pz) {
+  const secs = pz.map(x => x.sec).filter(x => typeof x === "number").sort((a, b) => a - b);
+  const out = { hint: pz.filter(x => x.hint).length };
+  if (secs.length) out.sec = secs[secs.length >> 1];
+  return out;
+}
+// D5: Lektion mit den Fehlern des letzten Durchgangs (falls gespeichert)
+const lessonOut = l => ({ id: l.id, title: l.title, ts: l.ts, ...(l.errors != null ? { errors: l.errors, runs: l.runs } : {}) });
+
 function themeAccount(id, name, tip, inp) {
   const games = inp.partien;
   const per = games.map(g => {
@@ -183,9 +193,9 @@ function themeAccount(id, name, tip, inp) {
     once: !recurring && win20.filter(Boolean).length === 1,
     sources: {
       games: { n: games.length, window: win20.length, hits: win20.filter(Boolean).length, errors: errCount, score: gScore == null ? null : round(gScore) },
-      puzzles: { n: puzzles.length, recent: pz.length, ok: pOk, score: pScore == null ? null : round(pScore) },
+      puzzles: { n: puzzles.length, recent: pz.length, ok: pOk, score: pScore == null ? null : round(pScore), ...puzzleDetails(pz) },
       tests: { n: tests.length, pass: tPass, score: tScore == null ? null : round(tScore) },
-      lessons: lessons.map(l => ({ id: l.id, title: l.title, ts: l.ts })),
+      lessons: lessons.map(lessonOut),
       reasons: reasons.length,
     },
     history: history(flags, games),
@@ -230,7 +240,7 @@ function convAccount(inp) {
       games: { n: games.length, window: win20.length, hits: win20.filter(Boolean).length, errors: flags.filter(Boolean).length, score: gScore == null ? null : round(gScore), winning: true },
       puzzles: { n: k.log.length, recent: log.length, ok: won, score: pScore == null ? null : round(pScore), conv: true },
       tests: { n: 0, pass: 0, score: null },
-      lessons: lessons.map(l => ({ id: l.id, title: l.title, ts: l.ts })),
+      lessons: lessons.map(lessonOut),
       reasons: 0, convErrors: k.fehler.reduce((s, f) => s + f.tags.length, 0),
     },
     history: history(flags, games), blocks: blocksOut, tips,

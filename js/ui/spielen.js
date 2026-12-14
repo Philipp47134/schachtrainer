@@ -11,6 +11,7 @@ function showPlay() {
       <h2>Deine Farbe</h2><div class="colors">${[["w", "Weiß"], ["r", "Zufall"], ["b", "Schwarz"]].map(([c, t]) => `<button type="button" data-c="${c}" class="${c === setup.color ? "on" : ""}">${t}</button>`).join("")}</div>
       <h2>Bedenkzeit</h2><div class="times">${TIMES.map(([v, t]) => `<button type="button" data-t="${v}" class="${v === setup.time ? "on" : ""}">${t}</button>`).join("")}</div>
       <label class="check"><input type="checkbox" id="trainer"${setup.trainer ? " checked" : ""}><span>Meine Schwächen testen<br><span class="dim">Der Bot baut Drohungen ein, die du oft übersiehst, und lässt dir ab und zu eine Taktik-Chance. Er spielt dadurch etwas stärker.</span></span></label>
+      ${setup.trainer && setup.focus ? `<p class="dim" id="focus">Schwerpunkt aus deinem Lernkonto: <b>${esc(setup.focusName || setup.focus)}</b> <button type="button" class="quiet" id="nofocus">ohne Schwerpunkt</button></p>` : ""}
       <h2>Versteckte Fehler des Bots</h2><div class="times">${HIDDEN.map(([v, t]) => `<button type="button" data-h="${v}" class="${v === setup.hidden ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="dim">Ab und zu spielt der Bot einen Zug, der gut aussieht, aber an einer Taktik scheitert. Finde die Widerlegung.</div>
       <h2>Töne</h2><div class="times">${SOUNDS.map(([v, t]) => `<button type="button" data-s="${v}" class="${v === sound.level ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -21,7 +22,8 @@ function showPlay() {
     $("#premove").onchange = e => { setup.premove = e.target.checked; localStorage.setItem("premove", e.target.checked ? "1" : "0"); };
     $("#botpre").onchange = e => { setup.botPremove = e.target.checked; localStorage.setItem("botPremove", e.target.checked ? "1" : "0"); };
     document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { setup.time = b.dataset.t; showPlay(); });
-    $("#trainer").onchange = e => { setup.trainer = e.target.checked; };
+    $("#trainer").onchange = e => { setup.trainer = e.target.checked; if (!setup.trainer) setup.focus = ""; showPlay(); };
+    if ($("#nofocus")) $("#nofocus").onclick = () => { setup.focus = ""; showPlay(); };
     document.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { setup.hidden = +b.dataset.h; localStorage.setItem("hiddenRate", setup.hidden); showPlay(); });
     document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { setup.level = +b.dataset.l; showPlay(); });
     document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { setup.color = b.dataset.c; showPlay(); });
@@ -68,7 +70,7 @@ async function startGame() {
   const color = setup.color === "r" ? "wb"[Math.random() * 2 | 0] : setup.color;
   const [base, inc] = setup.time.split("+").map(Number);
   play = { level: setup.level, color, flip: color === "b", busy: true, moves: [], sans: [], fen: START, turn: "w", legal: [],
-    trainer: setup.trainer, tests: [], hidden: setup.hidden && Math.random() < 1 / setup.hidden ? 14 + (Math.random() * 30 | 0) : 0, clock: setup.time ? { me: base, bot: base, base, inc } : null };
+    trainer: setup.trainer, focus: setup.trainer ? setup.focus || "" : "", tests: [], hidden: setup.hidden && Math.random() < 1 / setup.hidden ? 14 + (Math.random() * 30 | 0) : 0, clock: setup.time ? { me: base, bot: base, base, inc } : null };
   refresh();
   try {
     Object.assign(play, await api("position", { moves: [] }));
@@ -82,7 +84,7 @@ async function botMove() {
   const open = p.tests.find(t => !("verdict" in t));
   const botPre = p.botPre;
   p.botPre = null;
-  const d = await api("bot", { moves: p.moves, level: p.level, trainer: p.trainer, test: open || null,
+  const d = await api("bot", { moves: p.moves, level: p.level, trainer: p.trainer, focus: p.focus || null, test: open || null,
     hidden: p.hidden && n < 80 ? p.hidden : 0, clock: p.clock && { left: p.clock.bot, inc: p.clock.inc, base: p.clock.base },
     premove: setup.botPremove && p.clock ? botPre : null, ponder: setup.botPremove && !!p.clock });
   const { think, test, verdict, hidden, premove, premoved, ...pos } = d;

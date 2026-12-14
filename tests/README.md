@@ -141,3 +141,5 @@ git worktree add /tmp/alt origin/main           # alte App-Version zum Vergleich
 node tests/kompakt-browser.mjs /tmp/alt         # Browser-Test mit mehreren Geräten gegen einen nachgebauten Supabase-Server
 node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json: [{id, moves}])
 ```
+
+**Letzte offene Punkte (D3, D5, E6, A1):** `node tests/offen-unit.mjs` prüft Aufgaben-Details (Zug, Zeit, Tipp), Lektions-Durchgänge mit Fehlern je Schritt, den Schwerpunkt der Trainingspartie aus dem Lernkonto und den Abgleich zwischen zwei Geräten (nachgestellter Server; deckte auf, dass Lektionen, „Warum verloren?“-Gründe und Konvertieren-Fehler vorher nie hochgeladen wurden). Browser: `node tests/offen-browser.mjs [import_analysis*.json] [--shots Ordner]`.
