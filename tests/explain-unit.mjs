@@ -298,6 +298,13 @@ for (const ph of ["open", "mid"])
   t("S4: Gabel mit drei Zielen sagt nicht 'beide'", /nicht alle retten/.test(a42.why) && !/beide/.test(a42.why), a42.why);
   const a13 = run(A, 13);
   t("S4: Bilanz zusammengezaehlt", /den Läufer und den Springer und bekommst nur zwei Bauern/.test(a13.why), a13.why);
+  // Schritt 5: Folge aussprechen (Gewinn -> remis) und Dauerschach der kurzen Pruefung bei Bewertung 0
+  const a2 = run(A, 2);
+  t("S5: Endspiel-Folge genannt (Gewinn weg, remis)", /Damit ist der Gewinn weg/.test(a2.why) && /remis/.test(a2.why), a2.why);
+  const a68 = run(A, 68);
+  t("S5: Dauerschach statt spaeter Materialbilanz bei 0,0", a68.tag === "Dauerschach zugelassen", a68.tag);
+  const a76 = run(A, 76);
+  t("S5: Vorteil weg auch im Mittelspiel (ausgeglichen)", /Nach Tab8 ist der Vorteil weg/.test(a76.why), a76.why);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
