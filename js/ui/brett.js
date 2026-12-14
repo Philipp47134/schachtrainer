@@ -66,12 +66,14 @@ function draw() {
     d.dataset.sq = s;
     d.style.backgroundImage = `url("${pieceUrl(pcs[s])}")`;
   }
-  // gruen = bester Zug, rot (board.bad) = eigener Fehlerzug
-  for (const [u, col, id] of [[board.bad, "#d1322b", "ahb"], [board.arrow, "#5c8f2e", "ah"]]) {
+  // gruen = bester Zug, rot (board.bad) = eigener Fehlerzug.
+  // In der Partieanalyse ist der Pfeil gelb wie ein selbst gezeichneter Pfeil (PEN_ARROW.o, Deckkraft .72).
+  const ana = typeof view !== "undefined" && view === "review";
+  for (const [u, col, id, op] of [[board.bad, "#d1322b", "ahb", ".88"], [board.arrow, ana ? `rgb(${PEN_ARROW.o})` : "#5c8f2e", "ah", ana ? ".72" : ".88"]]) {
     if (!u) continue;
     const [a, b] = [xy(u.slice(0, 2)), xy(u.slice(2, 4))].map(p => p.map(v => v + .5));
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (len - .38) / len;
-    el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${id}" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="${col}"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="${col}" stroke-width=".16" opacity=".88" marker-end="url(#${id})"/></svg>`);
+    el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${id}" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="${col}"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="${col}" stroke-width=".16" opacity="${op}" marker-end="url(#${id})"/></svg>`);
   }
   userArrows(el);
   keepHeld(el, pcs);

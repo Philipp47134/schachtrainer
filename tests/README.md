@@ -149,3 +149,5 @@ node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json
 **Startzeit (N4):** `T=6 node tests/werkzeuge/start-messen.mjs` misst den Start mit 1.466 Partien (Handy per CPU-Drosselung). `node tests/pc-unit.mjs` prüft, dass js/pc.js genau wie chess.js zieht (SAN, FEN, legale Züge, Zurücknehmen).
 
 **PGN ins Fenster ziehen, importierte Partien finden:** `node tests/drop-browser.mjs [--shots Ordner]` (Datei-Drop, Knopf „Importierte Partien zeigen“, Filter „Lichess / PGN“, doppelte Partien, falscher Dateityp).
+
+**Pfeilfarbe Partieanalyse:** `node tests/pfeil-browser.mjs [--shots Ordner]` (Pfeil „bester Zug“ in der Partieanalyse gelb wie ein selbst gezeichneter Pfeil, rgb(255,170,0) mit Deckkraft .72; Üben-Pfeil bleibt grün, Fehlerpfeil rot; PC und Handy).
