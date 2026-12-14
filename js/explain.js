@@ -13,7 +13,7 @@ export { gAfter };
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 18;  // 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 19;  // 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -581,6 +581,20 @@ function klarer(b, m, p, q, own, r) {
       why: `Kein schwerer Fehler: ${wer} nach ${san} weiter klar auf Gewinn (vorher ${ev(p)}, jetzt ${ev(q)}${own ? " aus deiner Sicht" : ""}). Der bessere Zug gewinnt nur schneller oder sicherer`,
       tip: TIPS["Gewinn bleibt"][0]({}) };
   }
+  // Schritt 5 (80-%-Plan): Folge aussprechen, wenn aus einer klar besseren Stellung (ab +1,5) eine ausgeglichene wird
+  // (hoechstens +-0,6). Im Endspiel heisst das meist: Das Material reicht nicht mehr zum Gewinn.
+  if (r.tag !== "Gewinn bleibt" && kind !== "remis" && q.mate == null && q.cp != null && Math.abs(q.cp) <= 60
+    && (p.mate != null ? p.mate * s > 0 : p.cp != null && p.cp * s >= 150) && !/remis|ausgeglichen/i.test(r.why)) {
+    m = um(m);
+    const vor = r.why.includes(`Nach ${san_de(b, m)}`) ? "Damit" : `Nach ${san_de(b, m)}`;
+    const ev = x => x.mate != null ? `Matt in ${Math.abs(x.mate)}` : evalStr(x.cp * s);
+    const folge = phase(b) === "end"
+      ? `${vor} ist der Gewinn weg: Vorher stand es ${ev(p)}, danach ${ev(q)}, das Endspiel ist laut Engine nur noch remis.`
+      : `${vor} ist der Vorteil weg: Vorher stand es ${ev(p)}, danach ${ev(q)}, die Stellung ist laut Engine ausgeglichen.`;
+    // vor einen Unsicher-Zusatz, damit die Folge direkt an der Ursache steht
+    const i = r.why.indexOf(" Unsicher:");
+    r = { ...r, why: i >= 0 ? `${r.why.slice(0, i)} ${folge}${r.why.slice(i)}` : `${r.why.replace(/\.?$/, ".")} ${folge}`.replace(/\.$/, "") };
+  }
   const a = play(b, m), r0 = q.pv && q.pv[0] ? Move.from_uci(q.pv[0]) : null;
   if (r0 && a.is_legal(r0) && a.is_en_passant(r0) && !/en passant/.test(r.why)) {
     const ep = san_de(a, r0);
@@ -611,6 +625,9 @@ function explainDeep(b, m, p, q, cls, own, deep) {
   // und die lange nur eine allgemeine Materialbilanz oder einen Stellungstext, ist die kurze Erklaerung die verstaendlichere.
   const spec = x => x && x.tag !== FALLBACK_TAG && !x.generic && x.proof !== false && x.sure !== false && !x.alt && (K(x) === "lost" || K(x) === "won");
   if (!spec(r) && spec(r0) && MECH_TAGS.has(r0.tag) && (K(r) === K(r0) || K(r) === "pos")) return r0;
+  // Schritt 5 (80-%-Plan): Steht es nach dem Zug laut Engine genau ausgeglichen (hoechstens +-0,3) und fand die kurze Pruefung
+  // ein Dauerschach oder Patt, ist das der Grund (vorher klar besser, jetzt remis); die lange Variante weicht nur spaeter ab.
+  if (K(r0) === "remis" && K(r) !== "remis" && q.mate === null && Math.abs(q.cp) <= 30) return r0;
   if (r.sure !== false && r.tag !== FALLBACK_TAG && K(r0) !== K(r)) {
     r.sure = false;
     r.why = `${r.why.replace(/\.?$/, ".")} Unsicher: Eine zweite, kürzere Prüfung kommt zu einem anderen Ergebnis${kindOf(r0.tag) === "pos" || r0.tag === FALLBACK_TAG ? "" : ` (dort: ${r0.tag})`}`;
