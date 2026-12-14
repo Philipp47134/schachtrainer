@@ -101,6 +101,7 @@ export const TIPS = {
     c => "Bevor du Läufer gegen Springer tauschst, frag dich: Was bekommst du dafür? Ohne konkreten Gewinn behalte lieber beide Läufer."],
   "Abtausch verpasst": [c => c.ahead ? "Wenn du mehr Material hast, tausche Figuren. Jede getauschte Figur macht deinen Vorteil größer."
     : "Tausche gegnerische Figuren ab, die aktiv stehen und deine Stellung bedrängen."],
+  "Gewinn bleibt": [c => "Wenn du klar gewinnst: Such den einfachsten sicheren Weg zum Sieg. Schnelles Matt ist schön, aber kein Muss."],
   [FALLBACK_TAG]: [c => "Vergleiche deinen Zug mit dem besten: Was macht der bessere Zug, das deiner nicht macht? Oft ist es Aktivität, Druck oder Sicherheit.",
     c => c.cls === "blunder" || c.cls === "miss" ? "Ein großer Fehler, dessen Grund nicht sicher erkannt wurde. Spiel die Engine-Antwort am Brett nach, bis du siehst, was verloren geht."
       : c.cls === "mistake" ? "Ein deutlicher Fehler. Spiel die Engine-Antwort am Brett nach und such die Drohung, die du übersehen hast."

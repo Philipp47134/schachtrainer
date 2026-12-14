@@ -171,8 +171,9 @@ for (const ph of ["open", "mid"])
   // Patt zugelassen: Db6 nimmt dem Koenig a8 alle Felder, ohne Schach
   const r3 = ex("k7/2K5/3Q4/8/8/8/8/8 w - - 0 1", "d6b6",
     { cp: 9999, mate: 1, pv: ["d6b8"] }, { cp: 0, mate: null, pv: [] }, "blunder");
-  t("Patt: Matt verpasst bleibt Hauptursache", r3.tag === "Matt verpasst", r3.tag);
-  t("Patt als Nebenursache", r3.side.some(x => x.tag === "Patt zugelassen"), JSON.stringify(r3.side));
+  // Pruefung an 100 Partien (14.12.): Das Patt ist die Hauptsache (aus Gewinn wird Remis), das verpasste Matt die Nebenursache
+  t("Patt ist Hauptursache", r3.tag === "Patt zugelassen", r3.tag);
+  t("Matt verpasst als Nebenursache", r3.side.some(x => x.tag === "Matt verpasst"), JSON.stringify(r3.side));
   // Dauerschach zugelassen: Springer pendelt mit Schach (Stellung aus dem goldenen Satz, #228, ohne Nachanalyse)
   const r4 = ex("Qn3b1r/p2pkppp/8/5q2/8/2N5/PP1PNnPP/R1B1KB1R w KQ - 0 10", "h1g1",
     { cp: 978, mate: null, pv: ["c3d5", "e7d6", "a8b8", "d6d5"] }, { cp: 0, mate: null, pv: ["f2d3", "e1d1", "d3f2", "d1e1", "f2d3"] }, "blunder");
@@ -240,6 +241,28 @@ for (const ph of ["open", "mid"])
     { cp: -542, mate: null, pv: ["d6e5", "d1d8", "e8d8", "b1c3", "c7c6", "f2f4", "e5f4", "e3f4"] }, "inaccuracy");
   t("Lxe5 ohne Paar: kein Laeuferpaar", r2.tag !== "Läuferpaar abgegeben", r2.tag);
   t("Lxe5 ohne Paar: keine Entwicklung", r2.tag !== "Entwicklung vernachlässigt" && r2.tag !== "Rochade verpasst", r2.tag);
+}
+
+// ---------- Pruefung an 100 Partien (14.12.): Klarheit der Texte ----------
+{
+  // Bilanz nennt Steine mit dem Feld, auf dem sie jetzt stehen (Springer f3, nicht g5, wo er spaeter geschlagen wird)
+  const r1 = ex("r3kbr1/pp1n1p1p/4p2p/2ppP1q1/3P4/2N2NP1/PPPQ1P1P/2KR3R b q - 2 11", "c5d4",
+    {"cp": 10, "mate": null, "pv": ["g5d2", "d1d2", "h6h5", "c1b1", "a8c8", "c3e2", "g8g4", "h2h3"]}, {"cp": 414, "mate": null, "pv": ["f3g5", "d4c3", "d2c3", "h6g5", "c1b1", "f8c5", "f2f4", "c5b6"]}, "miss");
+  const x1 = explainText(r1);
+  t("Bilanz: Feld der Figur jetzt", /Springer c3 und den Springer f3/.test(x1) && !/Springer g5/.test(x1), x1);
+  t("Bilanz: Material bleibt Material", r1.tag === "Figur eingestellt", r1.tag);
+  // en passant wird erklaert (52.a4 bxa3+ mit Abzugsschach; 24.f4 exf3)
+  const r2 = ex("8/6k1/6P1/K7/1p6/1PbB4/P1P5/8 w - - 1 52", "a2a4",
+    {"cp": 571, "mate": null, "pv": ["a5a4", "g7f8", "a2a3", "b4a3", "a4a3", "f8e7", "a3a4", "e7e6"]}, {"cp": -605, "mate": null, "pv": ["b4a3", "a5b5", "a3a2", "d3f5", "a2a1q", "b5c4", "c3f6", "c4d3"]}, "blunder");
+  t("en passant genannt (bxa3)", /bxa3\+ ist ein Schlag en passant/.test(r2.why), r2.why);
+  const r3 = ex("2r1r1k1/1p2bppp/p7/4B3/1P2p3/2P1P3/5PPP/R2R2K1 w - - 2 24", "f2f4",
+    {"cp": 23, "mate": null, "pv": ["e5d4", "e8d8"]}, {"cp": -97, "mate": null, "pv": ["e4f3"]}, "mistake");
+  t("en passant genannt (exf3)", /exf3 ist ein Schlag en passant/.test(r3.why), r3.why);
+  // Stellung bleibt klar gewonnen: kein erfundener Stellungsgrund
+  const r4 = ex("4b3/6pk/7p/4N3/6p1/7P/3Q1P2/6K1 w - - 0 39", "h3g4",
+    {"cp": 1013, "mate": null, "pv": ["d2d3", "h7g8"]}, {"cp": 519, "mate": null, "pv": ["e8g6", "d2d5", "g6c2", "e5g6", "c2a4", "f2f3", "a4e8", "g1g2"]}, "mistake");
+  t("Gewinn bleibt", r4.tag === "Gewinn bleibt" && /Kein schwerer Fehler/.test(r4.why) && !/Lücke/.test(r4.why), r4.tag + " " + r4.why);
+  t("Gewinn bleibt: Tipp", /einfachsten sicheren Weg/.test(r4.tip || ""), r4.tip);
 }
 
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);

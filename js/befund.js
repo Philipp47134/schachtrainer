@@ -99,9 +99,11 @@ export function decide(F) {
     }
   }
   // Phase 4: Neben einem verpassten Matt ist ein zugelassenes Patt/Dauerschach kein Folgefehler, sondern der Grund, warum der Zug so schlecht ist
+  // Pruefung 100 Partien (14.12.): Fuehrt der Zug sofort ins Patt bzw. Dauerschach, ist das die Hauptsache (aus Gewinn wird Remis);
+  // das verpasste Matt steht dann als Nebenursache. Vorher stand das Patt nur unter "Außerdem".
   if (main.kind === "matev") {
     const rz = valid.find(f => f.kind === "remis" && /zugelassen/.test(f.tag));
-    if (rz) side.push({ tag: rz.tag, kind: rz.kind, text: shortOf(rz) });
+    if (rz) return { ...rz, better: rz.better || main.better, side: [{ tag: main.tag, kind: main.kind, text: shortOf(main) }], findings: F, dropped, folgen: folgen.map(f => f.tag) };
   }
   return { ...main, side, findings: F, dropped, folgen: folgen.map(f => f.tag) };
 }
