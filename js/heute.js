@@ -19,6 +19,14 @@ export const PLAN = [8, 5, 3];       // Aufgaben pro Tag fuer die 3 wichtigsten 
 export const CONV_PLAN = 3;          // Gewinnstellungen verwerten, wenn "Gewinn verwerten" eine der Schwaechen ist
 export const FREE = 10;              // ohne erkannte Schwaeche: Aufgaben aus deinen Partien
 
+// E6: Themen, die der Trainer-Bot gezielt testen kann (Schluessel von weakness.weights)
+export const BOT_THEMES = ["king", "diag", "fork", "hang", "threat", "pin", "free", "myfork", "mypin", "mymate"];
+// Schwerpunkt der Trainingspartie: die wichtigste Schwaeche, die der Bot testen kann; sonst das schwaechste testbare Thema
+export function botTheme(konto, focusList) {
+  const ok = t => BOT_THEMES.includes(t.id);
+  return focusList.find(ok) || (konto && konto.themes || []).find(t => ok(t) && t.score != null && t.level !== "gefestigt") || null;
+}
+
 const lessonThemes = L => L.weak.map(w => w === "collapse" ? "conv" : w);
 
 // Die wichtigsten Schwaechen: wiederkehrend und mit Beherrschungswert, in der Reihenfolge des Lernkontos (max. 3)
@@ -75,7 +83,11 @@ export function plan(inp) {
     const n = Math.min(done.puzzles, FREE), total = Math.max(Math.min(FREE, (inp.availAll ?? FREE) + n), n);
     if (total) items.push({ kind: "puzzles", text: `${total} Aufgaben aus deinen Partien`, n, of: total, theme: "" });
   }
-  if (inp.level) items.push({ kind: "bot", text: `1 Partie gegen Bot ${inp.level} mit „Meine Schwächen testen“`, n: Math.min(done.bot, 1), of: 1, optional: true, level: inp.level });
+  if (inp.level) {
+    const bt = botTheme(konto, focusList);
+    items.push({ kind: "bot", text: `1 Partie gegen Bot ${inp.level} mit „Meine Schwächen testen“${bt ? `, Schwerpunkt: ${bt.name}` : ""}`,
+      n: Math.min(done.bot, 1), of: 1, optional: true, level: inp.level, ...(bt ? { theme: bt.id, themeName: bt.name } : {}) });
+  }
   const req = items.filter(i => !i.optional);
   const n = req.reduce((s, i) => s + Math.min(i.n, i.of), 0), of = req.reduce((s, i) => s + i.of, 0);
   return { focus, focusList: focusList.map(t => t.id), items,

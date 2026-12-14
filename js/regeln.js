@@ -138,3 +138,25 @@ export function trapVerdict(testWin, bestWin, threatWin = null) {
   if (threatWin !== null && bestWin - threatWin < TRAP_MISSED) return "fail";
   return null;
 }
+
+// ---------- D3/D5: Details zu Aufgaben- und Lektionsversuchen (gespeichert, abgeglichen) ----------
+const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+// Aufgabe: erster gezogener Zug, Zeit in Sekunden (gedeckelt), Tipp genommen, Loesung gezeigt. Nur gueltige Felder.
+export const PUZZLE_SEC_MAX = 3600;
+export function puzzleDetail(d) {
+  const out = {};
+  if (d && typeof d.uci === "string" && UCI.test(d.uci)) out.uci = d.uci;
+  const sec = d ? Number(d.sec) : NaN;
+  if (Number.isFinite(sec) && sec >= 0) out.sec = Math.min(PUZZLE_SEC_MAX, Math.round(sec));
+  if (d && d.hint) out.hint = 1;
+  if (d && d.shown) out.shown = 1;
+  return out;
+}
+// Lektion: ein Durchgang mit den falschen Zuegen je Schritt (steps[i]) und den Schritten mit Tipp (hints).
+export const LESSON_STEPS_MAX = 60;
+export function lessonRun(lid, steps, hints, ts, id) {
+  if (!Array.isArray(steps) || !steps.length) return null;
+  const s = steps.slice(0, LESSON_STEPS_MAX).map(n => Math.max(0, Math.min(99, Math.round(Number(n) || 0))));
+  const h = Array.isArray(hints) ? [...new Set(hints.map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < s.length))].sort((a, b) => a - b) : [];
+  return { id, lid, ts, steps: s, errors: s.reduce((a, b) => a + b, 0), hints: h };
+}

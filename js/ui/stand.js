@@ -157,7 +157,7 @@ function todayPanel() {
     : i.kind === "puzzles" ? `<button type="button" data-tgo="puzzles" data-id="${i.theme}">Üben</button>`
     : i.kind === "conv" ? `<button type="button" data-tgo="conv">Konvertieren</button>`
     : i.kind === "opening" ? `<button type="button" data-tgo="opening" data-id="${esc(i.puzzle)}">Üben</button>`
-    : `<button type="button" data-tgo="bot" data-id="${i.level}">Spielen</button>`;
+    : `<button type="button" data-tgo="bot" data-id="${i.level}" data-theme="${esc(i.theme || "")}" data-tname="${esc(i.themeName || "")}">Spielen</button>`;
   h += `<div class="weak"><h3>Dein Plan für heute${P.all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${T.items.map(i =>
     `<li class="${i.n >= i.of ? "done" : ""}"><span class="tick">${i.n >= i.of ? "✓" : `${i.n}/${i.of}`}</span><span>${esc(i.text)}${i.optional ? ' <small class="dim">(freiwillig)</small>' : ""}</span>${btn(i)}</li>`).join("")}</ul>
     <p class="dim">Der Plan kommt aus deinem Lernkonto: die Themen, die in deinen Partien immer wieder schiefgehen, zuerst. Die Aufgaben stammen aus deinen eigenen Partien. Nach jeder neuen Partie rechnet die App neu.</p></div>${moreBox(T.open)}`;
@@ -171,7 +171,7 @@ function todayPanel() {
     else if (k === "lesson") { setView("learn"); openLesson(id); }
     else if (k === "conv") openConv();
     else if (k === "opening") openPuzzle("id=" + encodeURIComponent(id));
-    else { setup.level = +id; setup.trainer = true; if (play && play.over) play = null; setView("play"); }
+    else { setup.level = +id; setup.trainer = true; setup.focus = b.dataset.theme || ""; setup.focusName = b.dataset.tname || ""; if (play && play.over) play = null; setView("play"); }
   });
   bindMore(todayPanel);
 }

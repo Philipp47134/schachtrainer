@@ -20,7 +20,7 @@ async function openPuzzle(query) {
    
     return;
   }
-  puzzle = { ...z, state: "ask", wrong: 0, single: !!query };
+  puzzle = { ...z, state: "ask", wrong: 0, single: !!query, t0: Date.now(), first: null, shown: false };
   board.flip = z.color === "b";
   trainPanel();
 }
@@ -39,7 +39,7 @@ function trainPanel(msg = "") {
  
   if (done) { $("#next").onclick = () => openPuzzle(); $("#game").onclick = () => openGame(z.game, z.ply); ideaButton(); }
   else { if (miss) $("#again").onclick = () => { z.state = "ask"; z.miss = null; trainPanel(); };
-    $("#hint").onclick = () => { z.hinted = true; trainPanel(msg); }; $("#show").onclick = () => { z.after = null; endPuzzle(false, ""); }; }
+    $("#hint").onclick = () => { z.hinted = true; trainPanel(msg); }; $("#show").onclick = () => { z.after = null; z.shown = true; endPuzzle(false, ""); }; }
 }
 // ---------- Lektionen: kurze Erklärung, dann Übung auf dem Brett ----------
 let lesson = null, lessonCat = "open";
@@ -94,14 +94,14 @@ async function openMyLesson(color, family) {
   if (view !== "learn" || lesson !== tok) return;
   if (!L || L.none || L.loading) { $("#panel").innerHTML = `<button type="button" class="quiet" id="l-back">← Alle Lektionen</button><p>${L && L.loading ? "Die Eröffnungsliste wird noch geladen. Versuch es gleich nochmal." : "Zu dieser Eröffnung gibt es noch zu wenige Partien für eine Lektion."}</p>`; $("#l-back").onclick = () => lessonsPanel(); lesson = null; return; }
   lessonCat = "open";
-  lesson = { L, i: -1, fen: null, state: "intro", wrong: 0, msg: "", hinted: false };
+  lesson = { L, i: -1, fen: null, state: "intro", wrong: 0, msg: "", hinted: false, errs: [], hints: [] };
   lessonStep(0);
 }
 function openLesson(id) {
   const L = window.LESSONS.find(x => x.id === id);
   if (!L) return lessonsPanel();
   lessonCat = L.cat;
-  lesson = { L, i: -1, fen: null, state: "intro", wrong: 0, msg: "", hinted: false };
+  lesson = { L, i: -1, fen: null, state: "intro", wrong: 0, msg: "", hinted: false, errs: [], hints: [] };
   lessonStep(0);
 }
 function lessonStep(i) {
@@ -136,7 +136,7 @@ function lessonPanel() {
       : z.state === "ok" ? `<button type="button" class="primary" id="l-go">${z.i + 1 < L.steps.length ? "Weiter" : "Fertig"}</button>`
       : z.state === "ask" ? `<button type="button" id="l-hint"${z.hinted ? " disabled" : ""}>Tipp</button>${z.wrong ? '<button type="button" id="l-show">Lösung zeigen</button>' : ""}` : ""}</div>`;
   $("#l-back").onclick = () => lessonsPanel();
-  if ($("#l-hint")) $("#l-hint").onclick = () => { z.hinted = true; lessonPanel(); };
+  if ($("#l-hint")) $("#l-hint").onclick = () => { z.hinted = true; if (!z.hints.includes(z.i)) z.hints.push(z.i); lessonPanel(); };
   if ($("#l-show")) $("#l-show").onclick = () => { z.showArrow = true; z.msg = `<p>Die Lösung ist der grüne Pfeil. Spiel ihn auf dem Brett.</p>`; lessonPanel(); };
   if ($("#l-go")) $("#l-go").onclick = () => z.i + 1 < L.steps.length ? lessonStep(z.i + 1) : lessonEnd();
   if ($("#l-again")) $("#l-again").onclick = () => L.my ? openMyLesson(L.color, L.family) : openLesson(L.id);
@@ -155,7 +155,7 @@ function lessonEnd() {
   }
   const done = lessonsDone();
   if (!done.includes(lesson.L.id)) { done.push(lesson.L.id); localStorage.setItem("lessonsDone", JSON.stringify(done)); }
-  api("lesson_done", { id: lesson.L.id }).catch(() => {});   // mit Datum fuers Lernkonto
+  api("lesson_done", { id: lesson.L.id, steps: lesson.L.steps.map((_, i) => lesson.errs[i] || 0), hints: lesson.hints }).catch(() => {});   // mit Datum fuers Lernkonto
   lesson.state = "end"; lesson.msg = "";
   playSound("end");
   lessonPanel();
@@ -183,7 +183,7 @@ async function lessonMove(u) {
     return;
   }
   // falscher Zug: kurz zeigen, dann zurück
-  z.wrong++; z.state = "wrong";
+  z.wrong++; z.state = "wrong"; z.errs[z.i] = (z.errs[z.i] || 0) + 1;   // D5: Fehler je Schritt
   z.msg = `<p class="bad-text">${esc(bad[u] || (after.stalemate ? "Patt! Der Gegner hat keinen Zug und steht nicht im Schach. Das ist Remis." : "Nicht ganz. Versuch es nochmal."))}</p>`;
   if (!bad[u] && z.wrong >= 1) z.hinted = true;
   lessonBoard(after, u, false); snd();
@@ -406,6 +406,7 @@ function stopSolution(redraw = true) {
 
 async function solve(u) {
   const z = puzzle;
+  if (!z.first) z.first = u;   // D3: erster gezogener Zug wird mit dem Ergebnis gespeichert
   z.state = "wait";
   board.legal = []; board.last = u; board.sel = null; draw();
   let ok, after, res;
@@ -441,7 +442,7 @@ async function solve(u) {
 async function endPuzzle(ok, msg) {
   const z = puzzle;
   z.state = "done";
-  const r = await api("rate", { id: z.id, ok }).catch(() => null);
+  const r = await api("rate", { id: z.id, ok, uci: z.first, sec: (Date.now() - z.t0) / 1000, hint: !!z.hinted, shown: !!z.shown }).catch(() => null);
   if (puzzle !== z || view !== "train") return;
   z.msg = msg + (r ? `<p class="dim">${ok ? `Kommt in ${r.days} ${r.days === 1 ? "Tag" : "Tagen"} wieder.` : "Kommt bald noch einmal dran."}</p>` : "");
   trainPanel(z.msg);

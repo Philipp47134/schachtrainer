@@ -82,14 +82,17 @@ function kontoPanel() {
   $("#k-back").onclick = () => { weakSub = ""; $("#panel").scrollTop = 0; weakPanel(); };
   bindKonto();
 }
+// D3/D5: Tipp, Zeit und Lektionsfehler, soweit gespeichert
+const pzMore = p => { const x = [p.hint ? `${p.hint} mit Tipp` : "", p.sec != null ? `meist ${p.sec} s` : ""].filter(Boolean); return x.length ? ` (${x.join(", ")})` : ""; };
+const lesMore = l => { const x = [l.ts ? fmtDate(l.ts) : "", l.errors != null ? `zuletzt ${l.errors} Fehler` : ""].filter(Boolean); return x.length ? ` (${x.join(", ")})` : ""; };
 function kontoDetail(t) {
   if (!t) { kontoTheme = ""; return kontoPanel(); }
   const s = t.sources, [lv, cls] = LEVEL[t.level], g = s.games;
   const src = [];
   src.push(`<tr><td>${g.winning ? "Partien mit Gewinnstellung" : "Eigene Partien"}</td><td>${g.window ? `${g.winning ? "nicht gewonnen" : "Fehler"} in ${g.hits} von ${g.window}` : "–"}</td><td>${g.score ?? "–"}</td></tr>`);
-  src.push(`<tr><td>${s.puzzles.conv ? "Konvertieren-Übungen" : "Aufgaben"}</td><td>${s.puzzles.recent ? `${s.puzzles.ok} von ${s.puzzles.recent} ${s.puzzles.conv ? "gewonnen" : "richtig"}` : "noch keine"}</td><td>${s.puzzles.score ?? "–"}</td></tr>`);
+  src.push(`<tr><td>${s.puzzles.conv ? "Konvertieren-Übungen" : "Aufgaben"}</td><td>${s.puzzles.recent ? `${s.puzzles.ok} von ${s.puzzles.recent} ${s.puzzles.conv ? "gewonnen" : "richtig"}${pzMore(s.puzzles)}` : "noch keine"}</td><td>${s.puzzles.score ?? "–"}</td></tr>`);
   if (!s.puzzles.conv) src.push(`<tr><td>Bot-Tests</td><td>${s.tests.n ? `${s.tests.pass} von ${s.tests.n} gesehen` : "noch keine"}</td><td>${s.tests.score ?? "–"}</td></tr>`);
-  src.push(`<tr><td>Lektionen</td><td colspan="2">${s.lessons.length ? s.lessons.map(l => esc(l.title) + (l.ts ? ` (${fmtDate(l.ts)})` : "")).join(", ") : "keine erledigt"}</td></tr>`);
+  src.push(`<tr><td>Lektionen</td><td colspan="2">${s.lessons.length ? s.lessons.map(l => esc(l.title) + lesMore(l)).join(", ") : "keine erledigt"}</td></tr>`);
   if (s.reasons) src.push(`<tr><td>Eigene Gründe</td><td colspan="2">${s.reasons} Niederlagen mit diesem Fehler begründet</td></tr>`);
   if (s.convErrors) src.push(`<tr><td>Fehler beim Verwerten</td><td colspan="2">${s.convErrors} aus Übungen gespeichert</td></tr>`);
   const kind = t.recurring ? `<p class="bad-text">Wiederkehrende Schwäche: kam in ${g.hits} der letzten ${g.window} Partien vor.</p>`

@@ -15,7 +15,7 @@ const parseList = s => { try { const v = JSON.parse(s || "[]"); return Array.isA
 export function unionList(a, b) { const out = parseList(a); for (const x of parseList(b)) if (!out.includes(x)) out.push(x); return out; }
 
 // Eintraege im meta-Speicher, die nur einmal geschrieben werden (Lernkonto: Lektion erledigt mit Datum, Konvertieren-Fehler)
-const LOG_KINDS = ["lesson", "convrev"];
+const LOG_KINDS = ["lesson", "convrev", "lessonrun"];
 
 // Wert fuer PostgREST-Filter in Anfuehrungszeichen (id kann Doppelpunkte o. ae. enthalten)
 const q = v => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -127,7 +127,9 @@ export class Sync {
     for (let i = 0; i < keys.length; i += 200) {
       const part = keys.slice(i, i + 200), rows = [], packed = [];
       for (const k of part) {
-        const [kind, ...rest] = k.split("|"), id = rest.join("|"), data = this.rowFor(kind, id);
+        const [kind, ...rest] = k.split("|");
+        if (rest.length > 1 && rest[0] === kind && kind !== "analysis") rest.shift();   // alte Warteschlange: "lesson|lesson|id"
+        const id = rest.join("|"), data = this.rowFor(kind, id);
         if (data === null) continue;
         // Analysen kompakt senden (eigene Art); passt eine nicht verlustfrei, geht sie im alten, vollen Format
         const c = kind === "analysis" ? pack(data) : null;

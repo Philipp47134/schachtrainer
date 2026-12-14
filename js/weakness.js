@@ -177,6 +177,13 @@ export function weights(prof) {
   return w;
 }
 
+// E6: Schwerpunkt der Trainingspartie aus dem Lernkonto (Startseite "Heute"): dieses Thema deutlich haeufiger testen
+export const FOCUS_BOOST = 2.5;
+export function focusWeights(w, focus) {
+  if (!focus || !(focus in w)) return w;
+  return { ...w, [focus]: w[focus] + FOCUS_BOOST };
+}
+
 export function collect_tests(list) {
   const out = {};
   for (const r of list) for (const t of r) {
