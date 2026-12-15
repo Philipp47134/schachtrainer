@@ -323,6 +323,10 @@ for (const ph of ["open", "mid"])
   t("J7: höchstens ein Unsicher-Satz", (a77.why.match(/Unsicher:/g) || []).length === 1, a77.why);
   const a69 = run(A, 69);
   t("J6: Schlag ohne Rückschlag heißt nicht 'tauscht ab' (gxf3)", /gxf3 schlägt den Springer auf f3/.test(a69.why) && !/tauscht/.test(a69.why), a69.why);
+  const a16 = run(A, 16);
+  t("J6: sofortiger Schlag vor Strategie-Text zur offenen Linie (Txd5)", a16.tag === "Bauer verloren" && /Bauer auf d5 ungedeckt: Txd5/.test(a16.why) && (a16.side || []).some(x => /d-Linie/.test(x.text)), a16.tag + " " + a16.why);
+  const a74 = run(A, 74);
+  t("J7: kein Eröffnungs-Hinweis neben einer konkreten Drohung (Sd2)", !(a74.side || []).some(x => /Rochade/.test(x.text)), JSON.stringify(a74.side));
   t("J6: konkreter Schlag bleibt, nur Einordnung dazu (Txg7)", a72.tag === "Schlagzug übersehen" && /Trotzdem stehst du danach weiter klar besser/.test(a72.why), a72.tag + " " + a72.why);
 }
 {
