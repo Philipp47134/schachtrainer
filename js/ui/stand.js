@@ -122,6 +122,7 @@ function progPanel() {
 // ---------- Heute (Startseite) ----------
 // Tagesplan aus dem Lernkonto: fällige Wiederholungen, wichtigste Schwäche, passende Lektion und Aufgaben, optional eine Partie.
 let todayData = null;
+if (window.SYNC) window.SYNC.onChange = () => { if (view === "today" && todayData && $("#panel .plan")) todayPanel(); };   // Abgleich-Zeile aktuell halten
 async function loadToday() {
   if (!todayData) $("#panel").innerHTML = "<h2>Heute</h2><p>Wird geladen ...</p>";
   try { todayData = await api(`today?target=${+localStorage.getItem("eloGoal") || 1000}&done=${encodeURIComponent(lessonsDone().join(","))}`); }
@@ -132,10 +133,31 @@ async function loadToday() {
   }
   if (view === "today") todayPanel();
 }
+// Abgleich zwischen Geraeten: auf der Startseite sichtbar, ob dieses Geraet die Erledigungen der anderen bekommt
+function syncHint() {
+  const S = window.SYNC;
+  if (!S || !S.configured()) return "";
+  const last = +localStorage.getItem("syncLast") || 0, at = last ? new Date(last) : null;
+  const when = at ? (at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : at.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })) : "noch nie";
+  if (!S.session()) return `<div class="weak synchint"><p class="bad-text">Abgleich ist aus: dieses Gerät ist nicht angemeldet. Was du auf anderen Geräten erledigst, fehlt hier.</p>
+    <div class="actions"><button type="button" class="primary" data-sync="login">Anmelden</button></div></div>`;
+  if (S.state === "error") return `<div class="weak synchint"><p class="bad-text">${esc(S.text)}</p><p class="dim">Zuletzt abgeglichen: ${when}</p>
+    <div class="actions"><button type="button" data-sync="now">Erneut abgleichen</button></div></div>`;
+  return `<p class="dim synchint">${S.state === "running" ? "Gleiche gerade ab ..." : `Mit deinen anderen Geräten abgeglichen: ${when}`} <button type="button" class="quiet" data-sync="now">Jetzt abgleichen</button></p>`;
+}
+function bindSyncHint(again) {
+  document.querySelectorAll("#panel [data-sync]").forEach(b => b.onclick = async () => {
+    if (b.dataset.sync === "login") return setView("set");
+    b.disabled = true; b.textContent = "Gleiche ab ...";
+    await window.SYNC.run();
+    again();
+  });
+}
 function todayPanel() {
   const T = todayData, P = T.progress, top = $("#panel").scrollTop, f = T.focus;
   const date = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
-  let h = `<h2>Heute <span class="dim today-date">${esc(date)}</span></h2>`;
+  const sh = syncHint(), warn = sh.includes("bad-text");   // Warnung oben, sonst unten nur der Zeitpunkt
+  let h = `<h2>Heute <span class="dim today-date">${esc(date)}</span></h2>${warn ? sh : ""}`;
   // Fortschritt des Tages
   h += `<div class="goalbar" role="img" aria-label="Tagesplan ${P.pct} % erledigt"><div style="width:${P.pct}%"></div><span>${P.all ? "Alles geschafft!" : `${P.n} von ${P.of} erledigt`}</span><span>${P.pct} %</span></div>`;
   const D = T.today;
@@ -160,7 +182,7 @@ function todayPanel() {
     : `<button type="button" data-tgo="bot" data-id="${i.level}" data-theme="${esc(i.theme || "")}" data-tname="${esc(i.themeName || "")}">Spielen</button>`;
   h += `<div class="weak"><h3>Dein Plan für heute${P.all ? ' <span class="good-text">– alles geschafft!</span>' : ""}</h3><ul class="plan">${T.items.map(i =>
     `<li class="${i.n >= i.of ? "done" : ""}"><span class="tick">${i.n >= i.of ? "✓" : `${i.n}/${i.of}`}</span><span>${esc(i.text)}${i.optional ? ' <small class="dim">(freiwillig)</small>' : ""}</span>${btn(i)}</li>`).join("")}</ul>
-    <p class="dim">Der Plan kommt aus deinem Lernkonto: die Themen, die in deinen Partien immer wieder schiefgehen, zuerst. Die Aufgaben stammen aus deinen eigenen Partien. Nach jeder neuen Partie rechnet die App neu.</p></div>${moreBox(T.open)}`;
+    <p class="dim">Der Plan kommt aus deinem Lernkonto: die Themen, die in deinen Partien immer wieder schiefgehen, zuerst. Die Aufgaben stammen aus deinen eigenen Partien. Nach jeder neuen Partie rechnet die App neu.</p></div>${warn ? "" : sh}${moreBox(T.open)}`;
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = top;
   document.querySelectorAll("#panel [data-konto]").forEach(b => b.onclick = () => { weakSub = "konto"; kontoTheme = b.dataset.konto; setView("weak"); });
@@ -173,6 +195,7 @@ function todayPanel() {
     else if (k === "opening") openPuzzle("id=" + encodeURIComponent(id));
     else { setup.level = +id; setup.trainer = true; setup.focus = b.dataset.theme || ""; setup.focusName = b.dataset.tname || ""; if (play && play.over) play = null; setView("play"); }
   });
+  bindSyncHint(loadToday);
   bindMore(todayPanel);
 }
 

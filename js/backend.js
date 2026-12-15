@@ -998,7 +998,10 @@ export class Backend {
     }
     done.bot = this.gamesAll().filter(g => g.source === "bot" && g.end_time >= day).length;
     done.conv = this.store.all("conv_log").filter(r => r.ts >= day).length;
-    done.lessons = LESSONS.filter(L => { const m = this.store.meta("lesson|" + L.id); return m && m.ts >= day; }).map(L => L.id);
+    // Lektion heute erledigt: erstes Mal (lesson|id) oder ein weiterer Durchgang heute (lessonrun, auch von einem anderen Geraet)
+    const ranToday = new Set();
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("lessonrun|") && v && v.ts >= day) ranToday.add(v.lid);
+    done.lessons = LESSONS.filter(L => { const m = this.store.meta("lesson|" + L.id); return (m && m.ts >= day) || ranToday.has(L.id); }).map(L => L.id);
     target = Math.max(400, Math.min(3000, Math.round(+target || 1000)));
     const lv = bots.LEVELS.map(l => l.id).filter(l => l <= 1200).reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a, 800);
     const konto = this.lernkonto();

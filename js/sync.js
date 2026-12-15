@@ -26,7 +26,11 @@ export class Sync {
     this.state = "off"; this.text = ""; this.busy = false; this.timer = null;
     this.store.listeners.push(() => this.soon());
     addEventListener("online", () => this.soon(1000));
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") this.soon(500); });
+    // Sichtbar: gleich holen. Verdeckt (App geschlossen, Handy gesperrt): Erledigtes sofort senden, nicht erst in 3 s
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") this.soon(500);
+      else if (this.store.m.outbox.size) this.soon(0);
+    });
     setInterval(() => this.soon(0), 5 * 60 * 1000);
     if (this.configured() && this.session()) this.soon(500);
   }
@@ -55,7 +59,7 @@ export class Sync {
     const c = this.config();
     const r = await fetch(`${c.url}/auth/v1/${path}`, { method: "POST", headers: { apikey: c.key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.msg || d.error_description || d.message || "Anmeldung fehlgeschlagen");
+    if (!r.ok) { const e = new Error(d.msg || d.error_description || d.message || "Anmeldung fehlgeschlagen"); e.status = r.status; throw e; }
     return d;
   }
   keep(d) {
@@ -76,7 +80,14 @@ export class Sync {
     if (!s) return null;
     if (Date.now() / 1000 > s.exp) {
       try { this.keep(await this.auth("token?grant_type=refresh_token", { refresh_token: s.refresh })); s = this.session(); }
-      catch (e) { if (navigator.onLine) this.logout(); throw e; }
+      catch (e) {
+        // Nur abmelden, wenn der Server die Anmeldung wirklich ablehnt. Netzfehler (Handy wacht auf, kein Empfang) sind
+        // kein Grund: sonst ist der Abgleich danach still aus und Erledigtes vom anderen Geraet kommt nie an.
+        const now = this.session();
+        if (now && now.refresh !== s.refresh) return now;   // anderer Tab hat die Anmeldung gerade erneuert
+        if (e.status >= 400 && e.status < 500) { this.logout(); this.text = "Abgemeldet: bitte in den Einstellungen neu anmelden"; }
+        throw e;
+      }
     }
     return s;
   }
@@ -107,7 +118,7 @@ export class Sync {
       if (this.reload) { this.reload = false; setTimeout(() => location.reload(), 300); }
     } catch (e) {
       console.error(e); this.state = "error"; this.text = "Abgleich fehlgeschlagen: " + e.message;
-    } finally { this.busy = false; }
+    } finally { this.busy = false; if (this.onChange) try { this.onChange(); } catch (e) { console.error(e); } }
   }
   settingsRow() {
     const v = {}; for (const k of SETTING_KEYS) if (LS.getItem(k) !== null) v[k] = LS.getItem(k);
