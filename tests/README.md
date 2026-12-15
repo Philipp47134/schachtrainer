@@ -155,3 +155,5 @@ node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json
 **PGN ins Fenster ziehen, importierte Partien finden:** `node tests/drop-browser.mjs [--shots Ordner]` (Datei-Drop, Knopf „Importierte Partien zeigen“, Filter „Lichess / PGN“, doppelte Partien, falscher Dateityp).
 
 **Pfeilfarbe Partieanalyse:** `node tests/pfeil-browser.mjs [--shots Ordner]` (Pfeil „bester Zug“ in der Partieanalyse gelb wie ein selbst gezeichneter Pfeil, rgb(255,170,0) mit Deckkraft .72; Üben-Pfeil bleibt grün, Fehlerpfeil rot; PC und Handy).
+
+**Automatischer Prüfer (Phase J, Plan 1+2):** Daten `node tests/werkzeuge/pruefer-daten.mjs <Archive> <daten.json> [N] import_analysis*.json` (Stockfish 16 unter /usr/games/stockfish), Urteil `node tests/werkzeuge/pruefer.mjs <daten.json> [--hand stufe]`. Ergebnis: `ergebnis-pruefer.md`.
