@@ -10,6 +10,9 @@
 //   übersehen   Stellungstext oder Rückfalltext, obwohl Stockfish einen Materialunterschied von mindestens 2 zeigt
 //   stellung    Stellungstext ohne Materialunterschied bei Stockfish (nicht automatisch prüfbar)
 //   allgemein   Rückfalltext ohne Materialunterschied
+// Mit Feld sf11 (tests/werkzeuge/stellung-daten.mjs) wird "stellung" geteilt: stellung+ = der zum Text passende Bewertungsteil von
+// Stockfish 11 (Königssicherheit, Mobilität, Bauern ...) ist nach dem Partiezug mindestens 0,3 Bauern schlechter, stellung- = nicht.
+// Eichung A/B (Stand EXPLAIN_VERSION 23): stellung- war von Hand nie R (0 von 15), stellung+ 7 von 18.
 import fs from "fs";
 import { Board, Move } from "../../js/pc.js";
 import { explainFull, explainText, settle, kindOf, proofOf, FALLBACK_TAG, _pruef } from "../../js/explain.js";
@@ -18,6 +21,25 @@ const args = process.argv.slice(2);
 const file = args[0], flag = k => args.includes(k), val = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const data = JSON.parse(fs.readFileSync(file, "utf8"));
 const N = 13;
+// Stellungstexte -> Bewertungsteile von Stockfish 11, die den Text stützen
+const TERM_OF = {
+  "King safety": ["Königsangriff zugelassen", "Königsangriff vorbereitet", "Königsstellung geschwächt", "Offene Linie vor dem König", "Rochaderecht verloren", "Rochade verschenkt", "Rochade verpasst",
+    "Offene Linie abgegeben", "Verdopplung zugelassen", "Entwicklung vernachlässigt", "Drohung zugelassen", "Angriff verpasst", "Initiative verpasst"],
+  Mobility: ["Figur nicht verbessert", "Figur passiv", "Gegner wird aktiv", "Figur ins Abseits", "Entwicklung vernachlässigt", "Entwicklungsrückstand", "Tempo hergegeben", "Dame zu früh",
+    "Figur zurückgezogen", "Initiative verpasst", "König nicht aktiviert", "Zentrum vernachlässigt", "Zentrum aufgegeben", "Angriff verpasst"],
+  Pawns: ["Isolierter Bauer", "Bauernschwäche", "Doppelbauer", "Rückständiger Bauer", "Bauerntausch verpasst", "Zentrum vernachlässigt", "Zentrum aufgegeben"],
+  Passed: ["Freibauer für den Gegner", "Turm vor den Freibauern", "Turm hinter den Freibauern verpasst", "Freibauer vergessen", "Freibauer unterschätzt"],
+  Space: ["Zentrum vernachlässigt", "Zentrum aufgegeben", "Raumnachteil"],
+  Rooks: ["Offene Linie abgegeben", "Verdopplung zugelassen", "Offene Linie übersehen", "Turm auf der 2. Reihe zugelassen"],
+  Bishops: ["Schlechter Läufer"], Imbalance: ["Läuferpaar abgegeben"], Knights: ["Vorposten für den Gegner"],
+  Threats: ["Drohung zugelassen", "Angriff verpasst", "Schlagzug übersehen", "Abtausch verpasst", "Initiative verpasst"],
+};
+const TERMS_FOR = {};
+for (const [t, tags] of Object.entries(TERM_OF)) for (const g of tags) (TERMS_FOR[g] ||= []).push(t);
+export function stellungUrteil(e, tag) {
+  if (!e.sf11 || !TERMS_FOR[tag]) return "stellung";
+  return TERMS_FOR[tag].some(t => e.sf11.d[t] <= -0.3) ? "stellung+" : "stellung-";
+}
 
 export function urteil(e) {
   const b = new Board(e.fen), m = Move.from_uci(e.uci), a = b.copy(false); a.push(m);
@@ -63,7 +85,9 @@ export function urteil(e) {
     out.u = !pr.proof ? "widerlegt" : diff >= 1 ? "bestätigt" : "teilweise";
     return out;
   }
-  out.u = diff >= 2 ? "übersehen" : kind === "none" ? "allgemein" : "stellung";
+  out.u = diff >= 2 ? "übersehen" : kind === "none" ? "allgemein" : stellungUrteil(e, r.tag);
+  // Rückfalltext: welcher Bewertungsteil von Stockfish 11 verliert am meisten? (zeigt, was eine Erklärung nennen müsste)
+  if (e.sf11 && out.u !== "bestätigt") out.sf11 = Object.entries(e.sf11.d).filter(([t]) => !["Material", "Imbalance", "Total"].includes(t)).sort((a, b) => a[1] - b[1])[0];
   return out;
 }
 
@@ -71,7 +95,7 @@ const res = data.map(e => ({ id: e.nr ?? `${e.gid}:${e.ply}`, cls: e.cls, ...urt
 const cnt = {}; for (const x of res) cnt[x.u] = (cnt[x.u] || 0) + 1;
 const pct = n => `${n} (${Math.round(100 * n / res.length)} %)`;
 console.log(`${res.length} Erklärungen geprüft`);
-for (const k of ["bestätigt", "teilweise", "widerlegt", "übersehen", "stellung", "allgemein"]) console.log(`  ${k.padEnd(11)} ${pct(cnt[k] || 0)}`);
+for (const k of ["bestätigt", "teilweise", "widerlegt", "übersehen", "stellung", "stellung+", "stellung-", "allgemein"]) if (cnt[k] || k !== "stellung") console.log(`  ${k.padEnd(11)} ${pct(cnt[k] || 0)}`);
 if (val("--hand")) {
   const t = {};
   for (const x of res) { t[x.u] ||= {}; t[x.u][x.hand] = (t[x.u][x.hand] || 0) + 1; }

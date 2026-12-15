@@ -35,3 +35,26 @@ Unsichere Texte: „zweite, kürzere Prüfung“ 190 (13 % widerlegt), „Verlus
 - Abstimmung über die gleich starken Antworten der Nachanalyse, wenn kurze und lange Prüfung sich widersprechen:
   ändert nur 1 von 575 Texten.
 - Nebenvarianten-Aussage nur bei Patzern/verpassten Chancen: widerlegt 82 → 77, aber Gold und Kontrolle je 1 schlechter.
+
+## Stellungstexte mit Stockfish 11 prüfen (15.12., Schwerpunkt Stellungsfehler)
+
+`node tests/werkzeuge/stellung-daten.mjs <daten.json> <stockfish11>` ergänzt je Fehler die Bewertungsteile der klassischen
+Stockfish-11-Bewertung (Königssicherheit, Mobilität, Bauern, Freibauern, Raum, Drohungen …) an den ruhigen Endstellungen der
+Stockfish-16-Varianten. Der Prüfer teilt Stellungstexte dann in `stellung+` (der passende Teil ist mindestens 0,3 Bauern schlechter)
+und `stellung-` (nicht gestützt).
+
+| Satz | stellung+ | stellung- |
+|---|---|---|
+| 1.237 eigene Fehler | 91 | 89 |
+| A (Hand) | 10: R 4, T 2, F 1, G 3 | 9: R 0, T 4, F 1, G 4 |
+| B (Hand) | 11: R 3, T 5, G 3 | 6: R 0, T 1, F 2, G 3 |
+
+Ungestützte Stellungstexte waren von Hand nie richtig. Gestützt heißt aber noch nicht richtig (R 7 von 21).
+
+Positionsfälle (gleiches Material am Ende beider Stockfish-16-Varianten, 202 Fehler), größter Verlust nach Stockfish 11:
+Königssicherheit 58, Drohungen am Variantenende 41, Mobilität 22, Freibauern 13, Bauern 11, Türme 6, Rest wenige.
+
+Grenze: Derselbe Bewertungsteil an den Enden der App-Varianten und der Stockfish-16-Varianten stimmt nur in rund der Hälfte der
+Fälle überein (Königssicherheit ≤ −0,5 auf App-Varianten: 42 von 82 auch auf Stockfish-Varianten). Ein nachgebautes Maß für die
+Königsgefahr trifft auf den App-Varianten 50–55 % (Grundrate 40 %). Statische Merkmale am Ende einer Variante sind deshalb kein
+sicherer Beleg für die Hauptursache.
