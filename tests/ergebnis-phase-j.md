@@ -8,7 +8,8 @@ Bewertungsregeln: `bewertung-leitfaden.md`.
 |---|---|---|---|---|---|---|---|
 | Ausgang (PR #59) | – | 57 | 25 | 8 | 10 | – | – |
 | J1+J3+J5 | #60 | 59 | 23 | 8 | 10 | 1 besser, 0 schlechter | 0 / 0 |
-| J6 Teil 1 | dieser | 63 | 21 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
+| J6 Teil 1 | #61 | 63 | 21 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
+| J6/J7 Teil 2 | dieser | 65 | 19 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
 
 ## J1 Messgrundlage
 - `bewertung-leitfaden.md`: was R/T/F/G heißt, Sonderfälle, Messregeln.
@@ -48,3 +49,12 @@ Verworfen (gemessen): Stellungstext ersetzen, wenn die Bilanz gleich der besten 
   #8 F → T (Einordnung richtig, Nebensatz Turm vor Freibauer bleibt unpassend), #16 F → F (Hauptursache weiter falsch), #72 R → R.
 - Satz B: 3 Texte anders, Satz C: 5 Texte anders (nicht gelesen).
 - Gold „Falsche ohne Unsicher“ 25 wie main, Kontrolle 14 wie main.
+
+## J6/J7 Teil 2 (EXPLAIN_VERSION 22)
+- Besserer Zug schlägt ohne Rückschlag in der Variante: „schlägt den Springer“ (bzw. „holt … zurück“, wenn man so viel zurückliegt)
+  statt „tauscht … ab“.
+- Fällt ein Stein durch einen Bauernschlag und wird der Bauer dadurch frei: „Danach hat der Gegner auf a5 einen Freibauern.“
+- Dieselbe Figur hätte ein Feld mit mindestens 4 Feldern mehr Kontrolle gehabt (ruhige Züge, kein Schach): „Der Springer geht nach c8
+  und kontrolliert dort nur 4 Felder. Mit Sf5 stünde er auf f5 und kontrollierte 8.“ (Gruppe 4,95, vor allgemeinen Stellungstexten)
+- Höchstens ein Unsicher-Satz je Erklärung.
+- Satz A: #4 T → R (Freibauer), #77 T → R (ein Unsicher-Satz), #13/#24/#69/#85 nur „schlägt“ statt „tauscht ab“ (Stufe gleich).
