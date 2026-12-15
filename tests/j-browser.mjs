@@ -30,7 +30,7 @@ for (const [set, id] of FAELLE) {
   const an = JSON.parse(JSON.stringify(a));
   // Nachanalyse aus dem Testsatz für alle Stellungen dieser Partie, die im Satz vorkommen
   for (const [s2, i2] of FAELLE) { const h = SETS[s2][0].find(x => x.id === i2); if (h.game === g.game) an.moves[h.ply].deep = SETS[s2][1][i2]; }
-  an.dv = 2;
+  an.dv = 2; an.zv = 1;   // Zusatzsuche gilt als erledigt (eigener Test: zusatz-browser.mjs)
   src.push({ id: g.game, moves: an.moves.map(m => m.uci), analysis: an, me_white: g.ply % 2 === 0 ? 1 : 0 });
 }
 const games = src.map((g, k) => {

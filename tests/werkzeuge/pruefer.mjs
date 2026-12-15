@@ -43,7 +43,7 @@ export function stellungUrteil(e, tag) {
 
 export function urteil(e) {
   const b = new Board(e.fen), m = Move.from_uci(e.uci), a = b.copy(false); a.push(m);
-  const r = explainFull(b, m, e.p, e.q, e.cls, true, e.deep);
+  const r = explainFull(b, m, e.p, e.q, e.cls, true, e.z && e.deep && !flag("--ohne-zusatz") ? { ...e.deep, z: e.z } : e.deep);   // Feld z: Zusatzsuche (zusatz-daten.mjs)
   const kind = r.tag === FALLBACK_TAG ? "none" : (r.kind && r.kind !== "none" ? r.kind : kindOf(r.tag));
   const sb = e.sf && e.sf.b && e.sf.b[0], sa = e.sf && e.sf.a && e.sf.a[0];
   const s = b.turn ? 1 : -1;

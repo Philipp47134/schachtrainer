@@ -15,7 +15,7 @@ import { events, eventText } from "./ereignis.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 24;  // 24: Stellungsfehler mit konkreten Ereignissen aus der Variante (Angriff mit Tempo, Gabel, Schach kostet die Rochade, Figuren gegen den König; js/ereignis.js). 23: Phase J7 (keine Eröffnungs-Nebenursache neben Material oder Drohung, sofortiger Schlag vor Strategie-Text zur offenen Linie). 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 25;  // 25: Zusatzsuche für unerklärte Fehler (deep.z, Grund nur bei Übereinstimmung aller gleich starken Antworten). 24: Stellungsfehler mit konkreten Ereignissen aus der Variante (Angriff mit Tempo, Gabel, Schach kostet die Rochade, Figuren gegen den König; js/ereignis.js). 23: Phase J7 (keine Eröffnungs-Nebenursache neben Material oder Drohung, sofortiger Schlag vor Strategie-Text zur offenen Linie). 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -563,10 +563,40 @@ function explainCore(b, m, p, q, cls, own, deep) {
 // b: Stellung vor dem Zug, m: Partiezug, p/q: Bewertung vor/nach dem Zug (Sicht Weiss), own: Zug des Nutzers
 // -> { tag, why, refute, better, tip, text }
 export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null) {
-  const r = mechanismus(b, m, p, q, own, deep, explainDeep(b, m, p, q, cls, own, deep));
+  let r = klarer(b, m, p, q, own, mechanismus(b, m, p, q, own, deep, explainDeep(b, m, p, q, cls, own, deep)), cls);
+  if (deep && deep.z) r = zusatzGrund(b, m, p, q, cls, own, deep, r);
   // Phase B8: Lerntipp mit Textgedaechtnis neu waehlen (nur eigene Fehler, gleicher Kontext wie beim Befund)
   if (mem && own && r.tctx) r.tip = tipFor(r.tag, r.tctx, r.tkey, mem);
-  return klarer(b, m, p, q, own, r, cls);
+  return r;
+}
+// Phase J (Zusatzsuche, Philipp 15.12.): Bleibt ein Fehler nach 1–3 Zügen unerklärt, wurden die besten Antworten des Gegners
+// tiefer gerechnet (deep.z, analysis.zusatz). Die vorhandenen Regeln werden auf jede dieser Antworten angewendet. Ein konkreter
+// Grund (Material, Matt, Remis) ersetzt den Stellungstext nur, wenn alle gleich starken Antworten denselben Grund zeigen
+// (gleiche Art, gleiche Steine). Sonst bleibt der bisherige Text.
+const KONKRET = new Set(["lost", "won", "matez", "matev", "remis"]);
+function zusatzGrund(b, m, p, q, cls, own, deep, r) {
+  const z = deep.z;
+  if (!needsZusatz(r) || !z.p || !z.p.pv || !z.p.pv.length || !z.q || !z.q.length) return r;
+  if (p.pv && p.pv[0] && z.p.pv[0] !== p.pv[0]) return r;          // bester Zug wie in der Hauptanalyse (Pfeil und Text)
+  const K = x => x.tag === FALLBACK_TAG ? "none" : (x.kind && x.kind !== "none" ? x.kind : kindOf(x.tag));
+  const sig = x => `${K(x)}|${(x.pieces || []).map(([t]) => t).sort().join(",") || x.tag}`;
+  const res = [];
+  for (const zq of z.q) {
+    if (!zq.pv || !zq.pv.length) return r;
+    const d = { ...deep, z: null, p: { ...z.p, alt: [] }, q: { ...zq, alt: [] } };
+    const pI = { ...p, pv: z.p.pv.slice(0, 8) }, qI = { ...q, pv: zq.pv.slice(0, 8) };
+    const x = klarer(b, m, pI, qI, own, mechanismus(b, m, pI, qI, own, d, explainDeep(b, m, pI, qI, cls, own, d)), cls);
+    if (!KONKRET.has(K(x)) || x.sure === false) return r;
+    res.push(x);
+  }
+  if (res.some(x => sig(x) !== sig(res[0]))) return r;
+  const x = res[0];
+  // Verpasster Gewinn: Die Zusatzsuche rechnet nach dem besten Zug nur eine Variante. Die genannten Steine müssen deshalb auch in
+  // der besten Variante der Nachanalyse fallen (zwei unabhängige Suchen stimmen überein).
+  if (K(x) === "won" && x.pieces && x.pieces.length && !(deep.p && deep.p.pv && proofOf(x.pieces, netOf(ledger(b, deep.p.pv, 20)).won).proof)) return r;
+  if (res.length >= 2) x.why = `${x.why.replace(/\.?$/, ".")} Das zeigen alle ${["", "", "zwei", "drei"][res.length] || res.length} gleich starken Antworten der Zusatzsuche.`;
+  x.zusatz = res.length;
+  return x;
 }
 // Pruefung an 100 Partien (14.12.): zwei Faelle, in denen die Erklaerung den Zug nicht verstaendlich machte.
 // 1. Die Stellung bleibt klar gewonnen (vorher und nachher mindestens +4 oder Matt fuer dich), und der Befund ist nur ein
@@ -1461,6 +1491,11 @@ function collect(b, m, p, q, cls, own, deep) {
 }
 
 // Text aus den Teilen: Warum + Widerlegung/Variante + Besser war
+// Phase J (Zusatzsuche): Braucht diese Erklärung die Zusatzsuche? Nur wenn die Regeln nach 1–3 Zügen keinen konkreten Grund
+// finden: Stellungstext (kind pos) oder Rückfalltext.
+export function needsZusatz(r) {
+  return !!r && (r.tag === FALLBACK_TAG || r.kind === "pos" || r.kind === "none");
+}
 export function explainText(r, withBetter = true) {
   const dot = x => /[.!?]$/.test(x) ? x : x + ".";
   // Nebenursachen (Phase 3, hoechstens zwei) stehen hinter der Hauptursache

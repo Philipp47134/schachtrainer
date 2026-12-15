@@ -1,7 +1,7 @@
 // Partie-Analyse: Bewertung jeder Stellung, Zugklassen, Genauigkeit (Lichess-Formel), Erklaerungen.
 import { Board, Move, STARTFEN, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
-import { explain, explainFull, explainText } from "./explain.js";
+import { explain, explainFull, explainText, needsZusatz } from "./explain.js";
 import { VAL, see, fork_targets, is_sac, material } from "./motive.js";
 export { VAL, see, fork_targets, material };
 export { explain, explainFull, explainText };
@@ -165,6 +165,37 @@ export async function deepen(engine, b, m, p, cfg = DEEP) {
   return out;
 }
 
+// Phase J (Philipp 15.12.): Zusatzsuche nur für Fehler, die nach 1–3 Zügen mit den Regeln unerklärt bleiben.
+// Die besten drei Antworten des Gegners werden tiefer gerechnet und lang (bis 24 Halbzüge) weitergespielt, dazu die beste
+// eigene Variante. Die Erklärung nennt einen Grund nur, wenn alle gleich starken Antworten ihn zeigen (explain.js zusatzGrund).
+export const ZUSATZ_VERSION = 1;
+export const ZUSATZ = { nodes: 1000000, multipv: 3, extNodes: 100000, minPlies: 20, maxPlies: 24, window: 80 };
+export async function zusatz(engine, b, m, p, cfg = ZUSATZ) {
+  const t0 = Date.now();
+  m = typeof m === "string" ? Move.from_uci(m) : m;
+  const s = b.turn ? 1 : -1, out = { v: ZUSATZ_VERSION, p: null, q: [] };
+  const want = p && p.pv && p.pv[0];
+  const lb = want ? await engine.analyse(b.fen(), [], { nodes: cfg.nodes }, 1, [want]) : await engine.analyse(b.fen(), [], { nodes: cfg.nodes }, 1);
+  if (lb[0]) out.p = { ...pack(lb[0], s), pv: await longLine(engine, b, lb[0].pv, cfg) };
+  const a = b.copy(false); a.push(m);
+  if (!terminal(a)) {
+    const la = await engine.analyse(a.fen(), [], { nodes: cfg.nodes }, cfg.multipv);
+    const top = la[0];
+    // gleich starke Antworten: höchstens window Centipawns schwächer als die beste (Matt: gleiche Richtung)
+    const near = l => top.mate !== null ? l.mate !== null && Math.sign(l.mate) === Math.sign(top.mate) : l.mate === null && Math.abs(l.score - top.score) <= cfg.window;
+    for (const l of la.filter(near)) out.q.push({ ...pack(l, -s), pv: await longLine(engine, a, l.pv, cfg) });
+  }
+  out.ms = Date.now() - t0;
+  return out;
+}
+
+// Zusatzsuche für eine Zeile, falls die Erklärung mit der Nachanalyse unerklärt bleibt (sonst null). Ergebnis gehört nach deep.z.
+export async function zusatzRow(engine, b, m, p, q, cls, deep) {
+  if (!deep || !deep.p || !deep.q) return null;
+  const r = explainFull(b, typeof m === "string" ? Move.from_uci(m) : m, p, q, cls, true, deep);
+  return needsZusatz(r) ? zusatz(engine, b, m, p) : null;
+}
+
 export function classify(b, m, p, q, loss, prevLoss, pp = null) {
   const me = b.turn, s = me ? 1 : -1, isBest = p.pv[0] === m.uci();
   const before = win(p.cp * s), after = win(q.cp * s);
@@ -242,11 +273,13 @@ export async function analyze(engine, moves, progress = () => {}, nodes = NODES,
     const row = out[i], m = Move.from_uci(moves[i]);
     if (deepFor(d.turn) && isRelevant(row)) {
       try { row.deep = await deepen(engine, d, m, pos[i]); } catch (e) { console.error("Nachanalyse", i, e); }
+      // Phase J: Zusatzsuche nur für Fehler, die nach der Nachanalyse unerklärt bleiben
+      try { const z = await zusatzRow(engine, d, m, pos[i], pos[i + 1], row.cls, row.deep); if (z) row.deep.z = z; if (row.deep) row.deep.zv = ZUSATZ_VERSION; } catch (e) { console.error("Zusatzsuche", i, e); }
       progress(0.9 + 0.1 * ++done / todo);
       [row.tag, row.text, row.tip] = explain(d, m, pos[i], pos[i + 1], row.cls, true, row.deep);
     }
     d.push(m);
   }
   const wins = pos.map(p => win(p.cp));
-  return { acc_white: accuracy(wins, true), acc_black: accuracy(wins, false), moves: out, pos, dv: deep === "off" ? 0 : DEEP_VERSION };
+  return { acc_white: accuracy(wins, true), acc_black: accuracy(wins, false), moves: out, pos, dv: deep === "off" ? 0 : DEEP_VERSION, zv: deep === "off" ? 0 : ZUSATZ_VERSION };
 }

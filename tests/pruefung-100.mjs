@@ -17,11 +17,16 @@ const C = process.argv.includes("--c");
 const data = JSON.parse(fs.readFileSync(path.join(here, C ? "pruefung-100c.json" : process.argv.includes("--b") ? "pruefung-100b.json" : "pruefung-100.json"), "utf8"));
 const quiet = C && !process.argv.includes("--zeigen");
 const diff = process.argv.includes("--diff");
+// --zusatz datei: Zusatzsuche (Phase J, tests/werkzeuge/zusatz-daten.mjs) je Nummer einsetzen
+// Ohne Angabe: tests/zusatz-A.json bzw. -B.json (Stand der App), --ohne-zusatz schaltet sie ab
+const zi = process.argv.indexOf("--zusatz"), zDef = path.join(here, `zusatz-${C ? "C" : process.argv.includes("--b") ? "B" : "A"}.json`);
+const zFile = zi >= 0 ? process.argv[zi + 1] : !process.argv.includes("--ohne-zusatz") && fs.existsSync(zDef) ? zDef : null;
+const ZU = new Map(zFile ? JSON.parse(fs.readFileSync(zFile, "utf8")).filter(e => e.z).map(e => [e.nr, e.z]) : []);
 const mems = {};
 let changed = 0;
 for (const g of data) {
   const mem = mems[g.gid] ||= new Map();
-  const r = explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, g.deep, mem);
+  const r = explainFull(new Board(g.fen), Move.from_uci(g.uci), g.p, g.q, g.cls, true, ZU.has(g.nr) ? { ...g.deep, z: ZU.get(g.nr) } : g.deep, mem);
   const text = explainText(r);
   const neu = text !== g.app_vorher.text || r.tag !== g.app_vorher.tag;
   if (neu) changed++;
