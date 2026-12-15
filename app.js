@@ -86,7 +86,7 @@ async function poll() {
       if (play === p) refresh();
     }
     // Nachanalyse einer geoeffneten Partie fertig: Erklaerungen neu laden, Stellung bleibt
-    if (view === "review" && review.analysis && s.deep_done === review.id && old.deep_done !== s.deep_done) {
+    if (view === "review" && review.analysis && s.deep_done === review.id && (old.deep_done !== s.deep_done || old.deep_rev !== s.deep_rev)) {
       const id = review.id, d = await api("game?id=" + encodeURIComponent(id));
       if (view === "review" && review.id === id) {
         if (anim) animPending = d;   // laufende Animation nicht abbrechen, neue Erklärungen kommen danach

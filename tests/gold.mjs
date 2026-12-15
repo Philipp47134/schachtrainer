@@ -19,6 +19,10 @@ const gold = JSON.parse(fs.readFileSync(path.join(here, (arg("--set") || "gold")
 // (erzeugt mit tests/werkzeuge/nachanalyse.mjs). Ohne --deep: Stand ohne Nachanalyse.
 const DEEP = process.argv.includes("--deep") ? JSON.parse(fs.readFileSync(path.join(here, (arg("--set") || "gold") + "-deep.json"), "utf8")).deep : null;
 const isRel = cls => ["mistake", "blunder", "miss"].includes(cls);
+// --zusatz datei: Zusatzsuche (Phase J, tests/werkzeuge/zusatz-daten.mjs) je id in die Nachanalyse einsetzen (Feld z)
+// Ohne Angabe: tests/zusatz-<set>.json (Stand der App), --ohne-zusatz schaltet sie ab
+const ZF = arg("--zusatz") || (process.argv.includes("--ohne-zusatz") ? null : path.join(here, `zusatz-${arg("--set") || "gold"}.json`));
+if (DEEP && ZF && fs.existsSync(ZF)) for (const e of JSON.parse(fs.readFileSync(ZF, "utf8"))) if (e.z && DEEP[e.id]) DEEP[e.id] = { ...DEEP[e.id], z: e.z };
 
 // Zuordnung App-Tag -> Hauptkategorie
 export const CAT = {

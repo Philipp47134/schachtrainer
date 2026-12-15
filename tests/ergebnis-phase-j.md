@@ -84,3 +84,28 @@ Nachanalyse mit 2 Mio. statt 300k Knoten für Satz A (10 s je Fehler in der Clou
   (wie main).
 - Ergebnis ehrlich: Feste Regeln erreichen bei Stellungsfehlern nur wenige Fälle sicher. Der Rest der Stellungstexte bleibt so,
   wie er ist, weil zwei gleich gute Engine-Varianten in etwa der Hälfte der Fälle verschiedene Stellungsgründe zeigen.
+
+## Zusatzsuche für unerklärte Fehler (EXPLAIN_VERSION 25, Philipp 15.12.)
+Philipps Idee: Nur Fehler, die nach 1–3 Zügen mit den Regeln unerklärt bleiben, bekommen eine genauere Suche, bevor die Erklärung
+geschrieben wird.
+- Auswahl (`explain.needsZusatz`): Hauptursache ist ein Stellungstext oder der Rückfalltext. Bei den 1.237 eigenen Fehlern sind das 309 (25 %).
+- Suche (`analysis.zusatz`): bester Zug und die besten drei Antworten auf den Partiezug mit 1 Mio. Knoten, jede gleich starke Antwort
+  (höchstens 0,8 Bauern schwächer) wird bis 24 Halbzüge weitergespielt.
+- Regeln (`explain.zusatzGrund`): Die vorhandenen Regeln laufen auf jeder dieser Antworten. Ein konkreter Grund (Material, Matt, Remis)
+  ersetzt den Text nur, wenn alle gleich starken Antworten denselben Grund mit denselben Steinen zeigen und keine unsicher ist. Bei einem
+  verpassten Gewinn müssen die Steine auch in der besten Variante der Nachanalyse fallen. Sonst bleibt der bisherige Text.
+- App: läuft bei neuen Analysen direkt nach der Nachanalyse, bei alten Partien im Hintergrund nach dem Öffnen (`backend.zusatzGame`,
+  Markierung `zv`), danach werden die Texte neu geladen.
+
+| Messung | Ergebnis |
+|---|---|
+| 1.237 eigene Fehler | 36 von 309 unerklärten Fehlern bekommen einen konkreten Grund. Stockfish 16: bestätigt 18, teilweise 13, widerlegt 5 |
+| Prüfer gesamt | bestätigt 779 → 797, stellung/allgemein 259 → 231, widerlegt 82 → 87 |
+| Satz A (Hand) | #12 T → R (Sec8+ gibt die Deckung von f5 auf), #33 F → R (d5 fällt), #47 R bleibt R (jetzt mit dem Bauern c6). Stufe „j7c“: R 71, T 15, F 4, G 10 |
+| Satz B | 2 Texte anders (nicht gelesen) |
+| Kontrolle | 2 besser, 0 schlechter |
+| Gold | 4 besser, 4 schlechter. Die 4 „schlechteren“ (#149, #152, #167, #171) mit Stockfish 16 (3 s, MultiPV) nachgeprüft: der genannte Bauer fällt dort ebenfalls, die Gold-Erwartung „Stellungsfehler“ stammt aus kürzeren Varianten. #152 nennt zwei Bauern, Stockfish zeigt einen. |
+| Laufzeit | Cloud (Node) 4,5 s je unerklärtem Fehler; Browser am PC 6,5 s. Handy geschätzt 15–25 s je unerklärtem Fehler (etwa jeder vierte eigene Fehler), im Hintergrund |
+
+Ehrlich: Einzelne Antworten (nur eine gleich starke Antwort) liefern die 5 widerlegten Fälle, Übereinstimmung von zwei oder drei Antworten
+war in allen 10 Fällen bestätigt oder teilweise.

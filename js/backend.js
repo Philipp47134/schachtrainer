@@ -365,6 +365,7 @@ export class Backend {
       this.current = this.queue.shift(); this.progress = 0;
       try {
         if (this.current.startsWith("deep:")) await this.deepGame(this.current.slice(5));
+        else if (this.current.startsWith("zusatz:")) await this.zusatzGame(this.current.slice(7));
         else {
           const g = this.store.get("games", this.current), inBatch = this.batch && this.batch.ids.has(this.current);
           if (inBatch) await this.waitVisible();
@@ -404,7 +405,29 @@ export class Backend {
     }
     a.dv = analysis.DEEP_VERSION; a.xv = null; this._per.delete(gid);
     await this.store.put("analysis", gid, a);
-    this.deepDone = gid; this._cache = {};
+    this.deepDone = gid; this.deepRev = (this.deepRev || 0) + 1; this._cache = {};
+    this.bump();
+    if (a.zv !== analysis.ZUSATZ_VERSION) this.enqueue("zusatz:" + gid, true);
+  }
+  // Phase J: Zusatzsuche fuer schon analysierte Partien nachholen. Nur eigene Fehler, die nach der Nachanalyse unerklaert
+  // bleiben (Stellungs- oder Rueckfalltext), bekommen sie (analysis.zusatzRow); die anderen werden nur markiert (deep.zv).
+  async zusatzGame(gid) {
+    const g = this.store.get("games", gid), a = this.analysisOf(gid);
+    if (!g || !a || !a.pos || !a.moves || a.dv !== analysis.DEEP_VERSION || a.zv === analysis.ZUSATZ_VERSION) return;
+    const b = new Board(), rows = [];
+    g.moves.forEach((u, i) => {
+      const r = a.moves[i];
+      if (r && r.deep && analysis.isRelevant(r) && (i % 2 === 0) === !!g.me_white && a.pos[i] && a.pos[i + 1] && r.deep.zv !== analysis.ZUSATZ_VERSION) rows.push([i, b.copy(false), u]);
+      b.push_uci(u);
+    });
+    for (let k = 0; k < rows.length; k++) {
+      const [i, bb, u] = rows[k], r = a.moves[i];
+      try { const z = await analysis.zusatzRow(this.engine, bb, Move.from_uci(u), a.pos[i], a.pos[i + 1], r.cls, r.deep); if (z) r.deep.z = z; r.deep.zv = analysis.ZUSATZ_VERSION; } catch (e) { console.error("Zusatzsuche", gid, i, e); }
+      this.progress = (k + 1) / rows.length;
+    }
+    a.zv = analysis.ZUSATZ_VERSION; a.xv = null; this._per.delete(gid);
+    await this.store.put("analysis", gid, a);
+    this.deepDone = gid; this.deepRev = (this.deepRev || 0) + 1; this._cache = {};
     this.bump();
   }
   // Erklaerungen alter Analysen mit der aktuellen Regel-Version neu berechnen (nur im Speicher, kein Abgleich)
@@ -1006,7 +1029,7 @@ export class Backend {
   // ---------- Allgemein ----------
   status() {
     const b = this.batch;
-    return { deep_done: this.deepDone || null, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100,
+    return { deep_done: this.deepDone || null, deep_rev: this.deepRev || 0, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100,
       batch: b ? { total: b.total, done: b.done, paused: !!this.paused } : null, sec: this.secPerGame() };
   }
   games() {
@@ -1031,6 +1054,7 @@ export class Backend {
     for (const u of g.moves) { g.sans.push(analysis.san_de(b, u)); b.push_uci(u); g.fens.push(b.board_fen()); }
     if (!g.analysis) this.enqueue(gid, true);
     else if (g.analysis.dv !== analysis.DEEP_VERSION) this.enqueue("deep:" + gid, true);
+    else if (g.analysis.zv !== analysis.ZUSATZ_VERSION) { this.enqueue("zusatz:" + gid, true); try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); } }
     else try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); }
     const r = this.store.meta("why|" + gid);
     g.why_reason = r ? r.r : null;
