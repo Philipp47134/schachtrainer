@@ -1,5 +1,5 @@
-// Browser-Test: Pfeil "bester Zug" in der Partieanalyse ist gelb wie ein selbst gezeichneter Pfeil (rgb(255,170,0), Deckkraft .72),
-// der rote Fehlerpfeil und der gruene Pfeil beim Ueben bleiben unveraendert.
+// Browser-Test: Programm-Pfeile haben dieselbe Form wie selbst gezeichnete (Linienzug + Spitze, Deckkraft .72).
+// Partieanalyse: bester Zug gelb rgb(255,170,0). Ueben/Fehler zeigen: bester Zug gruen, Fehlerzug rot (Zeichen-Farben).
 // Aufruf: node tests/pfeil-browser.mjs [--shots Ordner]
 import fs from "fs";
 import http from "http";
@@ -46,22 +46,24 @@ async function run(viewport, name) {
   await page.evaluate(p => openGame("gm-lxe5", p), hit);
   await page.waitForFunction(() => view === "review" && review && review.analysis, null, { timeout: 30000 });
   await page.waitForTimeout(400);
-  const col = () => page.evaluate(() => [...document.querySelectorAll("#board svg.arrows:not(.user) line")].map(l => [l.getAttribute("stroke"), l.getAttribute("opacity")]));
+  const col = () => page.evaluate(() => [...document.querySelectorAll("#board svg.arrows:not(.user) g")].map(g => [g.querySelector("polyline").getAttribute("stroke"), g.getAttribute("opacity"), g.querySelector("polygon").getAttribute("fill")]));
   let c = await col();
-  ok(c.length === 1 && c[0][0] === "rgb(255,170,0)" && c[0][1] === ".72", `${name}: Analyse-Pfeil gelb ${JSON.stringify(c)}`);
+  ok(c.length === 1 && c[0][0] === "rgb(255,170,0)" && c[0][1] === ".72" && c[0][2] === c[0][0], `${name}: Analyse-Pfeil gelb ${JSON.stringify(c)}`);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-analyse.png`) });
   // selbst gezeichneter Pfeil (Rechtsklick ziehen) hat dieselbe Farbe
   const box = await page.locator("#board").boundingBox(), q = box.width / 8;
   await page.mouse.move(box.x + q * .5, box.y + q * 4.5); await page.mouse.down({ button: "right" });
   await page.mouse.move(box.x + q * 3.5, box.y + q * 4.5, { steps: 4 }); await page.mouse.up({ button: "right" });
   await page.waitForTimeout(200);
-  const u = await page.evaluate(() => [...document.querySelectorAll("#board svg.arrows.user polyline")].map(l => l.getAttribute("stroke")));
-  ok(u.length && u[0] === "rgb(255,170,0)", `${name}: eigener Pfeil hat dieselbe Farbe ${JSON.stringify(u)}`);
+  const u = await page.evaluate(() => [...document.querySelectorAll("#board svg.arrows.user g")].map(g => [g.querySelector("polyline").getAttribute("stroke"), g.getAttribute("opacity"), g.querySelector("polyline").getAttribute("stroke-width")]));
+  const w = await page.evaluate(() => document.querySelector("#board svg.arrows:not(.user) polyline").getAttribute("stroke-width"));
+  ok(u.length && u[0][0] === "rgb(255,170,0)" && u[0][1] === ".72" && u[0][2] === w, `${name}: eigener Pfeil hat dieselbe Farbe, Deckkraft und Breite ${JSON.stringify(u)}`);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-analyse-eigener-pfeil.png`) });
   // ausserhalb der Partieanalyse (Ueben) bleibt der Pfeil gruen
   c = await page.evaluate(() => { view = "train"; board.arrow = "e2e4"; board.bad = "d2d4"; draw();
-    return [...document.querySelectorAll("#board svg.arrows:not(.user) line")].map(l => l.getAttribute("stroke")); });
-  ok(c.includes("#5c8f2e") && c.includes("#d1322b"), `${name}: Üben-Pfeil grün, Fehlerpfeil rot ${JSON.stringify(c)}`);
+    return [...document.querySelectorAll("#board svg.arrows:not(.user) polyline")].map(l => l.getAttribute("stroke")); });
+  ok(c.includes("rgb(159,207,63)") && c.includes("rgb(248,85,63)"), `${name}: Üben-Pfeil grün, Fehlerpfeil rot ${JSON.stringify(c)}`);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-ueben.png`) });
   ok(!errors.length, `${name}: keine Fehler in der Konsole ${errors.slice(0, 3).join(" | ")}`);
   await ctx.close();
 }
