@@ -48,7 +48,7 @@ function showError(msg, where) {
 addEventListener("error", e => showError(e.message || String(e.error), e.filename ? e.filename.split("/").pop() + ":" + e.lineno : ""));
 addEventListener("unhandledrejection", e => showError(e.reason && e.reason.message || String(e.reason), ""));
 
-export const UI_FILES = ["js/ui/brett.js", "js/ui/partien.js", "js/ui/spielen.js", "js/ui/schwaechen.js", "js/ui/ueben.js", "js/ui/stand.js", "js/ui/eroeffnungen.js", "js/ui/mehr.js", "js/ui/importieren.js", "app.js"];
+export const UI_FILES = ["js/ui/brett.js", "js/ui/partien.js", "js/ui/animation.js", "js/ui/spielen.js", "js/ui/schwaechen.js", "js/ui/ueben.js", "js/ui/stand.js", "js/ui/eroeffnungen.js", "js/ui/mehr.js", "js/ui/importieren.js", "app.js"];
 async function start() {
   Sync.takeLink();
   const backend = await new Backend().init(new URL("../", import.meta.url).href);

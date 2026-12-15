@@ -53,6 +53,7 @@ function draw() {
     add("coord file", "abcdefgh"[i] + (board.flip ? 8 : 1)).textContent = "abcdefgh"[i];
   }
   if (board.last) { add("hl", board.last.slice(0, 2)); add("hl", board.last.slice(2, 4)); }
+  if (board.hot) for (const s of board.hot) add("hot", s);   // Animation: hier geht Material verloren
   if (board.premove) { add("pre", board.premove.slice(0, 2)); add("pre", board.premove.slice(2, 4)); }
   if (board.sel) {
     add("hl", board.sel);
