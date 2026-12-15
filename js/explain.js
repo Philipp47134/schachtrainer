@@ -1284,6 +1284,8 @@ function collect(b, m, p, q, cls, own, deep) {
   // unbelegter Stellungstext. Darum Gruppe 4.8: nach allem Material und den belegten Strategie-Befunden (4.5), vor den
   // unbelegten Stellungsbefunden (5). Immer "Unsicher" (die Hauptvariante nimmt das Material nicht) und nie Nebenursache.
   grp = 4.8;
+  // (15.12. gemessen: Bei Fehlern (mistake) war diese Aussage laut automatischem Pruefer oefter widerlegt (9) als bestaetigt (4).
+  // Nur bei Patzern/verpassten Chancen zu erlauben machte aber Gold und Kontrolle je einen Fall schlechter, darum unveraendert.)
   if (deep && deep.q && deep.q.alt && deep.q.mate === null && q.mate === null) {
     const mainN = net(b, [m.uci(), ...(q.pv || [])]), mainF = net(b, [m.uci(), ...rawQ], 99);
     for (const l of deep.q.alt) {
@@ -1442,3 +1444,5 @@ export function explain(b, m, p, q, cls, own = true, deep = null, mem = null) {
   const r = explainFull(b, m, p, q, cls, own, deep, mem);
   return [r.tag, explainText(r), r.tip];
 }
+// Nur fuer Testwerkzeuge (automatischer Pruefer, tests/werkzeuge/pruefer.mjs): Bilanz-Funktionen von aussen nutzbar
+export const _pruef = { ledger: (b, u, n) => netOf(ledger(b, u, n)), raw: (b, u, n) => ledger(b, u, n), net: (b, u, n) => net(b, u, n, false) };
