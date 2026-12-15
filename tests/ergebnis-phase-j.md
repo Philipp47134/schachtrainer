@@ -70,3 +70,17 @@ Nachanalyse mit 2 Mio. statt 300k Knoten für Satz A (10 s je Fehler in der Clou
 - Strategie-Text zur offenen Linie, während der Gegner sofort einen Stein schlägt (nicht den gezogenen): Der Schlag wird Hauptursache,
   die Linie Nebenursache.
 - Satz A: #16 F → R (d5 fällt), #22 T → R, #74 T → R. Satz B: 1 Text anders, Satz C: 4 (nicht gelesen).
+
+## Stellungsfehler: konkrete Ereignisse (EXPLAIN_VERSION 24, Philipp 15.12.: „nur konkrete Ereignisse“)
+- Neu `js/ereignis.js`: Ereignisse in einer Variante (Angriff mit Tempo bzw. Gabel, wenn die angegriffene Figur danach wirklich
+  ausweicht; Schach, nach dem der König zieht und das Rochaderecht verliert; drei Figuren gegen die Felder um den König).
+- Nur wenn beide Varianten materiell gleich bleiben (auch über 20 Halbzüge), keine Material-/Matt-/Remis-Ursache da ist, und nur früh in
+  der Variante (Gegner: erste zwei Züge, du: bester Zug und der nächste). Turm auf offener Linie und Freibauer werden nicht genutzt
+  (mit Stockfish 11 gemessen meist nicht der Grund).
+- Texte: „Nach X gewinnt der Gegner Zeit: Sb4 greift deine Dame auf d3 an, sie weicht nach e2 aus. Nach b4 gibt es diesen Angriff nicht.“,
+  „Sxe5 war möglich wegen einer Gabel: d4 greift den gegnerischen Läufer auf c5 und den gegnerischen Springer auf e5 gleichzeitig an …“.
+- 1.237 eigene Fehler: 16 Texte anders, Stockfish-11-Stütze netto unverändert (stellung+ 91 → 92). Satz A: #29 T → R (Gabeltrick
+  Sxe5 Sxe5 d4), Stufe „j7b“: R 69, T 16, F 5, G 10. Satz B: 5 Texte anders (nicht gelesen). Gold 1 besser/0 schlechter, Kontrolle 0/0
+  (wie main).
+- Ergebnis ehrlich: Feste Regeln erreichen bei Stellungsfehlern nur wenige Fälle sicher. Der Rest der Stellungstexte bleibt so,
+  wie er ist, weil zwei gleich gute Engine-Varianten in etwa der Hälfte der Fälle verschiedene Stellungsgründe zeigen.

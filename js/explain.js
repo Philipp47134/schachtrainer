@@ -11,10 +11,11 @@ import { strategicFindings, GM_AREAS, tagOf as stratTag, textOf as stratText, pl
 import { gAfter, kingSq, inCheckG, defendedG, gainG, capturesG, forkG, lineTactic, discovered } from "./motive.js";
 export { gAfter };
 import { refuteCause, bestCause } from "./mechanik.js";
+import { events, eventText } from "./ereignis.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 23;  // 23: Phase J7 (keine Eröffnungs-Nebenursache neben Material oder Drohung, sofortiger Schlag vor Strategie-Text zur offenen Linie). 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 24;  // 24: Stellungsfehler mit konkreten Ereignissen aus der Variante (Angriff mit Tempo, Gabel, Schach kostet die Rochade, Figuren gegen den König; js/ereignis.js). 23: Phase J7 (keine Eröffnungs-Nebenursache neben Material oder Drohung, sofortiger Schlag vor Strategie-Text zur offenen Linie). 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -1360,6 +1361,33 @@ function collect(b, m, p, q, cls, own, deep) {
     RP(b.is_castling(best) ? "Rochade verpasst" : "Entwicklung vernachlässigt",
       again ? `${Cap(pcN(pt, m.from_square))} zieht ein zweites Mal, während ${undeveloped(b, me)} Leichtfiguren noch nicht entwickelt sind.`
         : b.is_castling(best) ? "Der König steht noch in der Mitte, die Rochade war jetzt möglich." : `${san} entwickelt keine neue Figur, ${undeveloped(b, me)} Leichtfiguren stehen noch auf der Grundreihe.`);
+  }
+  // Phase J (Stellungsfehler, Philipp 15.12.: „nur konkrete Ereignisse“): Bleibt das Material in beiden Varianten gleich, nennt
+  // die Erklärung, was in der Variante konkret passiert (js/ereignis.js), statt eines allgemeinen Stellungstextes. Nur Ereignisse,
+  // die in der anderen Variante nicht vorkommen. Gemessen mit Stockfish 11 (tests/ergebnis-pruefer.md): Angriff mit Tempo und
+  // Schach gegen den König sind meist gestützt, Turm auf offener Linie nicht (deshalb nicht verwendet).
+  if (bestOk && rawP.length >= 2 && rawQ.length >= 1 && !F.some(f => ["lost", "won", "matez", "matev", "remis"].includes(f.kind))) {
+    const LP = [m.uci(), ...rawQ], sP = [m.uci(), ...settle(after, rawQ, BILANZ_PLIES - 1)], sB = settle(b, rawP);
+    // Auch in den vollen Varianten (bis 20 Halbzüge) kein Materialunterschied: sonst liegt der Grund im Material, nicht in der Stellung
+    if (net(b, sP) === net(b, sB) && net(b, rawP, 20) <= net(b, LP, 20)) {
+      const keys = L => new Set(L.map(x => x.key));
+      // Früh in der Variante (Gegner: seine ersten beiden Züge, du: der beste Zug und dein nächster), sonst ist der Bezug zum Zug zu lose.
+      // Schach zählt nur, wenn der König dabei das Rochaderecht verliert (ein einzelnes Schach ist meist kein Grund).
+      const oppP = events(b, LP, !me, 4), oppB = keys(events(b, rawP, !me, 7)), myB = events(b, rawP, me, 3), myP = keys(events(b, LP, me, 6));
+      const okE = x => ["tempo", "angriff"].includes(x.kind) || (x.kind === "koenig" && x.lost);
+      const nOpp = oppP.filter(x => !oppB.has(x.key) && okE(x)), nMy = myB.filter(x => !myP.has(x.key) && okE(x) && x.kind !== "angriff");
+      const pickK = (L, k) => L.find(x => x.kind === k);
+      const g0r = grp; grp = 4.97;
+      const oT = pickK(nOpp, "tempo"), bK = pickK(nMy, "koenig"), bT = pickK(nMy, "tempo"), oK = pickK(nOpp, "koenig"), oA = pickK(nOpp, "angriff");
+      const upto = (L, e) => line_de(b, L, Math.max(e.ply + 2, 3));
+      if (oT) RP("Tempo hergegeben", `Nach ${san} gewinnt ${opp} Zeit: ${eventText(oT, own)}. Nach ${bestSan} gibt es diesen Angriff nicht.`, { refute: upto(LP, oT), label: "Variante" });
+      else if (bK) RP("Initiative verpasst", `${bestSan} hätte den gegnerischen König unter Druck gesetzt: ${eventText(bK, false)}. ${san} lässt das aus.`, { refute: upto(rawP, bK), label: "Variante", better: "" });
+      else if (bT) RP("Angriff verpasst", bT.others.length ? `${bestSan} war möglich wegen einer Gabel: ${eventText(bT, false)}. ${san} lässt das aus.`
+        : `Mit ${bestSan} hättest du Zeit gewonnen: ${eventText(bT, false)}. ${san} lässt das aus.`, { refute: line_de(b, rawP, Math.max(bT.ply + (bT.others.length ? 3 : 2), 3)), label: "Variante", better: "" });
+      else if (oK) RP("Königsangriff zugelassen", `Nach ${san} kommt ${opp} an ${own ? "deinen" : "den"} König heran: ${eventText(oK, own)}.`, { refute: upto(LP, oK), label: "Variante" });
+      else if (oA) RP("Königsangriff zugelassen", `Nach ${san} sammelt ${opp} Figuren vor ${own ? "deinem" : "dem"} König: ${eventText(oA, own)}.`, { refute: upto(LP, oA), label: "Variante" });
+      grp = g0r;
+    }
   }
   if (replyOk && !after.is_capture(reply)) {
     const na = newAttacks(g1, reply);
