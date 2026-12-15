@@ -9,7 +9,8 @@ Bewertungsregeln: `bewertung-leitfaden.md`.
 | Ausgang (PR #59) | – | 57 | 25 | 8 | 10 | – | – |
 | J1+J3+J5 | #60 | 59 | 23 | 8 | 10 | 1 besser, 0 schlechter | 0 / 0 |
 | J6 Teil 1 | #61 | 63 | 21 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
-| J6/J7 Teil 2 | dieser | 65 | 19 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
+| J6/J7 Teil 2 | #62 | 65 | 19 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
+| J7 Teil 3 | dieser | 68 | 17 | 5 | 10 | 1 besser, 0 schlechter | 0 / 0 |
 
 ## J1 Messgrundlage
 - `bewertung-leitfaden.md`: was R/T/F/G heißt, Sonderfälle, Messregeln.
@@ -58,3 +59,14 @@ Verworfen (gemessen): Stellungstext ersetzen, wenn die Bilanz gleich der besten 
   und kontrolliert dort nur 4 Felder. Mit Sf5 stünde er auf f5 und kontrollierte 8.“ (Gruppe 4,95, vor allgemeinen Stellungstexten)
 - Höchstens ein Unsicher-Satz je Erklärung.
 - Satz A: #4 T → R (Freibauer), #77 T → R (ein Unsicher-Satz), #13/#24/#69/#85 nur „schlägt“ statt „tauscht ab“ (Stufe gleich).
+
+## J2 Zusatzsuche (gemessen, verworfen)
+Nachanalyse mit 2 Mio. statt 300k Knoten für Satz A (10 s je Fehler in der Cloud, auf dem Handy grob 30–50 s): 45 von 100 Erklärungen
+ändern ihre Ursache, etwa 4 besser (#12, #16, #33, #56), etwa 7 schlechter (#9, #27, #28, #72, #87, #90, #93). Nicht eingebaut.
+
+## J7 Teil 3 (EXPLAIN_VERSION 23)
+- Eröffnungs-Nebenursachen („Rochade verpasst“, „entwickelt keine neue Figur“, „Dame zu früh“) entfallen neben einem Materialbefund
+  oder einer konkreten Drohung.
+- Strategie-Text zur offenen Linie, während der Gegner sofort einen Stein schlägt (nicht den gezogenen): Der Schlag wird Hauptursache,
+  die Linie Nebenursache.
+- Satz A: #16 F → R (d5 fällt), #22 T → R, #74 T → R. Satz B: 1 Text anders, Satz C: 4 (nicht gelesen).

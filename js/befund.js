@@ -90,6 +90,9 @@ export function decide(F) {
         // neben einem verpassten Gewinn beschreibt er nur, was danach passiert
         // Befunde, die nur den besseren Zug beschreiben, stehen schon unter "Besser war"
         if (f.viaBest || (f.tag === "Königsangriff zugelassen" && main.kind === "won")) folgen.push(f);
+        // Phase J7: Eroeffnungs-Hinweise ("Rochade verpasst", "entwickelt keine neue Figur") neben einem konkreten Materialbefund
+        // lenken nur ab (Pruefung Satz A #22, #74, #78)
+        else if (OPENING.has(f.tag) && (MATERIAL.has(main.kind) || main.tag === "Drohung zugelassen")) folgen.push(f);
         else if (SIDE_POS.has(f.tag)) cand.push([f, 5]);
         else if (SIDE_HOW.has(f.tag) && main.generic) cand.push([f, 6]);
         else folgen.push(f);
