@@ -8,16 +8,18 @@ function nav(k) {
     return showPlay();
   }
   if (view !== "review") return;
+  if (anim && anim.info) return animCtl(k === "next" ? "next" : k === "prev" ? "prev" : k === "first" ? "first" : "last");
   go({ first: 0, prev: ply - 1, next: ply + 1, last: review.moves.length }[k]);
 }
 document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => nav(b.dataset.nav));
 addEventListener("keydown", e => {
   const k = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last" }[e.key];
   if (k && (view === "review" || view === "play") && !["SELECT", "INPUT"].includes(e.target.tagName)) { e.preventDefault(); nav(k); }
+  if (e.key === "Escape" && anim) { stopAnim(true); return; }
   if ((e.key === "b" || e.key === "B") && view === "review" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) toggleBest();
 });
 $("#flip").onclick = () => {
-  if (view === "review") { board.flip = !board.flip; go(ply); }
+  if (view === "review") { board.flip = !board.flip; if (anim && anim.info) animShow(anim.i); else go(ply); }
   else if (view === "train") { board.flip = !board.flip; draw(); }
   else if (play) { play.flip = !play.flip; showPlay(); }
 };
@@ -86,7 +88,10 @@ async function poll() {
     // Nachanalyse einer geoeffneten Partie fertig: Erklaerungen neu laden, Stellung bleibt
     if (view === "review" && review.analysis && s.deep_done === review.id && old.deep_done !== s.deep_done) {
       const id = review.id, d = await api("game?id=" + encodeURIComponent(id));
-      if (view === "review" && review.id === id) { review = d; reviewPanel(); go(ply); }
+      if (view === "review" && review.id === id) {
+        if (anim) animPending = d;   // laufende Animation nicht abbrechen, neue Erklärungen kommen danach
+        else { review = d; reviewPanel(); go(ply); }
+      }
     }
     if (view === "review" && !review.analysis) {
       if ($("#prog")) $("#prog").value = s.current === review.id ? s.progress : 0;
