@@ -7,7 +7,8 @@ Bewertungsregeln: `bewertung-leitfaden.md`.
 | Schritt | PR | Satz A R | T | F | G | Gold | Kontrolle |
 |---|---|---|---|---|---|---|---|
 | Ausgang (PR #59) | – | 57 | 25 | 8 | 10 | – | – |
-| J1+J3+J5 | dieser | 59 | 23 | 8 | 10 | 1 besser, 0 schlechter | 0 / 0 |
+| J1+J3+J5 | #60 | 59 | 23 | 8 | 10 | 1 besser, 0 schlechter | 0 / 0 |
+| J6 Teil 1 | dieser | 63 | 21 | 6 | 10 | 1 besser, 0 schlechter | 0 / 0 |
 
 ## J1 Messgrundlage
 - `bewertung-leitfaden.md`: was R/T/F/G heißt, Sonderfälle, Messregeln.
@@ -33,3 +34,17 @@ Verworfen (gemessen): Stellungstext ersetzen, wenn die Bilanz gleich der besten 
 - #90 Db6 T → R: „O-O-O greift den Springer d4 noch einmal an: dreimal angegriffen, zweimal gedeckt“.
 - #4 g4 T → T (a5 richtig benannt, der Freibauer fehlt noch), #8 Txh6 F → F (b4 richtig, aber Stellung bleibt klar gewonnen),
   #36 T → T, #87 R → R.
+
+## J6 Teil 1 (EXPLAIN_VERSION 21)
+- **Rochaderecht verloren** (neuer Tag, Gruppe 4,9, nie Nebenursache): Die Engine-Antwort ist ein Schach ohne Schlag, der König
+  muss ziehen und verliert das Rochaderecht; in der besten Variante bleibt es in den ersten 4 Halbzügen erhalten.
+  „Nach X gibt es dieses Schach nicht“ nur, wenn es nach dem besseren Zug wirklich nicht geht.
+- **Sofort fallender Stein als Nebenursache**: Bei Stellungstexten, wenn die Engine-Antwort einen Stein sofort schlägt, die beste
+  Variante aber netto genauso viel hergibt (darum nicht Hauptursache, siehe J3).
+- **Weiter klar besser**: Fehler (kein Patzer) von mindestens +4 auf mindestens +2: Stellungstext ohne konkreten Schlag →
+  „Kein schwerer Fehler: Du stehst weiter klar besser“ (Unsicher-Hinweis der alten Erklärung bleibt); konkreter Verlust bleibt
+  Ursache und bekommt „Trotzdem stehst du danach weiter klar besser (jetzt …)“.
+- Satz A: #27 T → R (Dh4+, Kd1), #47 T → R (Txc6), #93 F → R (kein echter Fehler), #97 T → R (Gabel + Einordnung),
+  #8 F → T (Einordnung richtig, Nebensatz Turm vor Freibauer bleibt unpassend), #16 F → F (Hauptursache weiter falsch), #72 R → R.
+- Satz B: 3 Texte anders, Satz C: 5 Texte anders (nicht gelesen).
+- Gold „Falsche ohne Unsicher“ 25 wie main, Kontrolle 14 wie main.

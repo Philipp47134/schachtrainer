@@ -14,7 +14,7 @@ import { refuteCause, bestCause } from "./mechanik.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 20;  // 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 21;  // 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -560,7 +560,7 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null
   const r = mechanismus(b, m, p, q, own, deep, explainDeep(b, m, p, q, cls, own, deep));
   // Phase B8: Lerntipp mit Textgedaechtnis neu waehlen (nur eigene Fehler, gleicher Kontext wie beim Befund)
   if (mem && own && r.tctx) r.tip = tipFor(r.tag, r.tctx, r.tkey, mem);
-  return klarer(b, m, p, q, own, r);
+  return klarer(b, m, p, q, own, r, cls);
 }
 // Pruefung an 100 Partien (14.12.): zwei Faelle, in denen die Erklaerung den Zug nicht verstaendlich machte.
 // 1. Die Stellung bleibt klar gewonnen (vorher und nachher mindestens +4 oder Matt fuer dich), und der Befund ist nur ein
@@ -568,7 +568,7 @@ export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null
 //    wird durch eine ehrliche Aussage ersetzt.
 // 2. Die Widerlegung beginnt mit einem Schlag en passant: Das Wort fehlte, ohne es versteht man "bxa3" nach a4 nicht.
 export const KLAR_GEWONNEN = 400;
-function klarer(b, m, p, q, own, r) {
+function klarer(b, m, p, q, own, r, cls = null) {
   if (!r || !r.why || !p || !q) return r;
   m = um(m);
   const s = b.turn ? 1 : -1;
@@ -581,6 +581,27 @@ function klarer(b, m, p, q, own, r) {
     r = { ...r, tag: "Gewinn bleibt", kind: "pos", side: [], sure: true, tctx: null,
       why: `Kein schwerer Fehler: ${wer} nach ${san} weiter klar auf Gewinn (vorher ${ev(p)}, jetzt ${ev(q)}${own ? " aus deiner Sicht" : ""}). Der bessere Zug gewinnt nur schneller oder sicherer`,
       tip: TIPS["Gewinn bleibt"][0]({}) };
+  }
+  // Phase J6: Ein Fehler (kein Patzer) aus klarem Vorteil (ab +4), nach dem du weiter klar besser stehst (ab +2): Das ehrlich sagen.
+  // Stellungstext -> "Gewinn bleibt"; konkreter Verlust bleibt die Ursache, bekommt aber die Einordnung dazu.
+  const big = x => x.mate != null ? x.mate * s > 0 : x.cp != null && x.cp * s >= 200;
+  if (cls === "mistake" && r.tag !== "Gewinn bleibt" && kind !== "remis" && won(p) && !won(q) && big(q)) {
+    const ev = x => x.mate != null ? `Matt in ${Math.abs(x.mate)}` : evalStr(x.cp * s);
+    const wer = own ? "Du stehst" : `${b.turn ? "Weiß" : "Schwarz"} steht`;
+    const san = san_de(b, um(m));
+    // Ein Stellungstext, der selbst einen konkreten Schlag nennt ("Txg7 schlägt den Bauern"), bleibt und bekommt nur die Einordnung
+    const konkret = /schlägt|gewinnt/.test(r.why.replace(/ Unsicher:.*$/, ""));
+    // Ein Unsicher-Hinweis der alten Erklaerung bleibt (z. B. die kurze Pruefung sah Materialverlust)
+    const uns = r.sure === false ? (r.why.match(/ Unsicher: Eine zweite[^.]*\.?/) || [""])[0] : "";
+    if (kind === "pos" && !konkret)
+      r = { ...r, tag: "Gewinn bleibt", kind: "pos", side: [], sure: !uns, tctx: null,
+        why: `Kein schwerer Fehler: ${wer} nach ${san} weiter klar besser (vorher ${ev(p)}, jetzt ${ev(q)}${own ? " aus deiner Sicht" : ""}). Der bessere Zug hält den Vorteil nur größer.${uns}`.replace(/\.$/, ""),
+        tip: TIPS["Gewinn bleibt"][0]({}) };
+    else if (kind === "lost" || kind === "pos") {
+      const i = r.why.indexOf(" Unsicher:");
+      const satz = ` Trotzdem ${own ? "stehst du" : (b.turn ? "steht Weiß" : "steht Schwarz")} danach weiter klar besser (jetzt ${ev(q)}).`;
+      r = { ...r, why: i >= 0 ? `${r.why.slice(0, i).replace(/\.?$/, ".")}${satz}${r.why.slice(i)}` : `${r.why.replace(/\.?$/, ".")}${satz}`.replace(/\.$/, "") };
+    }
   }
   // Schritt 5 (80-%-Plan): Folge aussprechen, wenn aus einer klar besseren Stellung (ab +1,5) eine ausgeglichene wird
   // (hoechstens +-0,6). Im Endspiel heisst das meist: Das Material reicht nicht mehr zum Gewinn.
@@ -642,7 +663,13 @@ function mechanismus(b, m, p, q, own, deep, r) {
   const nBest = deep.p && deep.p.pv && deep.p.pv.length ? net(b, settle(b, deep.p.pv), BILANZ_PLIES, false) : 0;
   // (Gemessen 14.12.: Bei gleicher Bilanz wie die beste Variante trennt auch "Stein fällt sofort und ohne Rückschlag"
   // nicht sicher zwischen Ursache und Stellungsfehler, Gold #109 wurde schlechter. Darum nur bei echtem Unterschied.)
-  if (nBest - nPlayed < 1) return r;
+  if (nBest - nPlayed < 1) {
+    // Phase J6: Faellt der Stein sofort (Engine-Antwort schlaegt ihn), wird das bei Stellungstexten als Nebenursache genannt.
+    // Als Hauptursache nicht, weil die beste Variante netto genauso viel hergibt (Gold #109).
+    if (kind === "pos" && rc.immediate && rc.j === 0 && !(r.side || []).some(x => x.text && x.text.includes(sqName(rc.pieces[0][1]))) && !(r.why || "").includes(sqName(rc.pieces[0][1])))
+      return { ...r, side: [{ tag: "Stein verloren", text: rc.text }, ...(r.side || [])].slice(0, 2) };
+    return r;
+  }
   if (kind === "pos" && !(rc.lostSum >= 1 && nPlayed <= -1 && p && q && p.cp != null && q.cp != null && (p.cp - q.cp) * s >= Math.min(rc.lostSum, 3) * 50)) return r;
   const [t, sq] = rc.pieces[0];
   const pt = b.piece_type_at(m.from_square);
@@ -1267,6 +1294,24 @@ function collect(b, m, p, q, cls, own, deep) {
   const cr = x => (me ? /[KQ]/ : /[kq]/).test(x.fen().split(" ")[2]);
   if (pt === KING && !b.is_castling(m) && ph !== "end" && cr(b) && !cr(after))
     RP("Rochade verschenkt", `${san} kostet das Rochaderecht. Der König bleibt in der Mitte stehen.`);
+  // Phase J6: Schach mit Tempo kostet die Rochade. Die Engine-Antwort ist ein Schach, dein Koenig muss ziehen (keine Rochade,
+  // kein Schlag) und verliert das Rochaderecht. In der besten Variante behaeltst du es (oder rochierst) in den ersten 4 Halbzuegen.
+  if (replyOk && !after.is_capture(reply) && ph !== "end" && cr(after) && q.pv && q.pv.length >= 2 && bestOk) {
+    const a2 = after.copy(false); a2.push(reply);
+    const k = Move.from_uci(q.pv[1]);
+    if (a2.is_check() && a2.is_legal(k) && a2.piece_type_at(k.from_square) === KING && !a2.is_castling(k) && !a2.is_capture(k)) {
+      const a3 = a2.copy(false); a3.push(k);
+      let keep = true; const bb = b.copy(false);
+      for (const u of (p.pv || []).slice(0, 4)) { const x = Move.from_uci(u); if (!bb.is_legal(x)) break; if (bb.turn === me && bb.is_castling(x)) break; bb.push(x); if (!cr(bb)) { keep = false; break; } }
+      if (!cr(a3) && keep) {
+        const ab = b.copy(false); ab.push(best);
+        const noCheck = bestSan && !ab.is_check() && !(ab.is_legal(reply) && ab.gives_check(reply));
+        const g0 = grp; grp = 4.9;
+        RP("Rochaderecht verloren", `${Opp} antwortet ${rSan}, und ${own ? "dein" : "der"} König muss nach ${sqName(k.to_square)} ausweichen. Damit ist das Rochaderecht weg, der König bleibt in der Mitte stehen.${noCheck ? ` Nach ${bestSan} gibt es dieses Schach nicht.` : ""}`);
+        grp = g0;
+      }
+    }
+  }
   if (pt === QUEEN && ph === "open" && undeveloped(b, me) >= 2) {
     const hit = replyOk && after.attackers(!me, m.to_square).length === 0 && attackersOn(gAfter(g1, reply), !me, m.to_square).length > 0;
     RP("Dame zu früh", `Die Dame zieht nach ${sqName(m.to_square)}, während noch ${undeveloped(b, me)} Leichtfiguren zu Hause stehen.${hit ? ` ${Opp} entwickelt sich mit Tempo: ${rSan} greift die Dame an.` : " Sie kann leicht mit Tempo angegriffen werden."}`);

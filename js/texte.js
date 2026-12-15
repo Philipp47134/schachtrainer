@@ -80,6 +80,7 @@ export const TIPS = {
   "Patt verpasst": [c => "In verlorenen Endspielen mit wenig Material: Such nach einem Patt, etwa indem du deine letzten Figuren loswirst."],
   "Königsangriff zugelassen": [c => "Wenn der Gegner mehrere Figuren in Richtung deines Königs hat, zieh Verteidiger heran, bevor du selbst angreifst."],
   "Königsstellung geschwächt": [c => "Bauern vor dem rochierten König nur ziehen, wenn es nötig ist. Jede Lücke wird ein Einfallsfeld."],
+  "Rochaderecht verloren": [c => "Prüfe vor jedem Zug, ob der Gegner Schach geben kann und dein König dann ziehen muss. Solange du nicht rochiert hast, kostet so ein Schach das Rochaderecht."],
   "Rochade verschenkt": [c => "Rochiere früh, bevor der König ziehen muss. Ohne Rochaderecht bleibt der König oft in der Mitte."],
   "Dame zu früh": [c => "In der Eröffnung zuerst Springer und Läufer entwickeln. Die Dame kommt später, sonst verliert sie Zeit."],
   "Entwicklung vernachlässigt": [c => "Bis zur Rochade: jeder Zug eine neue Figur. Doppelzüge und Bauernzüge am Rand kosten Zeit."],
