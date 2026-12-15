@@ -18,7 +18,8 @@ const FAELLE = [["gold", 115, "Gabel zugelassen", /Der Springer auf c6 greift de
   ["kontrolle", 1026, "Figur gefangen", /Läufer auf c5 in der Falle/],
   ["gold", 88, "Gabel übersehen", /Se5 gewinnt Material\. Nach Se5 greift der Springer auf e5 die Dame auf d7 und den Springer auf c6/],
   ["gold", 134, "Rochaderecht verloren", /antwortet Dh4\+, und dein König muss nach e2 ausweichen/],
-  ["kontrolle", 1102, "Gewinn bleibt", /weiter klar besser/]];
+  ["kontrolle", 1102, "Gewinn bleibt", /weiter klar besser/],
+  ["gold", 41, "Figur ins Abseits", /Mit Sf5 stünde er auf f5 und kontrollierte 8/]];
 const all = {};
 for (const f of args) Object.assign(all, JSON.parse(fs.readFileSync(f, "utf8")));
 const src = [];

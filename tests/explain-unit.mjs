@@ -317,6 +317,12 @@ for (const ph of ["open", "mid"])
   const a93 = run(A, 93);
   t("J6: weiter klar besser statt Stellungsgrund (Sxh4)", a93.tag === "Gewinn bleibt" && /weiter klar besser/.test(a93.why), a93.tag + " " + a93.why);
   const a72 = run(A, 72);
+  const a4 = run(A, 4);
+  t("J6: Freibauer als Folge des Bauernschlags (bxa5)", /Danach hat der Gegner auf a5 einen Freibauern/.test(a4.why), a4.why);
+  const a77 = run(A, 77);
+  t("J7: höchstens ein Unsicher-Satz", (a77.why.match(/Unsicher:/g) || []).length === 1, a77.why);
+  const a69 = run(A, 69);
+  t("J6: Schlag ohne Rückschlag heißt nicht 'tauscht ab' (gxf3)", /gxf3 schlägt den Springer auf f3/.test(a69.why) && !/tauscht/.test(a69.why), a69.why);
   t("J6: konkreter Schlag bleibt, nur Einordnung dazu (Txg7)", a72.tag === "Schlagzug übersehen" && /Trotzdem stehst du danach weiter klar besser/.test(a72.why), a72.tag + " " + a72.why);
 }
 {

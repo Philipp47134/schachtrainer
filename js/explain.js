@@ -14,7 +14,7 @@ import { refuteCause, bestCause } from "./mechanik.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 21;  // 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 22;  // 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -243,6 +243,11 @@ export function motive(b, m, pv = [], opts = {}) {
   if (b.is_castling(m)) return { tag: "castle", text: "bringt den König mit der Rochade in Sicherheit" };
   if (b.is_capture(m) && lg >= 0) {
     const t = b.piece_type_at(m.to_square) || PAWN;
+    // Phase J6: "tauscht ab" nur, wenn in der Variante auch zurückgeschlagen wird. Sonst schlägt der Zug die Figur einfach,
+    // und liegt man vorher an Material zurück, holt er sie zurück (A#85: Dxc2 holt den Läufer zurück).
+    const r1 = pv.length >= 2 ? Move.from_uci(pv[1]) : null;
+    if (t !== PAWN && pv.length >= 2 && pv[0] === m.uci() && r1.to_square !== m.to_square && a.is_legal(r1))
+      return { tag: "capture", text: `${material(b, me) <= -VAL[t] + 1 ? "holt" : "schlägt"} ${at(t, m.to_square)}${a.is_check() ? " mit Schach" : ""}${material(b, me) <= -VAL[t] + 1 ? " zurück" : ""}` };
     if (t !== PAWN) return { tag: "trade", text: `tauscht ${at(t, m.to_square)} ab` };
     if (p.type === PAWN) return { tag: "pawntrade", text: `löst die Bauernspannung auf ${sqName(m.to_square)} auf und öffnet Linien` };
   }
@@ -617,6 +622,11 @@ function klarer(b, m, p, q, own, r, cls = null) {
     const i = r.why.indexOf(" Unsicher:");
     r = { ...r, why: i >= 0 ? `${r.why.slice(0, i)} ${folge}${r.why.slice(i)}` : `${r.why.replace(/\.?$/, ".")} ${folge}`.replace(/\.$/, "") };
   }
+  // Phase J7: hoechstens ein Unsicher-Satz (zwei hintereinander lesen sich wie Ausreden, A#77)
+  if (r.why && (r.why.match(/ Unsicher: /g) || []).length > 1) {
+    let n = 0;
+    r = { ...r, why: r.why.replace(/ Unsicher: [^.]*\.?/g, x => (n++ === 0 ? x : "")).replace(/\s+$/, "") };
+  }
   const a = play(b, m), r0 = q.pv && q.pv[0] ? Move.from_uci(q.pv[0]) : null;
   if (r0 && a.is_legal(r0) && a.is_en_passant(r0) && !/en passant/.test(r.why)) {
     const ep = san_de(a, r0);
@@ -677,7 +687,14 @@ function mechanismus(b, m, p, q, own, deep, r) {
   const unterm = (r.why || "").match(/Unterm Strich[^.]*\./);
   // Unsicher-Hinweise der bisherigen Erklaerung bleiben (ehrlich: der Mechanismus macht die Variante nicht sicherer)
   let unsicher = (r.why || "").match(/ Unsicher: [^.]*\.?/);
-  const whyOf = u => rc.text.replace(/\.?$/, ".") + (generic && unterm ? " " + unterm[0] : "") + (u ? u[0] : "");
+  // Phase J6: Schlaegt ein Bauer und wird dadurch zum Freibauern, ist das oft die eigentliche Folge (A#4: bxa5)
+  let frei = "";
+  const r1 = pvq[0] ? Move.from_uci(pvq[0]) : null;
+  if (r1 && r1.to_square === sq && a.is_legal(r1) && a.piece_type_at(r1.from_square) === PAWN) {
+    const a2 = play(a, r1);
+    if (isPassed(a2, sq) && !isPassed(a, r1.from_square)) frei = ` Danach hat ${own ? "der Gegner" : (b.turn ? "Schwarz" : "Weiß")} auf ${sqName(sq)} einen Freibauern.`;
+  }
+  const whyOf = u => rc.text.replace(/\.?$/, ".") + frei + (generic && unterm ? " " + unterm[0] : "") + (u ? u[0] : "");
   // Ueberzahl am Feld: bestehende Tags (Bauer verloren / Figur ungedeckt / Figur haengen gelassen), nur der Text nennt den Mechanismus
   const tag0 = rc.kind === "ueberzahl" ? (t === PAWN ? "Bauer verloren" : / ungedeckt/.test(rc.text) ? "Figur ungedeckt" : "Figur hängen gelassen") : J3_TAG[rc.kind];
   const tag = tag0;
@@ -1363,6 +1380,17 @@ function collect(b, m, p, q, cls, own, deep) {
       RP("Turm hinter den Freibauern verpasst", rb.own
         ? `${bestSan} stellt den Turm hinter den eigenen Freibauern auf ${sqName(rb.pawn)}. Von dort schiebt er den Bauern an und wird mit jedem Schritt aktiver.`
         : `${bestSan} stellt den Turm hinter den gegnerischen Freibauern auf ${sqName(rb.pawn)}. Von dort hält er den Bauern auf, ohne passiv zu werden.`, { better: "" });
+    }
+  }
+  // Phase J6: Dieselbe Figur hätte ein deutlich besseres Feld gehabt (A#14: La2 statt Le4). Belegt über die Zahl der kontrollierten
+  // Felder auf beiden Zielfeldern; nur ruhige Züge (kein Schlag, kein Schach), mindestens 4 Felder Unterschied.
+  if (bestOk && best.from_square === m.from_square && [KNIGHT, BISHOP, ROOK, QUEEN].includes(pt) && !b.is_capture(m) && !b.is_capture(best) && !after.is_check()) {
+    const gb = gAfter(g0, best), nB = attacksOn(gb, best.to_square).length, nP = attacksOn(g1, m.to_square).length;
+    const ab = play(b, best);
+    if (!ab.is_check() && nB >= nP + 4 && nP <= 5) {
+      const g0r = grp; grp = 4.95;
+      RP("Figur ins Abseits", `${Cap(nomL(pt))} geht nach ${sqName(m.to_square)} und kontrolliert dort nur ${nP} Felder. Mit ${bestSan} ${pt === QUEEN ? "stünde sie" : "stünde er"} auf ${sqName(best.to_square)} und kontrollierte ${nB}.`, { better: "" });
+      grp = g0r;
     }
   }
   if (pt === KNIGHT && [0, 7].includes(file(m.to_square)) && ![0, 7].includes(file(m.from_square)))
