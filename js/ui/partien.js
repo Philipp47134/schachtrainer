@@ -106,19 +106,20 @@ const SRC_NAME = { lichess: "Lichess", pgn: "PGN" };
 const SRC_FILTER = { "chess.com": g => g.source === "chess.com", imp: g => g.source === "lichess" || g.source === "pgn", bot: g => g.source === "bot" };
 async function loadGames() { games = await api("games"); if (view === "games") listPanel(); }
 function listPanel() {
-  const f = games.filter(g => (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res) && (!SRC_FILTER[filter.src] || SRC_FILTER[filter.src](g)));
+  const kiGames = new Set(Object.keys(typeof KI_TEXTE === "object" ? KI_TEXTE : {}).map(k => k.split(":")[0]));
+  const f = games.filter(g => (filter.src !== "ki" || kiGames.has(g.id)) && (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res) && (!SRC_FILTER[filter.src] || SRC_FILTER[filter.src](g)));
   const nImp = games.filter(SRC_FILTER.imp).length;
   const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   const top = $("#panel").scrollTop;
   $("#panel").innerHTML = `<div class="listhead"><h2>${f.length} Partien</h2><button type="button" id="imp-open" class="quiet">Importieren / PGN</button></div>
     <div class="filters"><select id="f-tc" aria-label="Spielart">${opt("", "Alle Spielarten", filter.tc)}${Object.entries(TC).map(([k, t]) => opt(k, t, filter.tc)).join("")}</select>
     <select id="f-res" aria-label="Ergebnis">${opt("", "Alle Ergebnisse", filter.res)}${opt("win", "Gewonnen", filter.res)}${opt("loss", "Verloren", filter.res)}${opt("draw", "Remis", filter.res)}</select>
-    <select id="f-src" aria-label="Quelle">${opt("", "Alle Quellen", filter.src)}${opt("chess.com", "chess.com", filter.src)}${opt("imp", `Lichess / PGN (${nImp})`, filter.src)}${opt("bot", "Gegen den Bot", filter.src)}</select></div>
+    <select id="f-src" aria-label="Quelle">${opt("", "Alle Quellen", filter.src)}${opt("chess.com", "chess.com", filter.src)}${opt("imp", `Lichess / PGN (${nImp})`, filter.src)}${opt("bot", "Gegen den Bot", filter.src)}${opt("ki", "Mit KI-Erklärungen (Test)", filter.src)}</select></div>
     ${f.slice(0, shown).map(g => {
       const [opp, elo, acc] = g.me_white ? [g.black, g.black_elo, g.aw] : [g.white, g.white_elo, g.ab];
       const o = outcomeOf(g), d = new Date(g.end_time * 1000);
       return `<button type="button" class="row" data-id="${esc(g.id)}"><i class="${o}" title="${{ win: "Gewonnen", loss: "Verloren", draw: "Remis" }[o]}"></i>
-        <span>${esc(opp)} ${elo ? `<span class="dim">${elo}</span>` : ""}<small>${SRC_NAME[g.source] ? SRC_NAME[g.source] + ", " : ""}${TC[g.time_class] || esc(g.time_class)}, ${d.toLocaleDateString("de-AT", { day: "numeric", month: "short" })}${g.opening ? ", " + esc(g.opening) : ""}</small></span>
+        <span>${esc(opp)} ${elo ? `<span class="dim">${elo}</span>` : ""}<small>${SRC_NAME[g.source] ? SRC_NAME[g.source] + ", " : ""}${TC[g.time_class] || esc(g.time_class)}, ${d.toLocaleDateString("de-AT", { day: "numeric", month: "short" })}${g.opening ? ", " + esc(g.opening) : ""}${kiGames.has(g.id) ? ', <b class="tip">KI-Test</b>' : ""}</small></span>
         <span class="acc">${acc != null ? acc.toFixed(1).replace(".", ",") + " %" : '<span class="dim">offen</span>'}</span></button>`;
     }).join("")}
     ${f.length > shown ? '<div class="actions"><button type="button" id="more">Mehr anzeigen</button></div>' : ""}
@@ -288,6 +289,9 @@ function go(n) {
       const n = own && BAD.includes(m.cls) && g.tagCount && m.tag !== "Gewinn bleibt" ? g.tagCount[m.tag] || 0 : 0;
       if (n >= 3) h += `<p class="tip dim">Das passiert dir öfter: „${esc(m.tag)}“ steht ${n}-mal in deinen ${g.tagGames} analysierten Partien. Achte bei den nächsten Partien besonders darauf.</p>`;
     }
+    // Einmaliger Test 15.12.: KI-Erklärung zu diesem Fehler (js/ki-texte.js)
+    const ki = typeof KI_TEXTE === "object" && KI_TEXTE[g.id + ":" + (ply - 1)];
+    if (ki) h += `<div class="kibox"><div class="kihead">KI-Erklärung (Test, Fall ${ki.nr})</div><p>${esc(ki.t).replace(/ Merke: /, '</p><p class="tip"><b>Merke:</b> ')}</p></div>`;
     else if (m.good) h += `<p>${fmtExplain(m.good)}</p>`;   // Phase B6: Begruendung guter Zuege
     else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
     else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
