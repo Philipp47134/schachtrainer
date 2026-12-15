@@ -67,15 +67,15 @@ function draw() {
     d.dataset.sq = s;
     d.style.backgroundImage = `url("${pieceUrl(pcs[s])}")`;
   }
-  // gruen = bester Zug, rot (board.bad) = eigener Fehlerzug.
-  // In der Partieanalyse ist der Pfeil gelb wie ein selbst gezeichneter Pfeil (PEN_ARROW.o, Deckkraft .72).
+  // Programm-Pfeile sehen genauso aus wie selbst gezeichnete (arrowShape, Deckkraft .72):
+  // gruen = bester Zug, rot (board.bad) = eigener Fehlerzug, in der Partieanalyse ist der beste Zug orange.
   const ana = typeof view !== "undefined" && view === "review";
-  for (const [u, col, id, op] of [[board.bad, "#d1322b", "ahb", ".88"], [board.arrow, ana ? `rgb(${PEN_ARROW.o})` : "#5c8f2e", "ah", ana ? ".72" : ".88"]]) {
-    if (!u) continue;
-    const [a, b] = [xy(u.slice(0, 2)), xy(u.slice(2, 4))].map(p => p.map(v => v + .5));
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (len - .38) / len;
-    el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${id}" markerWidth="3" markerHeight="3" refX="1" refY="1.5" orient="auto"><path d="M0 0L3 1.5L0 3z" fill="${col}"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * k}" y2="${a[1] + (b[1] - a[1]) * k}" stroke="${col}" stroke-width=".16" opacity="${op}" marker-end="url(#${id})"/></svg>`);
+  let svg = "";
+  for (const [u, c] of [[board.bad, "r"], [board.arrow, ana ? "o" : "g"]]) {
+    if (!u || u.slice(0, 2) === u.slice(2, 4)) continue;
+    svg += penArrow(arrowShape(u.slice(0, 2), u.slice(2, 4)), `rgb(${PEN_ARROW[c]})`);
   }
+  if (svg) el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8">${svg}</svg>`);
   userArrows(el);
   keepHeld(el, pcs);
   if (board.mark) {
@@ -149,14 +149,14 @@ function arrowShape(from, to) {
   const f = p => p.map(v => +v.toFixed(3)).join(",");
   return { line: line.map(f).join(" "), head: head.map(f).join(" "), W };
 }
+// Gruppen-Deckkraft: Schaft und Spitze überlappen ohne dunkle Stelle
+const penArrow = (s, c) => `<g opacity=".72"><polyline points="${s.line}" fill="none" stroke="${c}" stroke-width="${s.W}" stroke-linejoin="miter" stroke-linecap="butt"/><polygon points="${s.head}" fill="${c}"/></g>`;
 function userArrows(el) {
   const arrows = drawn.filter(d => d.from !== d.to);
   if (!arrows.length) return;
   let svg = '<svg class="arrows user" viewBox="0 0 8 8">';
   for (const d of arrows) {
-    const s = arrowShape(d.from, d.to), c = `rgb(${PEN_ARROW[d.color]})`;
-    // Gruppen-Deckkraft: Schaft und Spitze überlappen ohne dunkle Stelle
-    svg += `<g opacity=".72"><polyline points="${s.line}" fill="none" stroke="${c}" stroke-width="${s.W}" stroke-linejoin="miter" stroke-linecap="butt"/><polygon points="${s.head}" fill="${c}"/></g>`;
+    svg += penArrow(arrowShape(d.from, d.to), `rgb(${PEN_ARROW[d.color]})`);
   }
   el.insertAdjacentHTML("beforeend", svg + "</svg>");
 }

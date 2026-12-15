@@ -74,7 +74,7 @@ async function run(viewport, name) {
     const fen0 = await page.evaluate(() => board.fen);
     await page.click("#anim-q");
     await page.waitForSelector("#anim .sol-line span");
-    const st = await page.evaluate(() => ({ n: anim.info.steps.length, arrow: [...document.querySelectorAll("#board svg.arrows:not(.user) line")].map(l => l.getAttribute("stroke")) }));
+    const st = await page.evaluate(() => ({ n: anim.info.steps.length, arrow: [...document.querySelectorAll("#board svg.arrows:not(.user) polyline")].map(l => l.getAttribute("stroke")) }));
     ok(st.n === len, `${name}: Variante hat ${st.n} Halbzüge`);
     ok(st.arrow.length === 1 && st.arrow[0] === "rgb(255,170,0)", `${name}: gelber Pfeil auf den nächsten Zug ${JSON.stringify(st.arrow)}`);
     // automatisch abspielen bis zum Schluesselmoment
