@@ -1100,6 +1100,18 @@ export class Backend {
       case "sync": this.start_sync(); return this.status();
       case "best": return this.best(q.id || "", q.ply);
       case "position": return position(replay(d.moves));
+      // Variante Zug fuer Zug (Animation in der Partieanalyse): Stellung nach jedem Zug, bricht beim ersten illegalen Zug ab
+      case "line": {
+        const b = replay(d.moves), out = [];
+        for (const u of (Array.isArray(d.line) ? d.line : []).slice(0, 24)) {
+          const mv = Move.from_uci(String(u));
+          if (!b.is_legal(mv)) break;
+          const san = analysis.san_de(b, mv);
+          b.push(mv);
+          out.push({ uci: mv.uci(), san, fen: b.board_fen(), turn: b.turn ? "w" : "b", check: b.is_check(), over: outcome(b) });
+        }
+        return out;
+      }
       case "bot": {
         const b = replay(d.moves);
         if (outcome(b)) return position(b);

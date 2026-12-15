@@ -75,6 +75,7 @@ function subnav() {
 // Brett in Grundstellung, ohne Namen und Bewertung (für Ansichten ohne Partie)
 function blankBoard() { board.fen = START; board.flip = false; names(); evalBar(null); draw(); }
 function setView(v) {
+  if (typeof stopAnim === "function") { animPending = null; stopAnim(false); }
   view = v; idea = null;
   const tab = TAB_OF[v] || v;
   for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
@@ -262,12 +263,14 @@ function fmtExplain(t) {
   return esc(t).replace(/ (Außerdem|Widerlegung|Variante|Antwort|Engine-Antwort): /g, '<br><span class="lbl">$1:</span> ').replace(/ Besser war /, '<br><span class="lbl">Besser war</span> ');
 }
 function go(n) {
+  stopAnim(false);
   const g = review, a = g.analysis;
   ply = Math.max(0, Math.min(g.moves.length, n));
   const m = ply && a ? a.moves[ply - 1] : null;
   board.fen = g.fens[ply];
   board.last = ply ? g.moves[ply - 1] : null;
   board.mark = m ? { sq: m.uci.slice(2, 4), cls: m.cls } : null;
+  board.hot = null; board.check = null;
   board.arrow = showBest ? null : m && m.best && m.loss >= .02 ? m.best : null;
   draw();
   const W = [g.white, g.white_elo], B = [g.black, g.black_elo];
@@ -289,13 +292,14 @@ function go(n) {
     else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
     else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
     else if (m.best && m.loss >= .02) h += `<p>Noch besser: ${m.line}</p>`;
-  } else if (a && !showBest) h = "<p>Geh mit den Pfeiltasten durch die Partie oder spring direkt zu deinem nächsten Fehler. Der grüne Pfeil zeigt, was besser gewesen wäre. „Bester Zug“ zeigt den besten Zug in der aktuellen Stellung.</p>";
+  } else if (a && !showBest) h = "<p>Geh mit den Pfeiltasten durch die Partie oder spring direkt zu deinem nächsten Fehler. Der gelbe Pfeil zeigt, was besser gewesen wäre. Bei deinen Fehlern spielt „Animation ansehen“ die Widerlegung Zug für Zug ab. „Bester Zug“ zeigt den besten Zug in der aktuellen Stellung.</p>";
   const own = (ply % 2 === 1) === !!g.me_white;
-  if (m && own && m.best && BAD.includes(m.cls)) h += `<div class="actions" style="margin-bottom:0"><button type="button" id="retry">Besseren Zug selbst finden</button></div>`;
+  if (m && own && m.best && BAD.includes(m.cls)) h += animButtons(g, ply) + `<div class="actions" style="margin-bottom:0"><button type="button" id="retry">Besseren Zug selbst finden</button></div>`;
   if (showBest) h += '<div id="bestbox" class="bestbox"><p class="dim">Suche den besten Zug ...</p></div>';
   $("#explain").innerHTML = h;
   $("#explain").hidden = !h;
   if ($("#retry")) $("#retry").onclick = () => openPuzzle("id=" + encodeURIComponent(g.id + ":" + ply));
+  if ($("#anim-q") || $("#anim-p")) bindAnimButtons(g, ply);
   if ($("#best")) { $("#best").classList.toggle("on", showBest); $("#best").setAttribute("aria-pressed", showBest); }
   if (showBest) loadBest(ply);
 }
