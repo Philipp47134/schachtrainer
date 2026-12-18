@@ -8,9 +8,10 @@ const SINCE_KEYS = ["syncSince", "syncSinceK", "syncSinceI", "syncSinceN"];
 // Einmalige Umstellung: vorhandene Analysen kompakt neu hochladen und die alten, vollen Zeilen am Server loeschen
 const MIGRATE_FLAG = "kompaktAnalyse1";
 // Einstellungen, die mit den anderen Geraeten abgeglichen werden (main.js nutzt dieselbe Liste)
-export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "lichessUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone"];
+export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "lichessUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone",
+  "coordLog", "coordSide", "coordMode", "coordLen", "coordPieces"];
 // Listen, die nicht ueberschrieben, sondern vereinigt werden (sonst geht auf einem Geraet Erledigtes verloren)
-const UNION_KEYS = ["lessonsDone"];
+const UNION_KEYS = ["lessonsDone", "coordLog"];
 const parseList = s => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 export function unionList(a, b) { const out = parseList(a); for (const x of parseList(b)) if (!out.includes(x)) out.push(x); return out; }
 

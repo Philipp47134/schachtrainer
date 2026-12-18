@@ -26,7 +26,7 @@ $("#flip").onclick = () => {
 $("#tab-today").onclick = () => setView("today");
 $("#tab-games").onclick = () => setView("games");
 $("#tab-play").onclick = () => setView("play");
-$("#tab-train").onclick = () => lastPractice === "learn" ? setView("learn") : openTrain();
+$("#tab-train").onclick = () => lastPractice === "learn" || lastPractice === "coord" ? setView(lastPractice) : openTrain();
 $("#tab-stand").onclick = () => { weakSub = ""; setView(lastStand); };
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------

@@ -42,9 +42,9 @@ const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
 // Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
-const TAB_OF = { review: "games", import: "games", learn: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
+const TAB_OF = { review: "games", import: "games", learn: "train", coord: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
-  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"]],
+  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"], ["coord", "Koordinaten"]],
   stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
 };
 let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
@@ -57,11 +57,11 @@ function subnav() {
   const tab = TAB_OF[view] || view, el = $("#subnav"), items = SUBNAV[tab];
   el.hidden = !items;
   if (!items) { el.innerHTML = ""; return; }
-  const cur = tab === "train" ? (view === "learn" ? "learn" : trainMode) : view;
+  const cur = tab === "train" ? (view === "learn" || view === "coord" ? view : trainMode) : view;
   el.innerHTML = items.map(([k, t]) => `<button type="button" data-sub="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
   el.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => {
     const k = b.dataset.sub;
-    if (k === "learn") return setView("learn");
+    if (k === "learn" || k === "coord") return setView(k);
     if (k === "tasks" || k === "conv") {
       if (view === "train" && k === trainMode) return;
       trainTheme = "";
@@ -79,10 +79,11 @@ function setView(v) {
   view = v; idea = null;
   const tab = TAB_OF[v] || v;
   for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
-  if (v === "learn" || v === "train") localStorage.setItem("lastPractice", lastPractice = v);
+  if (v === "learn" || v === "train" || v === "coord") localStorage.setItem("lastPractice", lastPractice = v);
   if (tab === "stand") localStorage.setItem("lastStand", lastStand = v);
   subnav();
-  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
+  if (typeof coordLeave === "function") coordLeave(v);
+  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null, noCoord: false, paint: null, target: null });
   if (v === "games") { blankBoard(); listPanel(); }
   if (v === "import") { blankBoard(); importPanel(); }
   if (v === "play") showPlay();
@@ -95,9 +96,10 @@ function setView(v) {
   if (v === "today") { blankBoard(); loadToday(); }
   if (v === "goal") { blankBoard(); loadGoal(); }
   if (v === "learn") { blankBoard(); lessonsPanel(); }
+  if (v === "coord") coordPanel();
   if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
-  $("#controls").style.visibility = v === "learn" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "coord" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
