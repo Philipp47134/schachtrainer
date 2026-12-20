@@ -15,7 +15,7 @@ import { events, eventText } from "./ereignis.js";
 import { FALLBACK_TAG, NAME, ACC, NOM, list, pawnStr, matStr, evalStr, Cap, TIPS, POS_TIP } from "./texte.js";
 export { FALLBACK_TAG, TIPS };
 
-export const EXPLAIN_VERSION = 25;  // 25: Zusatzsuche für unerklärte Fehler (deep.z, Grund nur bei Übereinstimmung aller gleich starken Antworten). 24: Stellungsfehler mit konkreten Ereignissen aus der Variante (Angriff mit Tempo, Gabel, Schach kostet die Rochade, Figuren gegen den König; js/ereignis.js). 23: Phase J7 (keine Eröffnungs-Nebenursache neben Material oder Drohung, sofortiger Schlag vor Strategie-Text zur offenen Linie). 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
+export const EXPLAIN_VERSION = 26;  // 26: Bilanz-Texte nennen den ersten Zug der Variante und was er angreift (Hebel 1). 25: Zusatzsuche für unerklärte Fehler (deep.z, Grund nur bei Übereinstimmung aller gleich starken Antworten). 24: Stellungsfehler mit konkreten Ereignissen aus der Variante (Angriff mit Tempo, Gabel, Schach kostet die Rochade, Figuren gegen den König; js/ereignis.js). 23: Phase J7 (keine Eröffnungs-Nebenursache neben Material oder Drohung, sofortiger Schlag vor Strategie-Text zur offenen Linie). 22: Phase J6/J7 Teil 2 (Schlag ohne Rückschlag nicht "tauscht ab", Freibauer als Folge, Figur hätte besseres Feld gehabt, höchstens ein Unsicher-Satz). 21: Phase J6 (Schach kostet die Rochade, sofort fallender Stein als Nebenursache, "weiter klar besser" bei Fehlern aus klarem Vorteil). 20: Phase J3 (Mechanismus aus der Variante: Doppelangriff auch durch König/Bauer, gefangene Figur, Deckung weg, Linie geöffnet, Verteidiger beseitigt). 19: 80-%-Plan Schritte 3+5 (Folge "Gewinn/Vorteil weg" bei Absturz auf ausgeglichen, Dauerschach/Patt der kurzen Prüfung bei Bewertung 0). 18: 80-%-Plan Schritte 2+4 (Drohung nach der Engine-Antwort aus der Nachanalyse nul2, Bilanz ab drei Steinen ohne Felder zusammengezaehlt, Gabel mit drei Zielen). 17: 80-%-Plan Schritt 1 (Mechanismus zuerst: direkter Verlust vor indirekter Bilanz, Deckung aufgegeben auch für Bauern und im 2. Gegenzug, Mechanismus der flachen Analyse schlägt allgemeinen Text, Mechanismus bei Drohungen genannt). 16: Pruefung 100 Partien (Bilanz nennt Steine mit aktuellem Feld, Patt vor Matt verpasst, "Gewinn bleibt", en passant, verstaendliche Unsicher-Saetze). 15: Phase GM (Läuferpaar mit Beleg aus beiden Varianten, Freibauer im Mittelspiel, Entwicklungsrückstand, Raum; auch bei Ungenauigkeiten). 14: Tauschzuege (Laeuferpaar abgegeben, kein "Entwicklung vernachlaessigt" bei Schlagzuegen). 13: H10 (Verdopplung zugelassen, Plan der besten Variante). 12: Phase B6/B8. 11: Phase B5b. 10: Phase B5
 // Laenge der Varianten fuer Materialbilanzen: 8 Halbzuege, mit Nachanalyse bis 20 (bis zur ruhigen Stellung)
 let PL = 8;
 const val = t => t === KING ? 100 : VAL[t];
@@ -565,9 +565,80 @@ function explainCore(b, m, p, q, cls, own, deep) {
 export function explainFull(b, m, p, q, cls, own = true, deep = null, mem = null) {
   let r = klarer(b, m, p, q, own, mechanismus(b, m, p, q, own, deep, explainDeep(b, m, p, q, cls, own, deep)), cls);
   if (deep && deep.z) r = zusatzGrund(b, m, p, q, cls, own, deep, r);
+  r = anker(b, m, own, deep, r);
   // Phase B8: Lerntipp mit Textgedaechtnis neu waehlen (nur eigene Fehler, gleicher Kontext wie beim Befund)
   if (mem && own && r.tctx) r.tip = tipFor(r.tag, r.tctx, r.tkey, mem);
   return r;
+}
+// Phase J (Hebel 1 „Bilanz“, Philipp 20.12.): Steht als Grund nur eine Materialbilanz („Unterm Strich verlierst du ...“ bzw.
+// „Lg5 gewinnt Material. In der Variante holst du ...“), fehlt der Zug, mit dem es losgeht. Dann wird der erste Zug der Variante
+// mit dem genannt, was er direkt angreift (Schach, höherwertige oder ungedeckte Figuren), und eine lange Bilanzliste wird durch
+// den Nettowert ersetzt. Ohne solche Angriffe bleibt der Text, wie er ist.
+const WERT = n => n >= 9 ? "etwa eine Dame" : n >= 5 ? "etwa einen Turm" : n >= 3 ? "etwa eine Figur" : n === 2 ? "Material im Wert von zwei Bauern" : "einen Bauern";
+// Wert einer Steinliste aus dem Bilanztext („den Läufer und zwei Bauern“)
+const STEINWERT = { Dame: 9, Turm: 5, Türme: 5, Läufer: 3, Springer: 3, Bauer: 1, Bauern: 1 };
+const ANZ = { zwei: 2, drei: 3, vier: 4, fünf: 5 };
+function textWert(t) {
+  let n = 0;
+  for (const m of t.matchAll(/(?:(zwei|drei|vier|fünf) )?(Dame|Türme|Turm|Läufer|Springer|Bauern|Bauer)\b/g)) n += (ANZ[m[1]] || 1) * STEINWERT[m[2]];
+  return n;
+}
+export function ankerZiele(b, mv) {
+  const g = b.grid(), me = b.turn, n = gAfter(g, mv), to = mv.to_square, P = n[to];
+  if (!P) return null;
+  const ziele = [];
+  for (const s2 of attacksOn(n, to)) {
+    const Q = n[s2];
+    if (!Q || Q.color === me) continue;
+    if (Q.type === KING) { ziele.unshift(["K", s2]); continue; }
+    const neu = !(g[mv.from_square] && attacksOn(g, mv.from_square).includes(s2) && mv.from_square !== to);
+    if (!neu) continue;
+    if (val(Q.type) > val(P.type) || (VAL[Q.type] >= 3 && !attackersOn(n, !me, s2).length)) ziele.push([Q.type, s2]);
+  }
+  const cap = g[to] && g[to].color !== me ? [g[to].type, to] : null;
+  // Angegriffene Figur ohne sicheres Feld (jedes Ziel besetzt oder angegriffen): gefangen
+  const gefangen = ziele.filter(([t, s2]) => t !== "K" && t !== PAWN && !attacksOn(n, s2).some(d => !(n[d] && n[d].color !== me) && !attackersOn(n, me, d).length) && !attacksOn(n, s2).includes(to));
+  return { ziele, cap, san: san_de(b, mv), gefangen };
+}
+function ankerSatz(z, wer) {
+  const chk = z.ziele.some(([t]) => t === "K"), rest = z.ziele.filter(([t]) => t !== "K");
+  const teile = [];
+  if (z.cap) teile.push(`schlägt ${at(z.cap[0], z.cap[1])}`);
+  if (chk) teile.push("gibt Schach");
+  if (rest.length) teile.push(`greift ${list(rest.map(([t, s2]) => at(t, s2)))} an`);
+  if (!rest.length) return null;   // nur „gibt Schach“ erklärt nichts
+  const t = teile.length > 1 ? teile.slice(0, -1).join(", ") + " und " + teile.at(-1) : teile[0];
+  const gf = z.gefangen && z.gefangen.length === 1 && rest.length === 1 ? `; ${NOM[z.gefangen[0][0]].replace(/^Der |^Die /, x => x === "Die " ? "die " : "der ")} hat kein sicheres Feld mehr` : "";
+  return `${wer} ${t}${(chk ? 1 : 0) + rest.length >= 2 ? " (Doppelangriff)" : ""}${gf}`;
+}
+function anker(b, m, own, deep, r) {
+  const why = r && r.why || "";
+  const lostM = why.match(/^Unterm Strich verlierst du ([^.]*) und bekommst nur ([^.]*)\./);
+  const wonM = why.match(/^(\S+) gewinnt Material\. In der Variante holst du ([^.]*?)(?: und gibst ([^.]*))?\./);
+  if (!deep || (!lostM && !wonM)) return r;
+  m = um(m);
+  try {
+    if (lostM) {
+      if (!deep.q || !deep.q.pv || !deep.q.pv.length) return r;
+      const a = play(b, m), y = Move.from_uci(deep.q.pv[0]);
+      if (!a.is_legal(y)) return r;
+      const z = ankerZiele(a, y), opp = own ? "Der Gegner" : (b.turn ? "Schwarz" : "Weiß");
+      const satz = z && ankerSatz(z, `${opp} antwortet ${z.san} und`);
+      if (!satz) return r;
+      const wert = textWert(lostM[1]) - textWert(lostM[2]);
+      const netto = wert >= 1 ? ` Unterm Strich verlierst du so ${WERT(wert)}.` : " " + lostM[0];
+      return { ...r, why: why.replace(lostM[0], satz + "." + netto), anker: true, side: (r.side || []).filter(x => !(x.text && x.text.includes(`antwortet ${z.san} `))) };
+    }
+    if (!deep.p || !deep.p.pv || !deep.p.pv.length) return r;
+    const bm = Move.from_uci(deep.p.pv[0]);
+    if (!b.is_legal(bm) || san_de(b, bm) !== wonM[1]) return r;
+    const z = ankerZiele(b, bm), satz = z && ankerSatz(z, z.san);
+    if (!satz) return r;
+    const wert = textWert(wonM[2]) - textWert(wonM[3] || "");
+    const kurz = !wonM[3] && !/ und /.test(wonM[2]);
+    const netto = kurz ? `In der Variante holst du ${wonM[2]}.` : wert >= 1 ? `Unterm Strich gewinnst du so ${WERT(wert)}.` : wonM[0].replace(/^\S+ gewinnt Material\. /, "");
+    return { ...r, why: why.replace(wonM[0], `${wonM[1]} gewinnt Material: ${satz.replace(/^\S+ /, "")}. ${netto}`.replace(/: (schlägt|gibt|greift)/, ": Der Zug $1")), anker: true };
+  } catch (e) { return r; }
 }
 // Phase J (Zusatzsuche, Philipp 15.12.): Bleibt ein Fehler nach 1–3 Zügen unerklärt, wurden die besten Antworten des Gegners
 // tiefer gerechnet (deep.z, analysis.zusatz). Die vorhandenen Regeln werden auf jede dieser Antworten angewendet. Ein konkreter

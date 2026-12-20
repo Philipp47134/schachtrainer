@@ -297,7 +297,11 @@ for (const ph of ["open", "mid"])
   const a42 = run(A, 42);
   t("S4: Gabel mit drei Zielen sagt nicht 'beide'", /nicht alle retten/.test(a42.why) && !/beide/.test(a42.why), a42.why);
   const a13 = run(A, 13);
-  t("S4: Bilanz zusammengezaehlt", /den Läufer und den Springer und bekommst nur zwei Bauern/.test(a13.why), a13.why);
+  // Phase J Hebel 1 (20.12.): statt der Bilanzliste der erste Zug der Widerlegung mit seinem Angriff und der Nettowert
+  t("S4/J: Bilanz durch Anker-Zug ersetzt", /Der Gegner antwortet Sf5 und greift den Springer auf e7 und den Läufer auf d4 an \(Doppelangriff\)\. Unterm Strich verlierst du so etwa eine Figur\./.test(a13.why), a13.why);
+  const a31 = run(A, 31), a62 = run(A, 62);
+  t("J: Gewinn-Bilanz nennt den Angriff des besseren Zugs", /^Lg5 gewinnt Material: Der Zug greift die Dame auf d8 an\. Unterm Strich gewinnst du so etwa eine Figur\./.test(a31.why), a31.why);
+  t("J: gefangene Figur im Anker-Zug", /h3 gewinnt Material: Der Zug greift den Springer auf g4 an; der Springer hat kein sicheres Feld mehr/.test(a62.why), a62.why);
   // Schritt 5: Folge aussprechen (Gewinn -> remis) und Dauerschach der kurzen Pruefung bei Bewertung 0
   const a2 = run(A, 2);
   t("S5: Endspiel-Folge genannt (Gewinn weg, remis)", /(Damit|Nach Lf5) ist der Gewinn weg/.test(a2.why) && /remis/.test(a2.why), a2.why);
