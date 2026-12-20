@@ -1,5 +1,6 @@
 // Abgleich zwischen Geraeten ueber Supabase (REST, ohne Bibliothek).
-// URL und Schluessel stehen nur im Browser (localStorage), nie im Code.
+// Projekt-URL und Publishable Key sind fest eingebaut (beides ist oeffentlich, der Schutz kommt von Anmeldung + RLS).
+// Eigene Werte in den Einstellungen (localStorage "syncConfig") haben Vorrang.
 import { pack, unpack, KIND as ANALYSIS2 } from "./kompakt.js";
 import { DEEP_VERSION } from "./analysis.js";
 const LS = localStorage;
@@ -16,6 +17,10 @@ export function unionList(a, b) { const out = parseList(a); for (const x of pars
 
 // Eintraege im meta-Speicher, die nur einmal geschrieben werden (Lernkonto: Lektion erledigt mit Datum, Konvertieren-Fehler)
 const LOG_KINDS = ["lesson", "convrev", "lessonrun"];
+// Fest eingebautes Supabase-Projekt "Schachtrainer" (nur Publishable Key, nie service_role!)
+export const DEFAULT_CONFIG = { url: "https://semaenxhrwepixpetixq.supabase.co", key: "sb_publishable_sCG1yC6VybpvA-OV2RVQpQ_boBJmMR1" };
+// Merker je Konto: alle lokalen Daten wurden einmal komplett hochgeladen
+const FULL_KEY = user => "syncFull|" + user;
 
 // Wert fuer PostgREST-Filter in Anfuehrungszeichen (id kann Doppelpunkte o. ae. enthalten)
 const q = v => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -34,7 +39,8 @@ export class Sync {
     setInterval(() => this.soon(0), 5 * 60 * 1000);
     if (this.configured() && this.session()) this.soon(500);
   }
-  config() { try { return JSON.parse(LS.getItem("syncConfig")) || null; } catch { return null; } }
+  config() { try { return JSON.parse(LS.getItem("syncConfig")) || DEFAULT_CONFIG; } catch { return DEFAULT_CONFIG; } }
+  custom() { return !!LS.getItem("syncConfig"); }
   setConfig(url, key) {
     url = url.trim().replace(/\/+$/, "");
     if (!/^https:\/\/[a-z0-9.-]+$/i.test(url)) throw new Error("Die URL muss so aussehen: https://xxxx.supabase.co");
@@ -44,7 +50,7 @@ export class Sync {
   configured() { return !!this.config(); }
   session() { try { return JSON.parse(LS.getItem("syncSession")) || null; } catch { return null; } }
   shareLink() {
-    const c = this.config();
+    const c = this.custom() && this.config();
     return c ? location.origin + location.pathname + "#abgleich=" + btoa(JSON.stringify(c)) : "";
   }
   static takeLink() {   // Verbindungsdaten aus dem Link uebernehmen
@@ -74,7 +80,7 @@ export class Sync {
     for (const k of SINCE_KEYS) LS.removeItem(k);
     this.soon(0);
   }
-  logout() { LS.removeItem("syncSession"); for (const k of SINCE_KEYS) LS.removeItem(k); this.state = "off"; this.text = ""; }
+  logout() { LS.removeItem("syncSession"); for (const k of SINCE_KEYS) LS.removeItem(k); this.state = "off"; this.text = ""; dispatchEvent(new Event("syncchange")); }
   async token() {
     let s = this.session();
     if (!s) return null;
@@ -95,7 +101,11 @@ export class Sync {
     const c = this.config(), s = await this.token();
     const r = await fetch(`${c.url}/rest/v1/items${query}`, { method, headers: { apikey: c.key, Authorization: `Bearer ${s.access}`,
       "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: body && JSON.stringify(body) });
-    if (!r.ok) throw new Error(`Server ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    if (!r.ok) {
+      const t = (await r.text()).slice(0, 200);
+      if (r.status === 401) { this.logout(); this.text = "Abgemeldet: bitte in den Einstellungen neu anmelden"; }
+      throw new Error(r.status === 403 ? `Supabase verweigert den Zugriff (403). Die Tabelle braucht Rechte für angemeldete Nutzer (supabase-setup.sql). ${t}` : `Server ${r.status}: ${t}`);
+    }
     return method === "GET" ? r.json() : null;
   }
 
@@ -107,10 +117,16 @@ export class Sync {
   async run() {
     if (this.busy) return this.soon(2000);
     if (!navigator.onLine) { this.state = "offline"; this.text = "Offline, gleiche später ab"; return; }
-    this.busy = true; this.state = "running"; this.text = "Gleiche ab ...";
+    this.busy = true; this.state = "running"; this.text = "Gleiche ab ..."; dispatchEvent(new Event("syncchange"));
     try {
+      // Erster Abgleich mit diesem Konto: erst holen (Neueres vom Server gewinnt), dann ALLE lokalen Daten hochladen.
+      // Es wird nichts geloescht: der Server bekommt nur Zeilen dazu bzw. aktualisiert.
+      const user = this.session().user, first = !LS.getItem(FULL_KEY(user));
+      let got = 0;
+      if (first) { this.seen = new Set(); try { got += await this.pull(); this.queueAll(this.seen); } finally { this.seen = null; } }
       const sent = await this.push();
-      const got = await this.pull();
+      got += await this.pull();
+      if (first) LS.setItem(FULL_KEY(user), Date.now());
       if (this.migrate()) this.soon(500);
       this.state = "ok";
       this.text = `Abgeglichen ${new Date().toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })}` + (got || sent ? ` (${got} geholt, ${sent} gesendet)` : "");
@@ -118,7 +134,11 @@ export class Sync {
       if (this.reload) { this.reload = false; setTimeout(() => location.reload(), 300); }
     } catch (e) {
       console.error(e); this.state = "error"; this.text = "Abgleich fehlgeschlagen: " + e.message;
-    } finally { this.busy = false; if (this.onChange) try { this.onChange(); } catch (e) { console.error(e); } }
+    } finally {
+      this.busy = false;
+      if (this.onChange) try { this.onChange(); } catch (e) { console.error(e); }
+      dispatchEvent(new Event("syncchange"));
+    }
   }
   settingsRow() {
     const v = {}; for (const k of SETTING_KEYS) if (LS.getItem(k) !== null) v[k] = LS.getItem(k);
@@ -170,6 +190,7 @@ export class Sync {
       const rows = await this.rest("GET", `?select=kind,id,data,updated_at${where}&order=updated_at.asc,kind.asc,id.asc&limit=500`);
       for (const r of rows) {
         if (await this.merge(r.kind, r.id, r.data)) n++;
+        if (this.seen) this.seen.add((r.kind === ANALYSIS2 ? "analysis" : r.kind) + "|" + r.id);
         since = r.updated_at; k = r.kind; i = r.id;
       }
       if (rows.length) { LS.setItem("syncSince", since); LS.setItem("syncSinceK", k); LS.setItem("syncSinceI", i); LS.removeItem("syncSinceN"); }
@@ -190,6 +211,26 @@ export class Sync {
     }
     await st.put("analysis", id, a, { fromRemote: true });
     return true;
+  }
+  // Alle abgleichbaren lokalen Daten in die Warteschlange (fuer den ersten Abgleich eines Kontos). Gibt die Anzahl zurueck.
+  // seen: Zeilen, die der Server schon hat. Unveraenderliche Arten (Analysen, Protokolle, Bot-Partien) davon nicht noch
+  // einmal senden; Arten mit "Neueres gewinnt" (Aufgaben, Konvertieren, Gruende, Einstellungen) immer, falls lokal neuer.
+  queueAll(seen = new Set()) {
+    const st = this.store, keys = [];
+    for (const t of ["analysis", "puzzles", "puzzle_log", "conv_log"]) for (const id of st.m[t].keys()) keys.push(t + "|" + id);
+    for (const [id, c] of st.m.conv) if (c && (c.tries || c.last)) keys.push("conv|" + id);   // unberuehrte Startstellungen legt jedes Geraet selbst an
+    for (const [id, g] of st.m.games) if (g && g.source !== "chess.com") keys.push("botgames|" + id);
+    for (const k of st.m.meta.keys()) {
+      const kind = String(k).split("|")[0];
+      if ((LOG_KINDS.includes(kind) || kind === "why") && String(k).includes("|")) keys.push(k);
+    }
+    if (st.meta("customPieces")) keys.push("pieces|customPieces");
+    keys.push("settings|settings-dirty");
+    if (!LS.getItem("settingsTs")) LS.setItem("settingsTs", Date.now());
+    let n = 0;
+    const once = new Set(["analysis", "puzzle_log", "conv_log", "botgames", ...LOG_KINDS]);
+    for (const k of keys) if (!st.m.outbox.has(k) && !(once.has(k.split("|")[0]) && seen.has(k))) { st.put("outbox", k, 1, { sync: null }); n++; }
+    return n;
   }
   // Einmalig: alle Analysen, die kompakt passen, neu hochladen (push loescht dabei die alten, vollen Zeilen). true = etwas zu tun
   migrate() {
