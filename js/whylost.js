@@ -1,14 +1,30 @@
 // "Warum verloren?" – kurze Stichpunkte nach einer Niederlage, nur aus Regeln (kein Sprachmodell).
 // Baut auf der Analyse (Fehlerliste, Erklaerungen aus explain.js), dem Schwaechenprofil (weakness.game_themes)
 // und den Uhrzeiten aus dem PGN auf.
-import { Board } from "./pc.js";
-import { win } from "./analysis.js";
+import { Board, sqIdx } from "./pc.js";
+import { win, san_de } from "./analysis.js";
 import { THEMES, CONTEXT } from "./weakness.js";
 import { isError, phase, clockData, lowTime, tooFast, turningPoint, WINNING, PHASE_NAME } from "./regeln.js";
 
 export const WHY_VERSION = 2;   // 2: Phase C (gemeinsamer Wendepunkt, Fehler, Zeitnot aus regeln.js)
 // Eigene Gruende (optional, pro Partie fuer den Wendepunkt)
 export const REASONS = [["seen", "Übersehen"], ["time", "Zeitnot"], ["plan", "Plan fehlte"], ["logic", "Nicht logisch für mich"], ["calc", "Rechenfehler"]];
+// Genauer: was wurde uebersehen? (optional, nur bei "seen"); bei "cap" zusaetzlich welche Figur welche schlaegt
+export const DETAILS = [["cap", "Gegner kann schlagen"], ["threat", "Drohung des Gegners"], ["fork", "Gabel / Doppelangriff"], ["mate", "Matt"], ["own", "Eigene Chance"]];
+export const PIECES = [["p", "Bauer"], ["n", "Springer"], ["b", "Läufer"], ["r", "Turm"], ["q", "Dame"], ["k", "König"]];
+const PN = Object.fromEntries(PIECES), DN = Object.fromEntries(DETAILS);
+// d: { k, by?, of? } -> Anzeigename, z. B. "Läufer schlägt Turm"; null bei ungueltig
+export function detailName(d) {
+  if (!d || !DN[d.k]) return null;
+  if (d.k === "cap" && (PN[d.by] || PN[d.of])) return `${PN[d.by] || "Figur"} schlägt ${PN[d.of] && d.of !== "k" ? PN[d.of] : "Figur"}`;
+  return DN[d.k];
+}
+export function cleanDetail(d) {
+  if (!d || typeof d !== "object" || !DN[d.k]) return null;
+  const o = { k: d.k };
+  if (d.k === "cap") { if (PN[d.by]) o.by = d.by; if (PN[d.of] && d.of !== "k") o.of = d.of; }
+  return o;
+}
 const PHASE = { open: "in der " + PHASE_NAME.open, mid: "im " + PHASE_NAME.mid, end: "im " + PHASE_NAME.end };
 const pct = x => Math.round(x * 100) + " %";
 const moveNo = ply => `${Math.ceil(ply / 2)}.${ply % 2 ? "" : ".."}`;
@@ -84,5 +100,20 @@ export function whyLost(g, a, th) {
     const acc = me ? a.acc_white : a.acc_black, opp = me ? a.acc_black : a.acc_white;
     pts.push(`Kein grober Fehler von dir. Der Gegner hat genauer gespielt${acc != null && opp != null ? ` (${String(opp).replace(".", ",")} % gegen deine ${String(acc).replace(".", ",")} %)` : ""} und dich mit kleinen Vorteilen überspielt.`);
   }
-  return { v: WHY_VERSION, points: pts.slice(0, 5), tip, turn: tp ? { ply: tp.ply, san: tp.san } : null };
+  return { v: WHY_VERSION, points: pts.slice(0, 5), tip, turn: tp ? { ply: tp.ply, san: tp.san, cap: replyCapture(g, a, tp) } : null };
 }
+
+// Erster Zug der Widerlegung nach dem Wendepunkt, wenn er etwas schlaegt: { san, by, of } (Vorschlag "Laeufer schlaegt Turm")
+function replyCapture(g, a, tp) {
+  try {
+    const q = tp.deep && tp.deep.q, p = a.pos[tp.ply];
+    const u = (q && q.pv && q.pv[0]) || (p && p.pv && p.pv[0]);
+    if (!u) return null;
+    const b = new Board();
+    for (let i = 0; i < tp.ply; i++) b.push_uci(g.moves[i]);
+    const from = b.piece_at(sqIdx(u.slice(0, 2))), to = b.piece_at(sqIdx(u.slice(2, 4)));
+    if (!from || !to || to.color === from.color || to.type === 6) return null;
+    return { san: san_de(b, u), by: "pnbrqk"[from.type - 1], of: "pnbrqk"[to.type - 1] };
+  } catch { return null; }
+}
+const sqOf = n => (n.charCodeAt(0) - 97) + 8 * (+n[1] - 1);

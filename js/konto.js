@@ -6,7 +6,7 @@
 //   aufgaben:  [{ ts, ok, themes: [...] }]               Aufgaben-Versuche
 //   tests:     [{ ts, theme, verdict: "pass"|"fail" }]  Bot-Tests (Trainer)
 //   lektionen: [{ id, title, ts|null, themes: [...] }]   erledigte Lektionen
-//   gruende:   [{ gid, r }]                               eigene Gruende nach Niederlagen (why|gid)
+//   gruende:   [{ gid, r, d }]                             eigene Gruende nach Niederlagen (why|gid)
 //   konv:      { partien: [{ t, gid, thrown }], log: [{ ts, result }], fehler: [{ ts, tags: [...] }] }
 //   themen:    { id: [Name, Standard-Tipp] }               weakness.THEMES (+ "conv")
 //   gruendeNamen: { r: Name }
@@ -76,7 +76,7 @@ const fmtDay = ts => { const d = new Date(ts * 1000); return `${d.getDate()}.${d
 const pct = x => Math.round(x * 100) + " %";
 
 // Persoenliche Tipps aus der eigenen Fehlerhistorie (Regeln, kein Sprachmodell)
-function tips(id, hits, games, puzzles, reasons, gruendeNamen, blocksOut) {
+function tips(id, hits, games, puzzles, reasons, gruendeNamen, blocksOut, details = []) {
   const out = [];
   const errs = hits.flatMap(g => g.errs.map(e => ({ ...e, g })));
   if (errs.length) {
@@ -112,6 +112,10 @@ function tips(id, hits, games, puzzles, reasons, gruendeNamen, blocksOut) {
     for (const r of reasons) c[r] = (c[r] || 0) + 1;
     const [r, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
     if (n >= 2) out.push({ text: `In Niederlagen mit diesem Fehler hast du ${n}-mal „${gruendeNamen[r] || r}“ als Grund angeklickt.` });
+    const cd = {};
+    for (const d of details) if (d) cd[d] = (cd[d] || 0) + 1;
+    const td = Object.entries(cd).sort((a, b) => b[1] - a[1])[0];
+    if (td && td[1] >= 2) out.push({ text: `Genauer übersehen: ${td[1]}-mal „${td[0]}“.${/schlägt|schlagen/.test(td[0]) ? " Vor dem Loslassen prüfen: Was kann der Gegner danach schlagen, mit jeder Figur, auch mit Läufern über die lange Diagonale?" : ""}` });
   }
   const pz = puzzles.slice(-N_PUZZLES);
   if (pz.length >= 5) {
@@ -186,6 +190,7 @@ function themeAccount(id, name, tip, inp) {
   const blocksOut = blocks(events).map(b => blockEffect(b, per));
   const hitIds = new Set(hits.map(h => h.gid));
   const reasons = inp.gruende.filter(r => hitIds.has(r.gid)).map(r => r.r);
+  const reasonDetails = inp.gruende.filter(r => hitIds.has(r.gid) && r.d).map(r => r.d);
   const errCount = hits.reduce((s, h) => s + h.n, 0);
   return {
     id, name, tip, score, level: level(score), recurring, trend,
@@ -200,7 +205,7 @@ function themeAccount(id, name, tip, inp) {
     },
     history: history(flags, games),
     blocks: blocksOut,
-    tips: tips(id, hits, games, puzzles, reasons, inp.gruendeNamen || {}, blocksOut),
+    tips: tips(id, hits, games, puzzles, reasons, inp.gruendeNamen || {}, blocksOut, reasonDetails),
     examples: hits.slice(-3).reverse().map(h => ({ id: h.gid, ply: h.errs[0].ply, t: h.t })),
   };
 }
