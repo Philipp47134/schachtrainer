@@ -81,7 +81,8 @@ function setGood(r, b, u, p, q, own) {
 export class Backend {
   async init(base = "") {
     this.store = await Store.open();
-    this.engine = Engine.browser(base + "lib/stockfish-19-lite-single.js");   // Analyse, Aufgaben
+    this.engineUrl = base + "lib/stockfish-19-lite-single.js";
+    this.engine = Engine.browser(this.engineUrl);   // Analyse, Aufgaben
     this.botEngine = Engine.browser(base + "lib/stockfish-19-lite-single.js"); // Spielen
     this.bot = new bots.Bot(this.botEngine);
     this.queue = []; this.current = null; this.progress = 0;
@@ -350,6 +351,23 @@ export class Backend {
   }
 
   // ---------- Analyse-Warteschlange ----------
+  // Zusatz-Engines für die Partieanalyse (eigene Worker, rechnen parallel zu this.engine). Anzahl nach Prozessorkernen:
+  // ein Kern bleibt für Oberfläche und Spiel-Bot frei, höchstens 3 zusätzliche. Werden nach 60 s ohne Analyse beendet
+  // (Speicher). localStorage anaLanes (1..4) überschreibt die Gesamtzahl der Engines.
+  helpers() {
+    const hc = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 1;
+    const want = +localStorage.getItem("anaLanes") || 0;
+    const n = want ? Math.max(0, Math.min(3, want - 1)) : Math.max(0, Math.min(3, hc - 2));
+    clearTimeout(this._helpersOff);
+    this._helpers = this._helpers || [];
+    while (this._helpers.length < n) this._helpers.push(Engine.browser(this.engineUrl));
+    while (this._helpers.length > n) this._helpers.pop().quit();
+    return this._helpers;
+  }
+  helpersIdle() {
+    clearTimeout(this._helpersOff);
+    if (this._helpers && this._helpers.length) this._helpersOff = setTimeout(() => { for (const e of this._helpers.splice(0)) e.quit(); }, 60000);
+  }
   enqueue(gid, first = false) {
     if (gid === this.current) return;
     const i = this.queue.indexOf(gid);
@@ -359,7 +377,7 @@ export class Backend {
   }
   async work() {
     for (;;) {
-      if (!this.queue.length) await new Promise(r => { this._wake = r; });
+      if (!this.queue.length) { this.helpersIdle(); await new Promise(r => { this._wake = r; }); }
       this._wake = null;
       if (!this.queue.length) continue;
       this.current = this.queue.shift(); this.progress = 0;
@@ -373,7 +391,7 @@ export class Backend {
             // Nachanalyse nur fuer die eigenen Fehler/Patzer (bei fremden Partien ohne Spieler: beide Seiten)
             const side = g.me_white === undefined || g.me_white === null ? null : !!g.me_white;
             const t0 = Date.now();
-            const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; }, analysis.NODES, side);
+            const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; }, analysis.NODES, side, this.helpers());
             await this.store.put("analysis", g.id, res);
             await this.store.setMeta("anaSec", [...(this.store.meta("anaSec") || []), Math.round((Date.now() - t0) / 1000)].slice(-10));
             this.bump();
@@ -398,11 +416,11 @@ export class Backend {
       if (r && analysis.isRelevant(r) && (i % 2 === 0) === !!g.me_white && a.pos[i] && (!r.deep || r.deep.v !== analysis.DEEP_VERSION)) rows.push([i, b.copy(false), u]);
       b.push_uci(u);
     });
-    for (let k = 0; k < rows.length; k++) {
-      const [i, bb, u] = rows[k];
-      try { a.moves[i].deep = await analysis.deepen(this.engine, bb, Move.from_uci(u), a.pos[i]); } catch (e) { console.error("Nachanalyse", gid, i, e); }
-      this.progress = (k + 1) / rows.length;
-    }
+    let done = 0;
+    await analysis.parallel([this.engine, ...this.helpers()], rows, async (e, [i, bb, u]) => {
+      try { a.moves[i].deep = await analysis.deepen(e, bb, Move.from_uci(u), a.pos[i]); } catch (err) { console.error("Nachanalyse", gid, i, err); }
+      this.progress = ++done / rows.length;
+    });
     a.dv = analysis.DEEP_VERSION; a.xv = null; this._per.delete(gid);
     await this.store.put("analysis", gid, a);
     this.deepDone = gid; this.deepRev = (this.deepRev || 0) + 1; this._cache = {};
@@ -420,11 +438,12 @@ export class Backend {
       if (r && r.deep && analysis.isRelevant(r) && (i % 2 === 0) === !!g.me_white && a.pos[i] && a.pos[i + 1] && r.deep.zv !== analysis.ZUSATZ_VERSION) rows.push([i, b.copy(false), u]);
       b.push_uci(u);
     });
-    for (let k = 0; k < rows.length; k++) {
-      const [i, bb, u] = rows[k], r = a.moves[i];
-      try { const z = await analysis.zusatzRow(this.engine, bb, Move.from_uci(u), a.pos[i], a.pos[i + 1], r.cls, r.deep); if (z) r.deep.z = z; r.deep.zv = analysis.ZUSATZ_VERSION; } catch (e) { console.error("Zusatzsuche", gid, i, e); }
-      this.progress = (k + 1) / rows.length;
-    }
+    let done = 0;
+    await analysis.parallel([this.engine, ...this.helpers()], rows, async (e, [i, bb, u]) => {
+      const r = a.moves[i];
+      try { const z = await analysis.zusatzRow(e, bb, Move.from_uci(u), a.pos[i], a.pos[i + 1], r.cls, r.deep); if (z) r.deep.z = z; r.deep.zv = analysis.ZUSATZ_VERSION; } catch (err) { console.error("Zusatzsuche", gid, i, err); }
+      this.progress = ++done / rows.length;
+    });
     a.zv = analysis.ZUSATZ_VERSION; a.xv = null; this._per.delete(gid);
     await this.store.put("analysis", gid, a);
     this.deepDone = gid; this.deepRev = (this.deepRev || 0) + 1; this._cache = {};
