@@ -25,6 +25,7 @@ nav button.on { background: var(--raised); color: var(--text); }
 #subnav button { flex: 0 1 auto; padding: 5px 14px; font-size: 14px; background: none; color: var(--dim); border-radius: 999px; }
 #subnav button.on { border-color: var(--accent); background: #453c29; color: var(--text); }
 #status { margin-left: auto; color: var(--dim); font-size: 14px; }
+#cloud { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
 main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28px; justify-content: center; padding: 16px 24px; align-items: start; }
 #left { --size: min(calc(100vh - 190px), calc(100vw - 480px), 960px); --sq: calc(max(320px, var(--size)) / 8); }
 #boardrow { display: flex; gap: 10px; }
@@ -229,6 +230,8 @@ button.cnt.on { background: #453c29; border-color: var(--accent); }
 }
 @media (max-width: 960px) {
   #sync { margin-left: auto; padding: 5px 10px; }
+  #cloud { margin-left: auto; }
+  #cloud + #sync { margin-left: 0; }
   #status { order: 4; width: 100%; margin: 0; }
   main.noboard #left { display: none; }
 }

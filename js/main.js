@@ -72,6 +72,9 @@ async function start() {
   sync.merge = async (...a) => { merging = true; try { return await merge(...a); } finally { merging = false; } };
 
   window.syncPanel = el => syncPanel(el, sync, backend);
+  addEventListener("syncchange", () => cloudBadge(sync));
+  setInterval(() => cloudBadge(sync), 30000);
+  setTimeout(() => cloudBadge(sync), 0);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   // Oberfläche: normale Skripte in fester Reihenfolge (async = false), app.js zuletzt
   for (const src of UI_FILES) { const s = document.createElement("script"); s.src = src; s.async = false; document.body.append(s); }
@@ -97,6 +100,38 @@ async function unzip(file) {
   return out;
 }
 
+// Zeitpunkt des letzten erfolgreichen Abgleichs, kurz (heute nur Uhrzeit)
+function lastSync() {
+  const last = +localStorage.getItem("syncLast") || 0;
+  if (!last) return "noch nie";
+  const at = new Date(last);
+  return at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+    : at.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+}
+function syncLine(sync) {
+  const wait = sync.store.m.outbox.size;
+  if (sync.state === "running") return "Gleiche ab ...";
+  return (sync.state === "error" ? sync.text + " · " : "") + `Zuletzt abgeglichen: ${lastSync()}` + (wait ? ` · ${wait} ${wait === 1 ? "Änderung wartet" : "Änderungen warten"} auf Upload` : " · alles gesichert");
+}
+// Kleine Anzeige oben: Cloud-Status (Klick fuehrt zu den Einstellungen)
+function cloudBadge(sync) {
+  let b = document.getElementById("cloud");
+  if (!b) {
+    const ref = document.getElementById("sync");
+    if (!ref) return;
+    b = document.createElement("button"); b.id = "cloud"; b.type = "button"; b.className = "quiet";
+    b.onclick = () => document.getElementById("tab-set").click();
+    ref.before(b);
+  }
+  let t, cls = "";
+  if (!sync.session()) { t = "☁ Nicht angemeldet"; cls = "bad-text"; }
+  else if (sync.state === "error") { t = "☁ Fehler"; cls = "bad-text"; }
+  else if (sync.state === "running") t = "☁ …";
+  else t = "☁ " + lastSync();
+  b.textContent = t; b.className = "quiet " + cls;
+  b.title = sync.session() ? syncLine(sync) : "Nicht angemeldet: deine Daten werden nicht in Supabase gesichert. Klicken zum Anmelden.";
+}
+
 function syncPanel(el, sync, backend) {
   const c = sync.config(), sess = sync.session();
   let h = `<h2>Eigener Figurensatz</h2>
@@ -117,11 +152,12 @@ function syncPanel(el, sync, backend) {
       <div class="syncform"><label>E-Mail<input id="sb-mail" type="email" autocomplete="username"></label>
       <label>Passwort<input id="sb-pw" type="password" autocomplete="current-password"></label>
       <button type="button" id="sb-login" class="primary">Anmelden</button><button type="button" id="sb-new">Neues Konto anlegen</button>
-      <button type="button" id="sb-reset" class="quiet">Andere Supabase-Daten</button></div>`;
+      ${sync.custom() ? '<button type="button" id="sb-reset" class="quiet">Standard-Supabase verwenden</button>' : ""}</div>
+      <p class="bad-text">Solange du nicht angemeldet bist, bleiben deine Daten nur auf diesem Gerät und werden nicht gesichert.</p>`;
   } else {
-    h += `<p>Angemeldet als <b>${esc(sess.email)}</b>.</p><p id="sb-state" class="dim">${esc(sync.text || "Bereit")}</p>
+    h += `<p>Angemeldet als <b>${esc(sess.email)}</b>.</p><p id="sb-state" class="dim">${esc(syncLine(sync))}</p>
       <div class="actions"><button type="button" id="sb-now" class="primary">Jetzt abgleichen</button>
-      <button type="button" id="sb-link">Link für anderes Gerät</button><button type="button" id="sb-out" class="quiet">Abmelden</button></div>
+      ${sync.custom() ? '<button type="button" id="sb-link">Link für anderes Gerät</button>' : ""}<button type="button" id="sb-out" class="quiet">Abmelden</button></div>
       <p class="dim">Abgeglichen werden Analysen, Bot-Partien, Übungen, Konvertieren und Einstellungen. Die chess.com-Partien lädt jedes Gerät selbst.</p>`;
   }
   h += `<p id="sb-msg" class="dim" aria-live="polite"></p>`;
@@ -175,16 +211,16 @@ function syncPanel(el, sync, backend) {
   };
   if ($("#sb-login")) { $("#sb-login").onclick = login(false); $("#sb-new").onclick = login(true); }
   if ($("#sb-now")) {
-    $("#sb-now").onclick = async () => { $("#sb-state").textContent = "Gleiche ab ..."; await sync.run(); $("#sb-state").textContent = sync.text; };
+    $("#sb-now").onclick = async () => { $("#sb-state").textContent = "Gleiche ab ..."; await sync.run(); $("#sb-state").textContent = syncLine(sync); };
     $("#sb-out").onclick = () => { sync.logout(); again(); };
-    $("#sb-link").onclick = async () => {
+    if ($("#sb-link")) $("#sb-link").onclick = async () => {
       const link = sync.shareLink();
       try {
         if (navigator.share) await navigator.share({ title: "Schachtrainer", url: link });
         else { await navigator.clipboard.writeText(link); msg("Link kopiert. Öffne ihn auf dem anderen Gerät und melde dich dort an."); }
       } catch { msg("Link: " + link); }
     };
-    const tick = setInterval(() => { if (!el.isConnected) return clearInterval(tick); if ($("#sb-state")) $("#sb-state").textContent = sync.text || "Bereit"; }, 1000);
+    const tick = setInterval(() => { if (!el.isConnected) return clearInterval(tick); if ($("#sb-state")) $("#sb-state").textContent = syncLine(sync); }, 1000);
   }
 }
 

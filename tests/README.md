@@ -1,5 +1,7 @@
 # Tests
 
+**Supabase-Abgleich (20.12.):** `node tests/abgleich-erst-browser.mjs` prüft fest eingebaute URL/Publishable Key, Hinweis „Nicht angemeldet“, Komplett-Upload aller lokalen Daten beim ersten Login (nichts wird gelöscht), automatischen Upload, Cloud-Anzeige oben und die Meldung bei 403.
+
 Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-phase-a.md`.
 
 **Eigener Grund genauer (20.12.):** `node tests/grund-browser.mjs [import_analysis.json] [--shots Ordner]` prüft bei „Übersehen“ den Vorschlag aus der Widerlegung (z. B. „Lxh8: Läufer schlägt Turm“), Art und Figurenwahl, Speichern und Statistik.

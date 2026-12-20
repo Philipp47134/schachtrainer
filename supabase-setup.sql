@@ -17,3 +17,6 @@ begin new.updated_at = now(); return new; end $$;
 drop trigger if exists items_touch on public.items;
 create trigger items_touch before insert or update on public.items
   for each row execute function public.items_touch();
+-- Ohne diese Rechte lehnt Supabase jedes Hochladen mit 403 "permission denied for table items" ab
+-- (neue Projekte geben angemeldeten Nutzern nicht mehr automatisch Tabellenrechte). RLS oben schuetzt die Zeilen.
+grant select, insert, update, delete on table public.items to authenticated;
