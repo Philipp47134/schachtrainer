@@ -1,4 +1,4 @@
-// Browser-Test Partieanalyse-Knoepfe: "Warum verloren?" | "Bewertung" | "Mehr", immer nur ein Bereich offen.
+// Browser-Test Partieanalyse-Knoepfe: "Partie" | "Bewertung" | "Warum verloren?", immer nur ein Bereich offen.
 // Aufruf: node tests/knoepfe-browser.mjs [--shots Ordner]. Braucht Playwright + Chromium.
 import fs from "fs";
 import http from "http";
@@ -41,16 +41,25 @@ async function run(viewport, name) {
   await page.waitForSelector("[data-rtab]");
   await page.waitForFunction(() => document.querySelector('[data-rtab="why"]'), null, { timeout: 180000 });
   const tabs = await page.$$eval("[data-rtab]", b => b.map(x => x.textContent));
-  ok(tabs.join("|") === "Warum verloren?|Bewertung|Mehr", `${name}: drei Knöpfe (${tabs.join(", ")})`);
+  ok(tabs.join("|") === "Partie|Bewertung|Warum verloren?", `${name}: drei Knöpfe (${tabs.join(", ")})`);
   const vis = () => page.$$eval("[data-rsec]", s => s.filter(x => !x.hidden).map(x => x.dataset.rsec).join(","));
   ok(await vis() === "why" && await page.isVisible("#why"), `${name}: „Warum verloren?“ ist bei Niederlage zuerst offen`);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-warum.png`) });
   await page.click('[data-rtab="rate"]');
   ok(await vis() === "rate" && await page.isVisible(".accs") && /Game Rating/.test(await page.textContent(".accs")) && /Patzer/.test(await page.textContent('[data-rsec="rate"] table')), `${name}: Bewertung zeigt Genauigkeit, Game Rating und Zugarten`);
+  const cb = await page.$('[data-rsec="rate"] button.cnt[data-cls="best"]');
+  ok(!!cb, `${name}: Zahlen in der Zugarten-Tabelle sind klickbar`);
+  if (cb) {
+    await cb.click();
+    const t1 = await page.textContent("#cnt-info");
+    await cb.click();
+    const t2 = await page.textContent("#cnt-info");
+    ok(/Zug 1 von \d+/.test(t1) && (/von 1 /.test(t1) || /Zug 2 von/.test(t2)), `${name}: Klick springt zu den Zügen dieser Art (${t1} | ${t2})`);
+  }
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-bewertung.png`) });
   await page.click('[data-rtab="more"]');
-  ok(await vis() === "more" && await page.isVisible("#graph") && await page.isVisible("#pgn-save"), `${name}: Mehr zeigt Graph und PGN speichern`);
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-mehr.png`) });
+  ok(await vis() === "more" && await page.isVisible("#graph") && await page.isVisible("#pgn-save"), `${name}: Partie zeigt Graph und PGN speichern`);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-partie.png`) });
   await page.click("#err-next");
   ok(await vis() === "more", `${name}: gewählter Bereich bleibt beim Durchklicken offen`);
   ok(await page.isVisible(".moves") && await page.isVisible("#err-next"), `${name}: Zugliste und Fehler-Knöpfe immer sichtbar`);

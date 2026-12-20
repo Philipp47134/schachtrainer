@@ -183,6 +183,8 @@ main.wide #panel { max-height: none; }
 .rtabs { margin: 0; }
 .rtabs button { padding: 5px 10px; white-space: nowrap; }
 .rtab > :first-child { margin-top: 12px; }
+button.cnt { min-width: 34px; padding: 2px 8px; }
+button.cnt.on { background: #453c29; border-color: var(--accent); }
 .seg button.on { background: #453c29; border-color: var(--accent); }
 
 /* EINSTELLUNGEN-PATCH */
