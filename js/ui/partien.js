@@ -144,16 +144,16 @@ async function openGame(id, at = 0) {
   poll();
 }
 // Partieanalyse oben in drei Knoepfe aufgeteilt (immer nur ein Bereich offen):
-// "Warum verloren?" | "Bewertung" (Genauigkeit, Game Rating, Zugarten) | "Mehr" (Graph, Eroeffnungsbuch, PGN).
+// "Partie" (Graph, Eroeffnungsbuch, PGN) | "Bewertung" (Genauigkeit, Game Rating, Zugarten) | "Warum verloren?".
 // Zugliste, Erklaerung und Fehler-Spruenge bleiben immer sichtbar.
 let reviewTab = null; // { id, tab }: nur nach Klick gemerkt, sonst Standard (bei Niederlage "Warum verloren?")
 function reviewPanel() {
   const g = review, a = g.analysis;
   const word = { win: "Gewonnen", loss: "Verloren", draw: "Remis" }[outcomeOf(g)];
   const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
-  const tabs = [g.why ? ["why", "Warum verloren?"] : null, ["rate", "Bewertung"], ["more", "Mehr"]].filter(Boolean);
+  const tabs = [["more", "Partie"], ["rate", "Bewertung"], g.why ? ["why", "Warum verloren?"] : null].filter(Boolean);
   let tab = reviewTab && reviewTab.id === g.id ? reviewTab.tab : null;
-  if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
+  if (!tabs.some(t => t[0] === tab)) tab = g.why ? "why" : "rate"; // Standard: bei Niederlage "Warum verloren?", sonst "Bewertung"
   const sec = (k, body) => `<div class="rtab" data-rsec="${k}"${k === tab ? "" : " hidden"}>${body}</div>`;
   let h = `<div class="rhead"><button type="button" class="quiet" id="back">← Alle Partien</button>
     <div class="seg rtabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${n}</button>`).join("")}</div></div>
@@ -165,8 +165,10 @@ function reviewPanel() {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
     const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
     const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
+    const cnt = (c, s) => { const k = n(c, s); return k ? `<button type="button" class="cnt" data-cls="${c}" data-side="${s}" title="Zu diesen Zügen springen">${k}</button>` : "0"; };
     rate = `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>`
-      + `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${n(c, 0)}</td><td>${n(c, 1)}</td></tr>`).join("")}</table>`;
+      + `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${cnt(c, 0)}</td><td>${cnt(c, 1)}</td></tr>`).join("")}</table>`
+      + `<p class="dim" id="cnt-info">Tipp: Auf eine Zahl tippen springt zu diesen Zügen, nochmal tippen zum nächsten.</p>`;
   } else rate = `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
   h += sec("rate", rate);
   h += sec("more", `${a ? graph(a.pos) : ""}${bookLine(g)}<div class="actions"><button type="button" id="pgn-save" class="quiet">Als PGN speichern</button></div>`);
@@ -189,6 +191,7 @@ function reviewPanel() {
   if (a) {
     $("#err-prev").onclick = () => jumpError(-1);
     $("#err-next").onclick = () => jumpError(1);
+    document.querySelectorAll("button.cnt").forEach(b => b.onclick = () => jumpClass(b.dataset.cls, +b.dataset.side, b));
     $("#graph").onclick = e => { const r = $("#graph").getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * g.moves.length)); };
   }
 }
@@ -307,6 +310,17 @@ function graph(pos) {
   const dots = review.analysis.moves.map((m, i) => col[m.cls] && (i % 2 === 0) === !!review.me_white
     ? `<line x1="${x(i + 1)}" x2="${x(i + 1)}" y1="${y(pos[i + 1])}" y2="${y(pos[i + 1])}" stroke="${col[m.cls]}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : "").join("");
   return `<svg id="graph" viewBox="0 0 500 100" preserveAspectRatio="none" role="img" aria-label="Bewertungsverlauf, oben ist Weiß besser"><polygon points="0,100 ${pts} 500,100" fill="#e6e2d6"/><line x1="0" x2="500" y1="50" y2="50" stroke="#8a969e" vector-effect="non-scaling-stroke"/>${dots}<line id="cursor" y1="0" y2="100" stroke="#e0a94a" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+// Bewertung: Klick auf eine Zahl der Zugarten-Tabelle springt reihum durch genau diese Zuege (Spalte = Weiss/Schwarz)
+function jumpClass(cls, side, btn) {
+  const m = review.analysis.moves, idx = m.map((x, i) => i).filter(i => i % 2 === side && m[i].cls === cls);
+  if (!idx.length) return;
+  const next = idx.find(i => i + 1 > ply) ?? idx[0];
+  go(next + 1);
+  document.querySelectorAll("button.cnt").forEach(x => x.classList.toggle("on", x === btn));
+  const who = side === (review.me_white ? 0 : 1) ? "von dir" : "vom Gegner";
+  const info = $("#cnt-info");
+  if (info) info.textContent = `${CLS[cls][1]} ${who}: Zug ${idx.indexOf(next) + 1} von ${idx.length} (Zug ${Math.floor(next / 2) + 1}${side ? "…" : "."} ${review.sans[next]}).${idx.length > 1 ? " Nochmal tippen für den nächsten." : ""}`;
 }
 function jumpError(dir) {
   const mine = review.me_white ? 0 : 1, m = review.analysis.moves;
