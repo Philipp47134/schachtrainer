@@ -215,11 +215,19 @@ function whyDetail(g) {
   }
   return h;
 }
+// Schneller Knopf direkt bei den Gruenden: "Lxh3 übersehen: Läufer schlägt Turm" (= Übersehen + genauer Grund in einem Klick)
+const whySug = g => { const c = g.why && g.why.turn && g.why.turn.cap; return c ? { k: "cap", by: c.by, of: c.of } : null; };
+function whyQuick(g) {
+  const c = g.why && g.why.turn && g.why.turn.cap;
+  if (!c) return "";
+  const on = g.why_reason === "seen" && sameDet(g.why_detail, whySug(g));
+  return `<button type="button" class="chip quick" data-whyq="1" aria-pressed="${on}">${esc(c.san)} übersehen: ${PNAME[c.by]} schlägt ${PNAME[c.of]}</button>`;
+}
 function whyBox(g, jump) {
   const w = g && g.why;
   if (!w) return "";
   return `<div class="why" id="why"><h3>Warum verloren?</h3><ul>${w.points.map(p => `<li>${p}</li>`).join("")}</ul>${w.tip ? `<p class="dim">Tipp: ${esc(w.tip)}</p>` : ""}
-    ${w.turn ? `<div class="whyr"><span class="dim">Dein Grund für ${esc(w.turn.san)} (freiwillig):</span>${WHY_REASONS.map(([k, n]) => `<button type="button" class="chip" data-why="${k}" aria-pressed="${g.why_reason === k}">${n}</button>`).join("")}</div>
+    ${w.turn ? `<div class="whyr"><span class="dim">Dein Grund für ${esc(w.turn.san)} (freiwillig):</span>${whyQuick(g)}${WHY_REASONS.map(([k, n]) => `<button type="button" class="chip" data-why="${k}" aria-pressed="${g.why_reason === k}">${n}${k === "seen" ? " …" : ""}</button>`).join("")}</div>
     <div id="why-detail">${whyDetail(g)}</div>
     ${jump ? `<div class="actions" style="margin:8px 0 0"><button type="button" id="why-go">Zum Wendepunkt</button></div>` : ""}` : ""}</div>`;
 }
@@ -228,6 +236,8 @@ function bindWhy(g, jump) {
   const redraw = () => {
     const box = $("#why-detail");
     if (box) box.innerHTML = whyDetail(g);
+    const q = document.querySelector("[data-whyq]");
+    if (q) q.setAttribute("aria-pressed", g.why_reason === "seen" && sameDet(g.why_detail, whySug(g)));
     bindDetail();
   };
   const bindDetail = () => {
@@ -244,14 +254,26 @@ function bindWhy(g, jump) {
       redraw(); save();
     });
   };
+  const marks = () => {
+    document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-pressed", x.dataset.why === g.why_reason));
+    const q = document.querySelector("[data-whyq]");
+    if (q) q.setAttribute("aria-pressed", g.why_reason === "seen" && sameDet(g.why_detail, whySug(g)));
+  };
   document.querySelectorAll("[data-why]").forEach(b => b.onclick = async () => {
     const r = g.why_reason === b.dataset.why ? null : b.dataset.why;
     g.why_reason = r;
     if (r !== "seen") g.why_detail = null;
-    document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-pressed", x.dataset.why === r));
-    redraw();
+    marks(); redraw();
     await save();
   });
+  const q = document.querySelector("[data-whyq]");
+  if (q) q.onclick = async () => {
+    const on = q.getAttribute("aria-pressed") === "true";
+    g.why_reason = on ? null : "seen";
+    g.why_detail = on ? null : whySug(g);
+    marks(); redraw();
+    await save();
+  };
   bindDetail();
   if ($("#why-go") && jump) $("#why-go").onclick = jump;
 }
