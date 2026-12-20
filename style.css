@@ -277,6 +277,7 @@ main.wide #panel { max-height: none; }
 .why li { margin: 4px 0; }
 .whyr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .whyr .dim { width: 100%; }
+.whyr .chip.quick { border: 1px solid #e0a43a; }
 .whyd { padding-left: 10px; border-left: 2px solid var(--panel); }
 .whyr .chip { background: var(--panel); padding: 4px 10px; font-size: .9rem; border-radius: 14px; }
 .whyr .chip[aria-pressed="true"] { background: #c0392b; color: #fff; border-color: #c0392b; }

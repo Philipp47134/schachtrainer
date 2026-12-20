@@ -47,6 +47,15 @@ const meta = () => page.evaluate(id => BACKEND.store.meta("why|" + id), GID);
 const pressed = () => page.evaluate(() => [...document.querySelectorAll("#why button[aria-pressed=true]")].map(b => b.textContent));
 await open();
 ok(!(await page.$("[data-whyd]")), "ohne Grund keine Unterauswahl");
+const quick = await page.textContent("[data-whyq]");
+ok(quick === "Lxh8 übersehen: Läufer schlägt Turm", `Schnellknopf direkt bei den Gründen: ${quick}`);
+await page.click("[data-whyq]"); await page.waitForTimeout(200);
+let q0 = await meta();
+ok(q0.r === "seen" && JSON.stringify(q0.d) === '{"k":"cap","by":"b","of":"r"}', `Schnellknopf speichert Übersehen + Läufer schlägt Turm: ${JSON.stringify(q0)}`);
+if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await (await page.$("#why")).screenshot({ path: path.join(SHOTS, "grund-0.png") }); }
+await page.click("[data-whyq]"); await page.waitForTimeout(200);
+q0 = await meta();
+ok(q0.r === null && !q0.d && !(await page.$("[data-whyd]")), "Schnellknopf nochmal: abgewählt");
 await page.click('[data-why="seen"]');
 await page.waitForSelector("[data-whyd]");
 const sug = await page.textContent("[data-whyd][data-by]");
@@ -55,11 +64,11 @@ await page.click("[data-whyd][data-by]");
 await page.waitForTimeout(200);
 let m = await meta();
 ok(m && m.r === "seen" && m.d && m.d.k === "cap" && m.d.by === "b" && m.d.of === "r", `gespeichert: ${JSON.stringify(m)}`);
-ok(JSON.stringify(await pressed()) === JSON.stringify(["Übersehen", sug, "Läufer", "Turm"]), `angezeigt: ${JSON.stringify(await pressed())}`);
+ok(JSON.stringify(await pressed()) === JSON.stringify([quick, "Übersehen …", sug, "Läufer", "Turm"]), `angezeigt: ${JSON.stringify(await pressed())}`);
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await (await page.$("#why")).screenshot({ path: path.join(SHOTS, "grund-1.png") }); }
 await page.evaluate(() => { view = "games"; });
 await open();
-ok(JSON.stringify(await pressed()) === JSON.stringify(["Übersehen", sug, "Läufer", "Turm"]), "nach erneutem Öffnen noch gewählt");
+ok(JSON.stringify(await pressed()) === JSON.stringify([quick, "Übersehen …", sug, "Läufer", "Turm"]), "nach erneutem Öffnen noch gewählt");
 // Andere Figur waehlen: Springer schlaegt Dame
 await page.click('[data-whyby="n"]'); await page.click('[data-whyof="q"]');
 await page.waitForTimeout(200);
