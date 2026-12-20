@@ -48,12 +48,10 @@ function draw() {
   el.classList.toggle("live", !!board.side);
   if (held && board.side && (pcs[held.sq] || "")[0] === board.side) board.sel = held.sq;   // gehaltene Figur bleibt ausgewählt
   const add = (cls, sq) => { const d = document.createElement("div"); d.className = cls; el.append(put(d, sq)); return d; };
-  if (!board.noCoord) for (let i = 0; i < 8; i++) {   // Koordinaten-Training: Beschriftung aus
+  for (let i = 0; i < 8; i++) {
     add("coord", (board.flip ? "h" : "a") + (i + 1)).textContent = i + 1;
     add("coord file", "abcdefgh"[i] + (board.flip ? 8 : 1)).textContent = "abcdefgh"[i];
   }
-  if (board.paint) for (const [s, c] of Object.entries(board.paint)) add("paint", s).style.background = c;   // Farbkarte je Feld
-  if (board.target) add("target " + (board.target.cls || ""), board.target.sq);
   if (board.last) { add("hl", board.last.slice(0, 2)); add("hl", board.last.slice(2, 4)); }
   if (board.hot) for (const s of board.hot) add("hot", s);   // Animation: hier geht Material verloren
   if (board.premove) { add("pre", board.premove.slice(0, 2)); add("pre", board.premove.slice(2, 4)); }
