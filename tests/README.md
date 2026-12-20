@@ -10,6 +10,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Mehr Partien analysieren:** `node tests/mehr-browser.mjs [--shots Ordner]` prüft den Knopf: ohne Klick läuft nichts, Häppchen zu 10, Anhalten, wartet bei verdeckter App, Akku-Warnung, Kasten auf allen Seiten.
 
+**Partieanalyse-Knöpfe:** `node tests/knoepfe-browser.mjs [--shots Ordner]` prüft „Warum verloren?“ / „Bewertung“ / „Mehr“ (nur ein Bereich offen, PC und Handy).
+
 **Import/Export (Phase G3):** `node tests/pgn-unit.mjs` prüft `js/pgn.js` (PGN mit Kommentaren/Varianten, Fehlerfälle, Lichess-Zeilen, Export und Rundreise). Browser: `node tests/import-browser.mjs [--shots Ordner]` (PGN einfügen, Datei, doppelte Partien, Lichess mit nachgestellter Antwort, Analyse, PGN speichern, Abgleich; Lichess nur auf Klick).
 
 **Phase H (Strategie):** `node tests/strategie-unit.mjs` prüft `js/strategie.js` (Bauernstruktur, Vorposten, schlechter Läufer, Linien, Zentrum, Königssicherheit, Aktivität) und die Beleg-Regel. Vergleichsstand: `gold-phaseH.json`, `kontrolle-phaseH.json` (`node tests/gold.mjs --deep --compare tests/gold-phaseH.json`). Browser (H9, Thema im Profil/Lernkonto/Üben): `node tests/strategie-browser.mjs [import_analysis*.json] [--shots Ordner]`. Kandidaten-Regeln prüfen: `node tests/werkzeuge/h-kandidaten.mjs [import_analysis*.json]`. Ergebnis: `ergebnis-phase-h.md`.

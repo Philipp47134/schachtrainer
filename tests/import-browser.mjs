@@ -124,11 +124,13 @@ async function run(viewport, name) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-liste.png`) });
   // Partie öffnen: Analyse startet, Link zu Lichess, PGN speichern
   await page.click('.row[data-id="lichess:q7ZvsdUF"]');
-  await page.waitForSelector("#pgn-save");
+  await page.waitForSelector("[data-rtab]");
   ok(/Auf Lichess ansehen/.test(await page.textContent("#panel")) && !(await page.$("#board .flip")) , `${name}: Partie geöffnet, Link „Auf Lichess ansehen“`);
   await page.waitForFunction(() => BACKEND.analysisOf("lichess:q7ZvsdUF"), null, { timeout: 120000 });
   ok(true, `${name}: Stockfish hat die importierte Partie analysiert`);
+  await page.click('[data-rtab="rate"]');
   await page.waitForSelector(".accs", { timeout: 30000 });
+  await page.click('[data-rtab="more"]');
   const [d1] = await Promise.all([page.waitForEvent("download"), page.click("#pgn-save")]);
   const one = fs.readFileSync(await d1.path(), "utf8");
   ok(/\[Site "https:\/\/lichess.org\/q7ZvsdUF"\]/.test(one) && /\[White "Gegner2"\]/.test(one) && /0-1\n$/.test(one), `${name}: einzelne Partie als PGN gespeichert (${d1.suggestedFilename()})`);
