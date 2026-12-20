@@ -12,7 +12,7 @@ import * as conv from "./conv.js";
 import * as bots from "./bots.js";
 import * as trainer from "./trainer.js";
 import { Store } from "./store.js";
-import { whyLost, REASONS } from "./whylost.js";
+import { whyLost, REASONS, cleanDetail, detailName } from "./whylost.js";
 import * as konto from "./konto.js";
 import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
@@ -936,7 +936,7 @@ export class Backend {
       .map(L => { const m = this.store.meta("lesson|" + L.id), r = this.lessonRuns(L.id).at(-1);
         return { id: L.id, title: L.title, ts: m ? m.ts : null, themes: L.weak.map(w => w === "collapse" ? "conv" : w), ...(r ? { errors: r.errors, runs: this.lessonRuns(L.id).length } : {}) }; });
     const gruende = [];
-    for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r) gruende.push({ gid: k.slice(4), r: v.r });
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r) gruende.push({ gid: k.slice(4), r: v.r, d: v.r === "seen" ? detailName(v.d) : null });
     const konvPartien = this.collapse_games().filter(c => c.peak >= collapse.WINNING).sort((a, b) => a.t - b.t)
       .map(c => ({ gid: c.id, t: c.t, thrown: c.res < 1, ply: c.turn ? c.turn.ply : (c.first_ply || 0) }));
     const fehler = [];
@@ -1061,6 +1061,7 @@ export class Backend {
     else try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); }
     const r = this.store.meta("why|" + gid);
     g.why_reason = r ? r.r : null;
+    g.why_detail = r && r.r === "seen" ? cleanDetail(r.d) : null;
     // Phase B8: persoenlicher Hinweis - wie oft kam dieser Fehlertyp in den eigenen analysierten Partien vor?
     try { const tc = this.tagCounts(); g.tagCount = {}; for (const m of (g.analysis && g.analysis.moves) || []) if (m.tag && tc.n[m.tag]) g.tagCount[m.tag] = tc.n[m.tag]; g.tagGames = tc.games; } catch (e) { console.error("Fehlertypen", e); }
     return g;
@@ -1079,16 +1080,23 @@ export class Backend {
     return (this._cache.tagCount = { n, games });
   }
   // Eigener Grund fuer den Wendepunkt (optional, pro Partie); r = null loescht
-  async why_reason(gid, r) {
+  // d (nur bei "seen"): was genau uebersehen wurde, { k, by?, of? } (whylost.DETAILS/PIECES)
+  async why_reason(gid, r, d = null) {
     if (r !== null && !REASONS.some(x => x[0] === r)) throw new Error("reason");
-    await this.store.put("meta", "why|" + gid, { r, ts: Date.now() }, { sync: "why" });
+    const det = r === "seen" ? cleanDetail(d) : null;
+    await this.store.put("meta", "why|" + gid, det ? { r, d: det, ts: Date.now() } : { r, ts: Date.now() }, { sync: "why" });
     return { ok: true };
   }
   why_stats() {
     const c = Object.fromEntries(REASONS.map(([k]) => [k, 0]));
     let n = 0;
-    for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r in c) { c[v.r]++; n++; }
-    return { n, list: REASONS.map(([k, name]) => ({ id: k, name, count: c[k] })) };
+    const det = {};
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("why|") && v && v.r in c) {
+      c[v.r]++; n++;
+      const dn = v.r === "seen" ? detailName(v.d) : null;
+      if (dn) det[dn] = (det[dn] || 0) + 1;
+    }
+    return { n, list: REASONS.map(([k, name]) => ({ id: k, name, count: c[k] })), details: Object.entries(det).map(([name, count]) => ({ name, count })) };
   }
   async save(d) {
     const b = replay(d.moves), white = d.color === "w", lv = bots.BY_ID[+d.level];
@@ -1158,7 +1166,7 @@ export class Backend {
       case "conv_review": return this.conv_review(d.moves, +d.start, d.id || "");
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
       case "rate": return this.rate(d.id, !!d.ok, d);
-      case "why_reason": return this.why_reason(String(d.id), d.r ?? null);
+      case "why_reason": return this.why_reason(String(d.id), d.r ?? null, d.d ?? null);
       case "save": return this.save(d);
       case "import_pgn": return this.import_pgn(d.text, d.side);
       case "import_lichess": return this.import_lichess(d.user, d.max);
