@@ -109,3 +109,20 @@ geschrieben wird.
 
 Ehrlich: Einzelne Antworten (nur eine gleich starke Antwort) liefern die 5 widerlegten Fälle, Übereinstimmung von zwei oder drei Antworten
 war in allen 10 Fällen bestätigt oder teilweise.
+
+## Satz B neu gemessen und Hebel 1 „Bilanz“ (EXPLAIN_VERSION 26, Philipp 20.12.)
+- Satz B mit Stand EXPLAIN_VERSION 25 neu bewertet (Stufe „j7c“): R 55, T 24, F 12, G 9 (vorher j7a R 57). 7 Texte anders, 2 besser
+  (#37, #44 G → T), 2 schlechter (#9 R → T, #29 R → G: Ereignis- bzw. Gewinnregel ersetzt einen guten Text). Die Regeln aus J6–J7
+  helfen also vor allem Satz A.
+- Philipp per Karte: „Regeln weiter (Bilanz)“ (nicht KI-Texte, nicht Ende).
+- Regel (`explain.anker`): Steht als Grund nur eine Bilanz („Unterm Strich verlierst du …“ oder „X gewinnt Material. In der Variante holst
+  du …“), wird der erste Zug der Variante genannt, mit dem, was er direkt angreift: höherwertige oder ungedeckte Figuren, gefangene Figur
+  („hat kein sicheres Feld mehr“), Doppelangriff. Eine lange Bilanzliste wird durch den Nettowert ersetzt („Unterm Strich gewinnst du so
+  etwa eine Figur“). Greift der Zug nichts an (oder gibt nur Schach), bleibt der Text.
+
+| Messung | Ergebnis |
+|---|---|
+| 1.237 eigene Fehler | 127 Texte mit Bilanz als Grund, 44 davon geändert; Prüfer-Urteile unverändert (35 bestätigt, 5 widerlegt, 4 teilweise) |
+| Satz A (Hand) | #31, #44, #62 T → R (Lg5 greift die Dame an; Sd4 greift die Dame an; h3 fängt den Springer). #13, #65 besser, aber T. Stufe „j8a“: R 74, T 12, F 4, G 10 |
+| Satz B (Hand, nur die 2 geänderten) | #22 T → R (Sxf2 greift den Turm d1 an), #85 bleibt F. Stufe „j8a“: R 56, T 23, F 12, G 9 |
+| Gold / Kontrolle | 4/4 bzw. 2/0 wie vorher |
