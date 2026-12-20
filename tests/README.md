@@ -2,6 +2,8 @@
 
 Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-phase-a.md`.
 
+**Eigener Grund genauer (20.12.):** `node tests/grund-browser.mjs [import_analysis.json] [--shots Ordner]` prüft bei „Übersehen“ den Vorschlag aus der Widerlegung (z. B. „Lxh8: Läufer schlägt Turm“), Art und Figurenwahl, Speichern und Statistik.
+
 Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lernkonto, js/heute.js).
 
 **Phase F (Endspiel):** `node tests/endgame-unit.mjs` prüft `js/endgame.js` und die Endspiel-Befunde an Lehrbuchstellungen (`endspiel-faelle.json`, Engine-Daten `endspiel-stellungen.json`, neu erzeugen: `node tests/werkzeuge/endspiel-stellungen.mjs`). Game Rating kalibrieren, sobald Paare da sind: `node tests/werkzeuge/gamerating-kalibrieren.mjs`. Ergebnis: `ergebnis-phase-f.md`.
