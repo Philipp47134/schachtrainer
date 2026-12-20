@@ -68,6 +68,7 @@ async function run(viewport, name) {
     if (row) {
       await row.click();
       await page.waitForSelector(".moves");
+      await page.click('[data-rtab="more"]');
       const bl = await page.textContent(".book-line").catch(() => "");
       ok(/Eröffnungsbuch/.test(bl), `${name}: Partieanalyse zeigt Buchtiefe: ${bl.trim().slice(0, 120)}`);
       ok(await page.$$eval(".moves .badge.book", x => x.length) > 0, `${name}: Buchzüge in der Zugliste markiert`);

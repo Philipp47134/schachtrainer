@@ -179,6 +179,10 @@ main.wide #panel { max-height: none; }
 .seg { display: inline-flex; gap: 0; margin: 4px 8px 4px 0; }
 .seg button { border-radius: 0; padding: 5px 12px; }
 .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.rhead { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.rtabs { margin: 0; }
+.rtabs button { padding: 5px 10px; white-space: nowrap; }
+.rtab > :first-child { margin-top: 12px; }
 .seg button.on { background: #453c29; border-color: var(--accent); }
 
 /* EINSTELLUNGEN-PATCH */
