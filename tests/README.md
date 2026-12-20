@@ -2,6 +2,8 @@
 
 Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-phase-a.md`.
 
+**Eigener Grund genauer (20.12.):** `node tests/grund-browser.mjs [import_analysis.json] [--shots Ordner]` prüft bei „Übersehen“ den Vorschlag aus der Widerlegung (z. B. „Lxh8: Läufer schlägt Turm“), Art und Figurenwahl, Speichern und Statistik.
+
 Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lernkonto, js/heute.js).
 
 **Phase F (Endspiel):** `node tests/endgame-unit.mjs` prüft `js/endgame.js` und die Endspiel-Befunde an Lehrbuchstellungen (`endspiel-faelle.json`, Engine-Daten `endspiel-stellungen.json`, neu erzeugen: `node tests/werkzeuge/endspiel-stellungen.mjs`). Game Rating kalibrieren, sobald Paare da sind: `node tests/werkzeuge/gamerating-kalibrieren.mjs`. Ergebnis: `ergebnis-phase-f.md`.
@@ -9,6 +11,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 **Schnellere Analyse (20.12.):** `node tests/parallel-browser.mjs [Kerne]` analysiert eine Partie mit 1 Engine und mit mehreren parallelen Stockfish-Workern (`backend.helpers`, Anzahl = Kerne − 1, höchstens 4; `localStorage.anaLanes` überschreibt) und prüft Vollständigkeit und Zeit.
 
 **Mehr Partien analysieren:** `node tests/mehr-browser.mjs [--shots Ordner]` prüft den Knopf: ohne Klick läuft nichts, Häppchen zu 10, Anhalten, wartet bei verdeckter App, Akku-Warnung, Kasten auf allen Seiten.
+
+**Partieanalyse-Knöpfe:** `node tests/knoepfe-browser.mjs [--shots Ordner]` prüft „Warum verloren?“ / „Bewertung“ / „Mehr“ (nur ein Bereich offen, PC und Handy).
 
 **Import/Export (Phase G3):** `node tests/pgn-unit.mjs` prüft `js/pgn.js` (PGN mit Kommentaren/Varianten, Fehlerfälle, Lichess-Zeilen, Export und Rundreise). Browser: `node tests/import-browser.mjs [--shots Ordner]` (PGN einfügen, Datei, doppelte Partien, Lichess mit nachgestellter Antwort, Analyse, PGN speichern, Abgleich; Lichess nur auf Klick).
 

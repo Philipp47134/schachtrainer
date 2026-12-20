@@ -8,7 +8,7 @@ import { classify, win, fork_targets as anaFork, INACCURACY, MISTAKE, BLUNDER } 
 import { motive } from "../js/explain.js";
 import * as weakness from "../js/weakness.js";
 import * as tactics from "../js/tactics.js";
-import { whyLost } from "../js/whylost.js";
+import { whyLost, detailName, cleanDetail } from "../js/whylost.js";
 import * as collapse from "../js/collapse.js";
 import { review } from "../js/conv.js";
 import { threats, judge } from "../js/trainer.js";
@@ -44,6 +44,7 @@ t("zu schnell: 3 s ab Halbzug 16 bei 10 min", R.tooFast(3, 600, 16) && !R.tooFas
 t("zu schnell: nicht in der Eröffnung", !R.tooFast(1, 600, 15));
 t("zu schnell: nicht im Blitz", !R.tooFast(1, 300, 30));
 const MOVES10 = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "e1g1", "d7d6"];
+const MOVES_DEFAULT = MOVES10;
 const clk = s => `{[%clk 0:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}]}`;
 const CLOCKS = [598, 590, 500, 400, 300, 200, 100, 150, 30, 140];   // vor Halbzug 9 hat Weiss 100 s, nach dem Zug 30 s
 const PGN = `[TimeControl "600"]\n[Termination "x won on time"]\n\n` + MOVES10.map((u, i) => `${u} ${clk(CLOCKS[i])}`).join(" ");
@@ -55,7 +56,7 @@ t("clockData ohne PGN", R.clockData(null, 4).before === null);
 
 // ---------- 4. Synthetische Partie fuer Profil, Warum verloren, Verspielte Gewinne ----------
 // Gewinnchance fuer Weiss nach jedem Halbzug (Index 0 = Startstellung)
-function game(ws, me_white = true, result = "0-1") {
+function game(ws, me_white = true, result = "0-1", MOVES10 = MOVES_DEFAULT) {
   const pos = ws.map((w, i) => ({ cp: Math.round(cpFor(w)), mate: null, pv: [], second: null }));
   const b = new Board(), moves = [];
   for (let i = 0; i < MOVES10.length; i++) {
@@ -89,7 +90,20 @@ eq("Profil: eigene Fehler (Halbzug)", th.errors.filter(e => e.me).map(e => e.ply
 t("Profil: Eröffnungsfehler bis Zug 12 (Halbzug 9 = Zug 5)", th.errors.filter(e => e.me).every(e => e.themes.includes("opening")));
 eq("Profil: Fehler je Phase", th.phases.open, [5, 3]);
 const why = whyLost(A.g, A.a, th);
-eq("Warum verloren: Wendepunkt", why.turn, { ply: 5, san: A.a.moves[4].san });
+eq("Warum verloren: Wendepunkt", why.turn, { ply: 5, san: A.a.moves[4].san, cap: null });
+// Genauer Grund: Widerlegung schlaegt etwas -> Vorschlag "Laeufer schlaegt Turm" (1.g4 b6 2.Sf3 Lb7 3.Sg5?? Lxh1)
+{
+  const L = game([0.5, 0.5, 0.5, 0.85, 0.85, 0.2, 0.2], true, "0-1", ["g2g4", "b7b6", "g1f3", "c8b7", "f3g5", "b7h1"]);
+  L.a.pos[5].pv = ["b7h1"];
+  const wl = whyLost(L.g, L.a, null);
+  eq("Warum verloren: Schlagzug der Widerlegung", wl.turn && wl.turn.cap, { san: "Lxh1", by: "b", of: "r" });
+  L.a.moves[4].deep = { q: { pv: ["b7f3"] } };
+  eq("Warum verloren: ohne Schlag kein Vorschlag", whyLost(L.g, L.a, null).turn.cap, null);
+}
+eq("Genauer Grund: Name Schlagzug", detailName({ k: "cap", by: "b", of: "r" }), "Läufer schlägt Turm");
+eq("Genauer Grund: nur Art", detailName({ k: "fork" }), "Gabel / Doppelangriff");
+eq("Genauer Grund: ungueltig", detailName({ k: "xx" }), null);
+eq("Genauer Grund: bereinigt", cleanDetail({ k: "cap", by: "b", of: "k", x: 1 }), { k: "cap", by: "b" });
 t("Warum verloren: Gewinnstellung erwähnt", why.points.some(p => /auf Gewinn/.test(p)));
 const col = collapse.one_game({ ...A.g, analysis: A.a, themes: th });
 eq("Verspielte Gewinne: derselbe Wendepunkt wie Warum verloren", col.turn && col.turn.ply, why.turn.ply);

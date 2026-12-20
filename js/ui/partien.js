@@ -42,9 +42,9 @@ const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
 // Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
-const TAB_OF = { review: "games", import: "games", learn: "train", coord: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
+const TAB_OF = { review: "games", import: "games", learn: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
-  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"], ["coord", "Koordinaten"]],
+  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"]],
   stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
 };
 let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
@@ -57,11 +57,11 @@ function subnav() {
   const tab = TAB_OF[view] || view, el = $("#subnav"), items = SUBNAV[tab];
   el.hidden = !items;
   if (!items) { el.innerHTML = ""; return; }
-  const cur = tab === "train" ? (view === "learn" || view === "coord" ? view : trainMode) : view;
+  const cur = tab === "train" ? (view === "learn" ? "learn" : trainMode) : view;
   el.innerHTML = items.map(([k, t]) => `<button type="button" data-sub="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
   el.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => {
     const k = b.dataset.sub;
-    if (k === "learn" || k === "coord") return setView(k);
+    if (k === "learn") return setView("learn");
     if (k === "tasks" || k === "conv") {
       if (view === "train" && k === trainMode) return;
       trainTheme = "";
@@ -79,11 +79,10 @@ function setView(v) {
   view = v; idea = null;
   const tab = TAB_OF[v] || v;
   for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
-  if (v === "learn" || v === "train" || v === "coord") localStorage.setItem("lastPractice", lastPractice = v);
+  if (v === "learn" || v === "train") localStorage.setItem("lastPractice", lastPractice = v);
   if (tab === "stand") localStorage.setItem("lastStand", lastStand = v);
   subnav();
-  if (typeof coordLeave === "function") coordLeave(v);
-  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null, noCoord: false, paint: null, target: null });
+  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null });
   if (v === "games") { blankBoard(); listPanel(); }
   if (v === "import") { blankBoard(); importPanel(); }
   if (v === "play") showPlay();
@@ -96,10 +95,9 @@ function setView(v) {
   if (v === "today") { blankBoard(); loadToday(); }
   if (v === "goal") { blankBoard(); loadGoal(); }
   if (v === "learn") { blankBoard(); lessonsPanel(); }
-  if (v === "coord") coordPanel();
   if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", v !== "review" && v !== "play");
-  $("#controls").style.visibility = v === "learn" || v === "coord" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -145,31 +143,44 @@ async function openGame(id, at = 0) {
   go(at);
   poll();
 }
+// Partieanalyse oben in drei Knoepfe aufgeteilt (immer nur ein Bereich offen):
+// "Warum verloren?" | "Bewertung" (Genauigkeit, Game Rating, Zugarten) | "Mehr" (Graph, Eroeffnungsbuch, PGN).
+// Zugliste, Erklaerung und Fehler-Spruenge bleiben immer sichtbar.
+let reviewTab = null; // { id, tab }: nur nach Klick gemerkt, sonst Standard (bei Niederlage "Warum verloren?")
 function reviewPanel() {
   const g = review, a = g.analysis;
   const word = { win: "Gewonnen", loss: "Verloren", draw: "Remis" }[outcomeOf(g)];
   const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
-  let h = `<button type="button" class="quiet" id="back">← Alle Partien</button>
+  const tabs = [g.why ? ["why", "Warum verloren?"] : null, ["rate", "Bewertung"], ["more", "Mehr"]].filter(Boolean);
+  let tab = reviewTab && reviewTab.id === g.id ? reviewTab.tab : null;
+  if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
+  const sec = (k, body) => `<div class="rtab" data-rsec="${k}"${k === tab ? "" : " hidden"}>${body}</div>`;
+  let h = `<div class="rhead"><button type="button" class="quiet" id="back">← Alle Partien</button>
+    <div class="seg rtabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${n}</button>`).join("")}</div></div>
     <h2 style="margin-top:12px">${word} gegen ${esc(g.me_white ? g.black : g.white)}</h2>
     <div class="dim">${g.eroeffnung && g.eroeffnung.eco ? esc(g.eroeffnung.eco) + " " : ""}${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf ${g.source === "lichess" ? "Lichess" : g.source === "chess.com" ? "chess.com" : "der Quelle"} ansehen</a>` : ""}</div>`;
+  h += sec("why", whyBox(g, true));
+  let rate = "";
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
     const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
-    h += `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>${graph(a.pos)}`;
-  } else h += `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
-  h += bookLine(g);
-  h += whyBox(g, true);
+    const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
+    rate = `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>`
+      + `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${n(c, 0)}</td><td>${n(c, 1)}</td></tr>`).join("")}</table>`;
+  } else rate = `<p>Stockfish analysiert die Partie. Du kannst sie währenddessen schon durchklicken.</p><progress id="prog" max="1" value="0"></progress>`;
+  h += sec("rate", rate);
+  h += sec("more", `${a ? graph(a.pos) : ""}${bookLine(g)}<div class="actions"><button type="button" id="pgn-save" class="quiet">Als PGN speichern</button></div>`);
   h += `<div id="explain" aria-live="polite"></div>`;
   h += `<div class="jump">${a ? '<button type="button" id="err-prev">Voriger Fehler</button>' : ""}<button type="button" id="best" aria-pressed="false" title="Taste B">Bester Zug</button>${a ? '<button type="button" id="err-next" class="primary">Mein nächster Fehler</button>' : ""}</div>`;
   h += moveList(g.sans, a && a.moves, g.eroeffnung ? g.eroeffnung.book : 0);
-  if (a) {
-    const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
-    h += `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${n(c, 0)}</td><td>${n(c, 1)}</td></tr>`).join("")}</table>`;
-  }
-  h += `<div class="actions"><button type="button" id="pgn-save" class="quiet">Als PGN speichern</button></div>`;
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = 0;
   $("#back").onclick = () => setView("games");
+  document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => {
+    reviewTab = { id: g.id, tab: b.dataset.rtab };
+    document.querySelectorAll("[data-rtab]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+    document.querySelectorAll("[data-rsec]").forEach(x => x.hidden = x.dataset.rsec !== reviewTab.tab);
+  });
   $("#pgn-save").onclick = () => exportOne(g);
   $("#best").onclick = toggleBest;
   bindWhy(g, () => go(g.why.turn.ply));
@@ -182,21 +193,63 @@ function reviewPanel() {
   }
 }
 // "Warum verloren?" (Regeln in js/whylost.js) + optionale eigene Gruende fuer den Wendepunkt
+// Listen wie in js/whylost.js (REASONS, DETAILS, PIECES); hier doppelt, damit die Oberflaeche die Regeln nicht laden muss
 const WHY_REASONS = [["seen", "Übersehen"], ["time", "Zeitnot"], ["plan", "Plan fehlte"], ["logic", "Nicht logisch für mich"], ["calc", "Rechenfehler"]];
+const WHY_DETAILS = [["cap", "Gegner kann schlagen"], ["threat", "Drohung des Gegners"], ["fork", "Gabel / Doppelangriff"], ["mate", "Matt"], ["own", "Eigene Chance"]];
+const WHY_PIECES = [["p", "Bauer"], ["n", "Springer"], ["b", "Läufer"], ["r", "Turm"], ["q", "Dame"], ["k", "König"]];
+const PNAME = Object.fromEntries(WHY_PIECES);
+const sameDet = (a, b) => !!a && !!b && a.k === b.k && (a.by || null) === (b.by || null) && (a.of || null) === (b.of || null);
+function whyDetail(g) {
+  if (g.why_reason !== "seen") return "";
+  const d = g.why_detail, cap = g.why && g.why.turn && g.why.turn.cap;
+  const chip = (attr, label, on) => `<button type="button" class="chip" ${attr} aria-pressed="${!!on}">${label}</button>`;
+  let h = `<div class="whyr whyd"><span class="dim">Was genau hast du übersehen?</span>`;
+  if (cap) h += chip(`data-whyd="cap" data-by="${cap.by}" data-of="${cap.of}"`, `${esc(cap.san)}: ${PNAME[cap.by]} schlägt ${PNAME[cap.of]}`, sameDet(d, { k: "cap", by: cap.by, of: cap.of }));
+  h += WHY_DETAILS.map(([k, n]) => chip(`data-whyd="${k}"`, n, d && d.k === k && !(cap && sameDet(d, { k: "cap", by: cap.by, of: cap.of })))).join("") + `</div>`;
+  if (d && d.k === "cap") {
+    h += `<div class="whyr whyd"><span class="dim">Welche Figur des Gegners schlägt?</span>${WHY_PIECES.map(([k, n]) => chip(`data-whyby="${k}"`, n, d.by === k)).join("")}</div>`;
+    h += `<div class="whyr whyd"><span class="dim">Welche deiner Figuren?</span>${WHY_PIECES.filter(([k]) => k !== "k").map(([k, n]) => chip(`data-whyof="${k}"`, n, d.of === k)).join("")}</div>`;
+  }
+  return h;
+}
 function whyBox(g, jump) {
   const w = g && g.why;
   if (!w) return "";
   return `<div class="why" id="why"><h3>Warum verloren?</h3><ul>${w.points.map(p => `<li>${p}</li>`).join("")}</ul>${w.tip ? `<p class="dim">Tipp: ${esc(w.tip)}</p>` : ""}
     ${w.turn ? `<div class="whyr"><span class="dim">Dein Grund für ${esc(w.turn.san)} (freiwillig):</span>${WHY_REASONS.map(([k, n]) => `<button type="button" class="chip" data-why="${k}" aria-pressed="${g.why_reason === k}">${n}</button>`).join("")}</div>
+    <div id="why-detail">${whyDetail(g)}</div>
     ${jump ? `<div class="actions" style="margin:8px 0 0"><button type="button" id="why-go">Zum Wendepunkt</button></div>` : ""}` : ""}</div>`;
 }
 function bindWhy(g, jump) {
+  const save = async () => { try { await api("why_reason", { id: g.id, r: g.why_reason, d: g.why_reason === "seen" ? g.why_detail : null }); } catch { /* bleibt lokal sichtbar */ } };
+  const redraw = () => {
+    const box = $("#why-detail");
+    if (box) box.innerHTML = whyDetail(g);
+    bindDetail();
+  };
+  const bindDetail = () => {
+    document.querySelectorAll("[data-whyd]").forEach(b => b.onclick = () => {
+      const n = { k: b.dataset.whyd, ...(b.dataset.by ? { by: b.dataset.by, of: b.dataset.of } : {}) };
+      const on = b.getAttribute("aria-pressed") === "true";
+      g.why_detail = on ? null : n;
+      redraw(); save();
+    });
+    document.querySelectorAll("[data-whyby],[data-whyof]").forEach(b => b.onclick = () => {
+      const d = { ...(g.why_detail || { k: "cap" }) }, key = b.dataset.whyby ? "by" : "of", v = b.dataset.whyby || b.dataset.whyof;
+      if (d[key] === v) delete d[key]; else d[key] = v;
+      g.why_detail = d;
+      redraw(); save();
+    });
+  };
   document.querySelectorAll("[data-why]").forEach(b => b.onclick = async () => {
     const r = g.why_reason === b.dataset.why ? null : b.dataset.why;
     g.why_reason = r;
+    if (r !== "seen") g.why_detail = null;
     document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-pressed", x.dataset.why === r));
-    try { await api("why_reason", { id: g.id, r }); } catch { /* bleibt lokal sichtbar */ }
+    redraw();
+    await save();
   });
+  bindDetail();
   if ($("#why-go") && jump) $("#why-go").onclick = jump;
 }
 // Game Rating (Schaetzung): Spielstaerke in dieser einen Partie, aus Genauigkeit + groben Fehlern.
