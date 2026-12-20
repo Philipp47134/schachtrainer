@@ -218,6 +218,12 @@ export function classify(b, m, p, q, loss, prevLoss, pp = null) {
   return "best";
 }
 
+// Aufträge auf mehrere Engines verteilen: Jede Engine nimmt sich den nächsten freien Auftrag (Reihenfolge wie in items).
+export async function parallel(lanes, items, fn) {
+  let next = 0;
+  await Promise.all(lanes.map(async e => { while (next < items.length) { const k = next++; await fn(e, items[k], k); } }));
+}
+
 // Lichess-Genauigkeit
 function accuracy(wins, white) {
   const n = wins.length - 1;
@@ -243,14 +249,25 @@ function accuracy(wins, white) {
 
 // moves: UCI-Liste. progress(f): 0..1. -> {acc_white, acc_black, moves, pos}
 // deep: null = alle Seiten, true/false = nur Weiss/Schwarz (eigene Fehler), "off" = keine Nachanalyse
-export async function analyze(engine, moves, progress = () => {}, nodes = NODES, deep = null) {
+// extra: weitere Engines (eigene Worker), die parallel mitrechnen. Ergebnis wie mit einer Engine, nur schneller.
+export async function analyze(engine, moves, progress = () => {}, nodes = NODES, deep = null, extra = []) {
   const deepFor = side => deep !== "off" && (deep === null || deep === side);
-  const b = new Board(), pos = [];
-  for (let i = 0; i <= moves.length; i++) {
-    pos.push(await evaluate(engine, b, nodes, 2));
-    progress((i + 1) / (moves.length + 1) * (deep === "off" ? 1 : 0.9));
-    if (i < moves.length) b.push_uci(moves[i]);
-  }
+  const lanes = [engine, ...extra];
+  // Grundanalyse: Die Stellungen werden in zusammenhängende Abschnitte geteilt, je Engine einer (Hash bleibt innerhalb
+  // eines Abschnitts warm). Mit nur einer Engine genau wie früher: alle Stellungen der Reihe nach.
+  const n = moves.length + 1, pos = new Array(n), per = Math.ceil(n / lanes.length);
+  let ready = 0;
+  await Promise.all(lanes.map(async (e, k) => {
+    const from = k * per, to = Math.min(n, from + per);
+    if (from >= to) return;
+    const b = new Board();
+    for (let i = 0; i < from; i++) b.push_uci(moves[i]);
+    for (let i = from; i < to; i++) {
+      pos[i] = await evaluate(e, b, nodes, 2);
+      progress(++ready / n * (deep === "off" ? 1 : 0.9));
+      if (i < moves.length) b.push_uci(moves[i]);
+    }
+  }));
   const out = [], c = new Board();
   for (let i = 0; i < moves.length; i++) {
     const m = Move.from_uci(moves[i]), p = pos[i], q = pos[i + 1], s = c.turn ? 1 : -1;
@@ -267,19 +284,21 @@ export async function analyze(engine, moves, progress = () => {}, nodes = NODES,
     c.push(m);
   }
   // Nachanalyse nur fuer relevante Fehler (Fehler, Patzer, verpasst) der gewaehlten Seite(n)
-  const d = new Board(), todo = out.filter((r, i) => deepFor(i % 2 === 0) && isRelevant(r)).length;
-  let done = 0;
+  const d = new Board(), todo = [];
   for (let i = 0; i < moves.length; i++) {
-    const row = out[i], m = Move.from_uci(moves[i]);
-    if (deepFor(d.turn) && isRelevant(row)) {
-      try { row.deep = await deepen(engine, d, m, pos[i]); } catch (e) { console.error("Nachanalyse", i, e); }
-      // Phase J: Zusatzsuche nur für Fehler, die nach der Nachanalyse unerklärt bleiben
-      try { const z = await zusatzRow(engine, d, m, pos[i], pos[i + 1], row.cls, row.deep); if (z) row.deep.z = z; if (row.deep) row.deep.zv = ZUSATZ_VERSION; } catch (e) { console.error("Zusatzsuche", i, e); }
-      progress(0.9 + 0.1 * ++done / todo);
-      [row.tag, row.text, row.tip] = explain(d, m, pos[i], pos[i + 1], row.cls, true, row.deep);
-    }
-    d.push(m);
+    if (deepFor(d.turn) && isRelevant(out[i])) todo.push([i, d.copy()]);
+    d.push(Move.from_uci(moves[i]));
   }
+  let done = 0;
+  // Jeder Fehler wird ganz von einer Engine gerechnet (Nachanalyse + Zusatzsuche); mehrere Engines teilen sich die Fehler.
+  await parallel(lanes, todo, async (e, [i, b]) => {
+    const row = out[i], m = Move.from_uci(moves[i]);
+    try { row.deep = await deepen(e, b, m, pos[i]); } catch (err) { console.error("Nachanalyse", i, err); }
+    // Phase J: Zusatzsuche nur für Fehler, die nach der Nachanalyse unerklärt bleiben
+    try { const z = await zusatzRow(e, b, m, pos[i], pos[i + 1], row.cls, row.deep); if (z) row.deep.z = z; if (row.deep) row.deep.zv = ZUSATZ_VERSION; } catch (err) { console.error("Zusatzsuche", i, err); }
+    progress(0.9 + 0.1 * ++done / todo.length);
+    [row.tag, row.text, row.tip] = explain(b, m, pos[i], pos[i + 1], row.cls, true, row.deep);
+  });
   const wins = pos.map(p => win(p.cp));
   return { acc_white: accuracy(wins, true), acc_black: accuracy(wins, false), moves: out, pos, dv: deep === "off" ? 0 : DEEP_VERSION, zv: deep === "off" ? 0 : ZUSATZ_VERSION };
 }

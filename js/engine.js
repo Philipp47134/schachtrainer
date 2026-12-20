@@ -24,6 +24,7 @@ export class Engine {
       send: c => w.postMessage(c),
       onLine: f => { line = f; },
       onError: f => { err = f; },
+      quit() { if (w) w.terminate(); w = null; },
       restart() {
         if (w) w.terminate();
         w = new Worker(url);
@@ -116,5 +117,7 @@ export class Engine {
       return best.split(" ")[1];
     });
   }
+  // Worker beenden (nur Browser); offene Aufträge scheitern
+  quit() { if (this.t.quit) this.t.quit(); if (this.pending) { const p = this.pending; this.listener = null; this.pending = null; p(new Error("Engine beendet")); } }
   newgame() { return this._run(async () => { this.t.send("ucinewgame"); await this._cmd("isready", l => l === "readyok"); }); }
 }
