@@ -23,6 +23,9 @@ export const DEFAULT_CONFIG = { url: "https://semaenxhrwepixpetixq.supabase.co",
 const FULL_KEY = user => "syncFull|" + user;
 // Merker je Konto: die chess.com-Partien dieses Geraets wurden einmal hochgeladen (seit 21.12., vorher lud jedes Geraet sie selbst)
 const CC_KEY = user => "syncCC|" + user;
+// Stand der bekannten Zeilen-Arten. Aeltere App-Versionen ueberspringen unbekannte Arten (z. B. ccgames vor PR #84), ruecken
+// den Merker aber trotzdem weiter -> diese Zeilen kaemen nie an. Steigt die Zahl, holt das Geraet einmal alles neu (idempotent).
+const PULL_VERSION = "2", PULL_KEY = "syncPullV";
 
 // Wert fuer PostgREST-Filter in Anfuehrungszeichen (id kann Doppelpunkte o. ae. enthalten)
 const q = v => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -123,6 +126,7 @@ export class Sync {
     try {
       // Erster Abgleich mit diesem Konto: erst holen (Neueres vom Server gewinnt), dann ALLE lokalen Daten hochladen.
       // Es wird nichts geloescht: der Server bekommt nur Zeilen dazu bzw. aktualisiert.
+      if (LS.getItem(PULL_KEY) !== PULL_VERSION) { for (const k of SINCE_KEYS) LS.removeItem(k); LS.setItem(PULL_KEY, PULL_VERSION); }
       const user = this.session().user, first = !LS.getItem(FULL_KEY(user));
       let got = 0;
       const ccFirst = !LS.getItem(CC_KEY(user));
