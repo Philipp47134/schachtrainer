@@ -18,6 +18,7 @@ import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
 import * as eroeffnung from "./eroeffnung.js";
 import * as pgn from "./pgn.js";
+import * as ki from "./ki.js";
 
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
@@ -1048,6 +1049,57 @@ export class Backend {
     return { ok: true };
   }
 
+  // ---------- KI-Erklärungen (Claude Haiku 5.5, js/ki.js) ----------
+  // Je eigenem Fehler einmal schreiben und in meta "ki|<Partie>:<Halbzug-Index>" speichern (nur lokal, kein Abgleich),
+  // damit nichts doppelt kostet. Ohne Schlüssel oder bei Fehlern bleibt es beim Regeltext.
+  kiKey() { return (localStorage.getItem("kiKey") || "").trim(); }
+  kiOf(gid, i) { const r = this.store.meta(`ki|${gid}:${i}`); return r && r.v === ki.KI_VERSION ? r : null; }
+  kiCost(gid = null) {
+    let cost = 0, n = 0, fail = 0;
+    const pre = gid ? `ki|${gid}:` : "ki|";
+    for (const [k, v] of this.store.m.meta) if (k.startsWith(pre) && v) { cost += v.cost || 0; n++; if (!v.ok) fail++; }
+    return { cost, n, fail };
+  }
+  kiMistakes(g, a) { return (a && a.moves || []).map((m, i) => i).filter(i => (i % 2 === 0) === !!g.me_white && analysis.isRelevant(a.moves[i])); }
+  kiGame(gid) {
+    const g = this.store.get("games", gid), a = this.analysisOf(gid);
+    if (!g || !a) return { key: !!this.kiKey(), n: 0, done: 0, cost: 0 };
+    const ids = this.kiMistakes(g, a);
+    const have = ids.map(i => this.kiOf(gid, i)).filter(Boolean);
+    return { key: !!this.kiKey(), auto: localStorage.getItem("kiAuto") !== "0", n: ids.length, done: have.filter(r => r.ok).length, tried: have.length, ...this.kiCost(gid) };
+  }
+  async kiText(gid, i, make = true, retry = false) {
+    i = +i;
+    const have = this.kiOf(gid, i);
+    if (have && !(retry && !have.ok)) return have;
+    if (!make) return null;
+    const key = this.kiKey();
+    if (!key) return { none: "key" };
+    const g = this.store.get("games", gid), a = this.analysisOf(gid);
+    if (!g || !a || !a.moves[i] || !a.pos || !a.pos[i + 1] || !analysis.isRelevant(a.moves[i])) return { none: "data" };
+    this._kiRun = this._kiRun || new Map();
+    const id = `${gid}:${i}`;
+    if (!this._kiRun.has(id)) this._kiRun.set(id, (async () => {
+      try {
+        const r = await ki.schreibe(key, g.moves, i, a.moves[i], a.pos);
+        if (have && have.cost) r.cost += have.cost;   // Kosten eines verworfenen Versuchs mitzählen
+        await this.store.setMeta("ki|" + id, r);
+        return r;
+      } finally { this._kiRun.delete(id); }
+    })());
+    return this._kiRun.get(id);
+  }
+  async kiAll(gid) {
+    const g = this.store.get("games", gid), a = this.analysisOf(gid);
+    if (!g || !a) return this.kiGame(gid);
+    for (const i of this.kiMistakes(g, a)) if (!this.kiOf(gid, i)) await this.kiText(gid, i);
+    return this.kiGame(gid);
+  }
+  async kiTest(key) {
+    const r = await ki.ask(String(key || "").trim(), "Antworte nur mit OK.", "Test", 50);
+    return { ok: true, text: r.text, cost: ki.costOf(r.usage) };
+  }
+
   // ---------- Allgemein ----------
   status() {
     const b = this.batch;
@@ -1153,6 +1205,11 @@ export class Backend {
       case "game": { const g = this.game(q.id || ""); if (!g) throw new Error("Partie nicht gefunden"); return g; }
       case "sync": this.start_sync(); return this.status();
       case "best": return this.best(q.id || "", q.ply);
+      case "ki": return this.kiText(q.id || "", q.i, q.make !== "0", q.retry === "1");
+      case "ki_game": return this.kiGame(q.id || "");
+      case "ki_all": return this.kiAll(String(d.id || ""));
+      case "ki_cost": return this.kiCost();
+      case "ki_test": return this.kiTest(d.key);
       case "position": return position(replay(d.moves));
       // Variante Zug fuer Zug (Animation in der Partieanalyse): Stellung nach jedem Zug, bricht beim ersten illegalen Zug ab
       case "line": {
