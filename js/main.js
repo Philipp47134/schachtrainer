@@ -113,14 +113,39 @@ function syncLine(sync) {
   if (sync.state === "running") return "Gleiche ab ...";
   return (sync.state === "error" ? sync.text + " · " : "") + `Zuletzt abgeglichen: ${lastSync()}` + (wait ? ` · ${wait} ${wait === 1 ? "Änderung wartet" : "Änderungen warten"} auf Upload` : " · alles gesichert");
 }
-// Kleine Anzeige oben: Cloud-Status (Klick fuehrt zu den Einstellungen)
+// Kleine Anzeige oben: Cloud-Status (Klick zeigt nur die Infos dazu, wechselt nicht die Ansicht)
+function cloudInfo(sync) {
+  const sess = sync.session();
+  if (!sess) return ["Nicht angemeldet.", "Deine Daten bleiben nur auf diesem Gerät und werden nicht in Supabase gesichert.", "Anmelden kannst du unter ⚙ → Abgleich zwischen Geräten."];
+  const wait = sync.store.m.outbox.size;
+  const lines = ["Angemeldet als " + sess.email];
+  if (sync.state === "error") lines.push("Fehler: " + sync.text);
+  lines.push(sync.state === "running" ? "Gleiche gerade ab ..." : "Zuletzt abgeglichen: " + lastSync());
+  lines.push(wait ? `${wait} ${wait === 1 ? "Änderung wartet" : "Änderungen warten"} auf Upload` : "Alles gesichert");
+  return lines;
+}
+function cloudPop(sync, b) {
+  let p = document.getElementById("cloud-pop");
+  if (!p) {
+    p = document.createElement("div"); p.id = "cloud-pop"; p.setAttribute("role", "status"); p.hidden = true;
+    document.body.append(p);
+    document.addEventListener("click", e => { if (!p.hidden && !p.contains(e.target) && e.target !== b) p.hidden = true; });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") p.hidden = true; });
+  }
+  p.replaceChildren(...cloudInfo(sync).map(t => { const d = document.createElement("div"); d.textContent = t; return d; }));
+  const r = b.getBoundingClientRect();
+  p.style.top = (r.bottom + window.scrollY + 6) + "px";
+  p.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + "px";
+  return p;
+}
 function cloudBadge(sync) {
   let b = document.getElementById("cloud");
   if (!b) {
     const ref = document.getElementById("sync");
     if (!ref) return;
     b = document.createElement("button"); b.id = "cloud"; b.type = "button"; b.className = "quiet";
-    b.onclick = () => document.getElementById("tab-set").click();
+    b.setAttribute("aria-expanded", "false");
+    b.onclick = () => { const p = cloudPop(sync, b); p.hidden = !p.hidden; b.setAttribute("aria-expanded", String(!p.hidden)); };
     ref.before(b);
   }
   let t, cls = "";
@@ -129,7 +154,9 @@ function cloudBadge(sync) {
   else if (sync.state === "running") t = "☁ …";
   else t = "☁ " + lastSync();
   b.textContent = t; b.className = "quiet " + cls;
-  b.title = sync.session() ? syncLine(sync) : "Nicht angemeldet: deine Daten werden nicht in Supabase gesichert. Klicken zum Anmelden.";
+  b.title = sync.session() ? syncLine(sync) : "Nicht angemeldet: deine Daten werden nicht in Supabase gesichert.";
+  const p = document.getElementById("cloud-pop");
+  if (p && !p.hidden) cloudPop(sync, b);
 }
 
 function syncPanel(el, sync, backend) {
