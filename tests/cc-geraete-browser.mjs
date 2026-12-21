@@ -101,6 +101,27 @@ await pc.waitForTimeout(1500);
 const head = await pc.evaluate(() => document.querySelector(".listhead h2")?.textContent || "");
 ok(/^6 Partien/.test(head), "Partienliste zeigt sie: " + head);
 ok(await pc.evaluate(() => ![...BACKEND.store.m.outbox.keys()].some(k => k.startsWith("ccgames|"))), "PC schickt die geholten Partien nicht zurück");
+
+// PC mit alter App-Version: hat die ccgames-Zeilen schon "gesehen" (uebersprungen), der Merker steht dahinter.
+// Neue Version holt einmal alles neu -> Partien kommen trotzdem an (Philipp, 21.12. abends)
+{
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  await ctx.route(URL_ + "/**", supabase);
+  await ctx.route("https://api.chess.com/**", r => r.abort());
+  const last = [...table.values()].sort((a, b) => cmp(a.updated_at, b.updated_at)).pop();
+  await ctx.addInitScript(([u, l]) => {
+    if (localStorage.getItem("syncSession")) return;
+    localStorage.setItem("chesscomUser", "A");
+    localStorage.setItem("syncSession", JSON.stringify({ access: "t", refresh: "r", exp: Date.now() / 1000 + 3600, user: u, email: "t@example.org" }));
+    localStorage.setItem("syncFull|" + u, 1); localStorage.setItem("syncCC|" + u, 1);
+    localStorage.setItem("syncSince", l.updated_at); localStorage.setItem("syncSinceK", l.kind); localStorage.setItem("syncSinceI", l.id);
+  }, [USER, last]);
+  const old = await ctx.newPage();
+  old.on("pageerror", e => errors.push(e.message));
+  await old.goto(`http://localhost:${server.address().port}/index.html`);
+  await old.waitForFunction(() => window.BACKEND && BACKEND.gamesAll().filter(g => g.source === "chess.com").length === 6, null, { timeout: 30000 }).catch(() => {});
+  ok((await ccIds(old)).length === 6, "PC mit altem Merker: holt einmal alles neu, alle 6 Partien da " + (await ccIds(old)).length);
+}
 ok(!errors.length, "keine Fehler im Browser " + errors.join(" | "));
 await browser.close(); server.close();
 console.log(fail ? `${fail} Fehler` : "Alles richtig.");
