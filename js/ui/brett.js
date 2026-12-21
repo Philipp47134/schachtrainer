@@ -9,9 +9,11 @@ const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1l3.2 7.3 7.8.8-5.900 5.200 
 const THUMB = '<svg viewBox="0 0 24 24"><path d="M1 10h5v12H1zM8 10l5-9c2 0 3 1.500 2.600 3.500L14.800 9H21c1.500 0 2.300 1.200 2 2.500l-2 8.500c-.3 1.200-1.200 2-2.500 2H8z"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M9 21L1 13l3.200-3.200L9 14.600 19.800 3.800 23 7z"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24"><path d="M5 2l7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/></svg>';
+const BOOK_ICON = '<svg viewBox="0 0 24 24"><path d="M2 4c3-1 6.500-1 10 1.500C15.500 3 19 3 22 4v16c-3-1-6.500-1-10 1.500C8.500 19 5 19 2 20z"/></svg>';
+// "book" ist nur eine Anzeige-Klasse (Partieanalyse: Buchzuege der Eroeffnungsliste), die Analyse selbst vergibt sie nie
 const CLS = {
   brilliant: ["!!", "Brillant"], great: ["!", "Großartig"], best: [STAR, "Bester Zug"],
-  excellent: [THUMB, "Exzellent"], good: [CHECK, "Gut"], inaccuracy: ["?!", "Ungenauigkeit"],
+  excellent: [THUMB, "Exzellent"], good: [CHECK, "Gut"], book: [BOOK_ICON, "Buchzug"], inaccuracy: ["?!", "Ungenauigkeit"],
   mistake: ["?", "Fehler"], miss: [CROSS, "Verpasst"], blunder: ["??", "Patzer"],
 };
 const BAD = ["mistake", "miss", "blunder"];

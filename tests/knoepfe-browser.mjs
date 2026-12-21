@@ -56,6 +56,11 @@ async function run(viewport, name) {
     const t2 = await page.textContent("#cnt-info");
     ok(/Zug 1 von \d+/.test(t1) && (/von 1 /.test(t1) || /Zug 2 von/.test(t2)), `${name}: Klick springt zu den Zügen dieser Art (${t1} | ${t2})`);
   }
+  // Buchzuege: eigene Zeile in der Zaehlung, Brett-Zeichen und Ueberschrift beim Durchklicken
+  const bookN = await page.$$eval('[data-rsec="rate"] button.cnt[data-cls="book"]', b => b.map(x => +x.textContent));
+  ok(bookN.length === 2 && bookN.every(k => k >= 3), `${name}: Zählung hat Buchzüge für beide Seiten (${bookN.join("/")})`);
+  await page.click('.moves button[data-ply="1"]');
+  ok(/Buchzug/.test(await page.textContent("#explain .head")) && !!(await page.$("#board .mark.book")), `${name}: Zug 1 zeigt beim Durchklicken „Buchzug“ und Buch-Zeichen auf dem Brett`);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-bewertung.png`) });
   await page.click('[data-rtab="more"]');
   ok(await vis() === "more" && await page.isVisible("#graph") && await page.isVisible("#pgn-save"), `${name}: Partie zeigt Graph und PGN speichern`);
