@@ -126,3 +126,32 @@ war in allen 10 Fällen bestätigt oder teilweise.
 | Satz A (Hand) | #31, #44, #62 T → R (Lg5 greift die Dame an; Sd4 greift die Dame an; h3 fängt den Springer). #13, #65 besser, aber T. Stufe „j8a“: R 74, T 12, F 4, G 10 |
 | Satz B (Hand, nur die 2 geänderten) | #22 T → R (Sxf2 greift den Turm d1 an), #85 bleibt F. Stufe „j8a“: R 56, T 23, F 12, G 9 |
 | Gold / Kontrolle | 4/4 bzw. 2/0 wie vorher |
+
+## J8/J9 Endmessung (EXPLAIN_VERSION 26, Philipp 20.12.: „endmessung“)
+
+Satz C (Blindsatz aus J1) wurde hier zum ersten Mal gelesen und von Hand bewertet (Stufe `j9` in `tests/pruefung-100c.json`,
+Gründe je Fall im Feld `kommentar`). Vorher wurde die Zusatzsuche für C gerechnet (`tests/zusatz-C.json`: 27 von 100 Fehlern unerklärt,
+3,2 s je Fehler in der Cloud). Seit PR #75 hat sich am Code nichts geändert, A und B gelten mit Stufe `j8a`.
+
+| Satz | R | T | F | G | Ziel R ≥ 80, F < 5 |
+|---|---|---|---|---|---|
+| A (zum Verbessern gelesen) | 74 | 12 | 4 | 10 | nein |
+| B (nur gemessen) | 56 | 23 | 12 | 9 | nein |
+| C (blind, erstmals gelesen) | 44 | 35 | 10 | 11 | nein |
+
+Satz C nach Art des Fehlers: Patzer R 30 / T 15 / F 4 / G 0 (49), Fehler R 8 / T 17 / F 5 / G 10 (40), verpasst R 6 / T 3 / F 1 / G 1 (11).
+Stellungstexte (Läuferpaar, offene Linie, Vorposten, besseres Feld, Rückfalltext …): 18 Fälle, davon 0 R, 6 T, 1 F, 11 G.
+Konkrete Texte (Material, Taktik, Matt): 82 Fälle, R 44 / T 29 / F 9.
+
+Häufigste Gründe für T/F auf C:
+- Ergebnis richtig, Mechanismus fehlt (Fesselung, Gabel, Abzug nicht genannt, nur „verlierst X“): #17, #26, #45, #58, #61, #69.
+- Bilanz aus der App-Variante statt aus dem echten Grund (Stein wird freiwillig geopfert, falsche Figur): #14, #21, #22, #31, #36, #57, #87.
+- „Freies Material übersehen“, obwohl der gespielte Zug dasselbe holt (#81) oder ein gefangener Stein entkommt (#73).
+- Stellungstexte am Variantenende statt des konkreten Grunds (Te1+, Dxe2+ kostet Rochade, Se6-Gabel): #29, #71, #77, #78.
+
+Fazit: Das Ziel 80 % ist mit festen Regeln nicht erreicht. Satz A (74) ist durch das Optimieren überschätzt, B (56) und C (44) zeigen
+den echten Stand: etwa 45–55 % „richtig auf hohem Niveau“, 80–90 % mit richtigem Kern (R+T), 10–12 % falsch.
+Patzer werden gut erklärt (C: 61 % R), Fehler ohne sofortigen Materialverlust kaum (C: 20 % R).
+
+J8 Laufzeit: Zusatzsuche im Browser-Test 5 s am PC, 5,2 s auf dem Handy-Nachbau (CPU 4x gedrosselt), nur für unerklärte eigene Fehler
+(etwa jeder vierte), im Hintergrund (`node tests/zusatz-browser.mjs …`, alle Tests ok).
