@@ -185,7 +185,7 @@ function syncPanel(el, sync, backend) {
     h += `<p>Angemeldet als <b>${esc(sess.email)}</b>.</p><p id="sb-state" class="dim">${esc(syncLine(sync))}</p>
       <div class="actions"><button type="button" id="sb-now" class="primary">Jetzt abgleichen</button>
       ${sync.custom() ? '<button type="button" id="sb-link">Link für anderes Gerät</button>' : ""}<button type="button" id="sb-out" class="quiet">Abmelden</button></div>
-      <p class="dim">Abgeglichen werden Analysen, Bot-Partien, Übungen, Konvertieren und Einstellungen. Die chess.com-Partien lädt jedes Gerät selbst.</p>`;
+      <p class="dim">Abgeglichen werden Analysen, Bot-Partien, Übungen, Konvertieren und Einstellungen. Die chess.com-Partien werden ebenfalls gesichert, ein neues Gerät hat sie also sofort.</p>`;
   }
   h += `<p id="sb-msg" class="dim" aria-live="polite"></p>`;
   el.innerHTML = h;

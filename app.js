@@ -129,10 +129,11 @@ async function poll() {
 }
 // chess.com automatisch abrufen: beim Öffnen, danach stündlich solange die App offen ist,
 // und beim Zurückkehren zur App, wenn der letzte Abruf über eine Stunde her ist
-const AUTO_SYNC_MS = 60 * 60 * 1000;
+const AUTO_SYNC_MS = 60 * 60 * 1000, RETRY_SYNC_MS = 10 * 60 * 1000;   // nach einem Fehler (chess.com weist ab) schon nach 10 Min
 let lastAutoSync = Date.now();
 function autoSync() {
-  if (document.hidden || Date.now() - lastAutoSync < AUTO_SYNC_MS || lastStatus.sync === "running") return;
+  const wait = lastStatus.sync === "error" ? RETRY_SYNC_MS : AUTO_SYNC_MS;
+  if (document.hidden || Date.now() - lastAutoSync < wait || lastStatus.sync === "running") return;
   lastAutoSync = Date.now();
   api("sync", {}).then(poll).catch(() => {});
 }

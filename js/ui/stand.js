@@ -122,7 +122,8 @@ function progPanel() {
 // ---------- Heute (Startseite) ----------
 // Tagesplan aus dem Lernkonto: fällige Wiederholungen, wichtigste Schwäche, passende Lektion und Aufgaben, optional eine Partie.
 let todayData = null;
-if (window.SYNC) window.SYNC.onChange = () => { if (view === "today" && todayData && $("#panel .plan")) todayPanel(); };   // Abgleich-Zeile aktuell halten
+// Abgleich-Zeile aktuell halten; kam etwas vom anderen Geraet, den Plan gleich neu laden (nicht erst beim naechsten Statusabruf)
+if (window.SYNC) window.SYNC.onChange = () => { if (view === "today" && todayData && $("#panel .plan")) { if (window.SYNC.lastGot) { window.SYNC.lastGot = 0; loadToday(); } else todayPanel(); } };
 async function loadToday() {
   if (!todayData) $("#panel").innerHTML = "<h2>Heute</h2><p>Wird geladen ...</p>";
   try { todayData = await api(`today?target=${+localStorage.getItem("eloGoal") || 1000}&done=${encodeURIComponent(lessonsDone().join(","))}`); }

@@ -27,6 +27,7 @@ const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
 export const MORE_CHUNK = 10, MORE_MAX = 20, MORE_SEC = 90;   // MORE_SEC: Schaetzung je Partie, bis eine echte Messung da ist
 const CONV_POOL = 15, CONV_LINE_PLIES = 16;
 const now = () => Math.floor(Date.now() / 1000);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 export const userName = () => localStorage.getItem("chesscomUser") || "MrPi314159265358";
 export const lichessName = () => localStorage.getItem("lichessUser") || "";
@@ -275,22 +276,47 @@ export class Backend {
     this.sync().catch(e => {
       console.error(e);
       this.sync_state = "error";
-      this.sync_text = e instanceof TypeError ? `chess.com nicht erreichbar (${e.message})` : `Fehler beim Laden: ${e.message}`;
+      // "Failed to fetch": chess.com hat die Anfrage abgewiesen (z. B. 403 "zu viele Abrufe" ohne CORS-Kopf) oder keine Verbindung.
+      // Die gespeicherten Partien (auch die vom Abgleich) bleiben sichtbar, der Abruf wird spaeter automatisch wiederholt.
+      this.sync_text = e instanceof TypeError ? `chess.com gerade nicht erreichbar (${e.message}). Gespeicherte Partien bleiben, neuer Versuch automatisch`
+        : `Fehler beim Laden: ${e.message}`;
     });
+  }
+  // chess.com-Abruf mit Wiederholung: Netzfehler einmal nach 3 s, 429/5xx bis zu zweimal mit Pause
+  async ccFetch(url) {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await fetch(url);
+        if ((r.status === 429 || r.status >= 500) && i < 2) { await sleep(2000 * (i + 1)); continue; }
+        return r;
+      } catch (e) { if (i >= 1) throw e; await sleep(3000); }
+    }
   }
   async sync() {
     const user = userName();
     const mine = this.gamesAll().filter(g => g.source === "chess.com");
     const last = mine.reduce((a, g) => Math.max(a, g.end_time), 0);
     const since = last ? new Date(last * 1000).toISOString().slice(0, 7).replace("-", "/") : "";
-    const r = await fetch(`https://api.chess.com/pub/player/${user.toLowerCase()}/games/archives`);
+    const r = await this.ccFetch(`https://api.chess.com/pub/player/${user.toLowerCase()}/games/archives`);
     if (r.status === 404) throw new Error(`chess.com kennt den Namen „${user}“ nicht`);
     if (!r.ok) throw new Error("chess.com antwortet mit Fehler " + r.status);
-    let n = 0;
-    for (const url of (await r.json()).archives) {
-      if (url.slice(-7) < since) continue;
+    const archives = (await r.json()).archives || [];
+    // Fertig geladene Monate merken (je Benutzername). Ein Monat, der nicht geladen werden konnte, wird beim naechsten
+    // Abruf wiederholt; frueher blieb er fuer immer eine Luecke, weil nur ab dem Monat der neuesten Partie gesucht wurde.
+    const doneKey = "ccMonths|" + user.toLowerCase();
+    let done = this.store.meta(doneKey);
+    if (!Array.isArray(done)) done = archives.map(u => u.slice(-7)).filter(m => since && m < since);   // bisheriges Verhalten
+    done = new Set(done);
+    let n = 0, failed = 0;
+    const newest = archives.length ? archives[archives.length - 1].slice(-7) : "";
+    let fetched = 0;
+    for (const url of archives) {
+      const month = url.slice(-7);
+      if (done.has(month)) continue;
+      if (fetched || failed) await sleep(400);   // chess.com bittet um wenige Abrufe hintereinander
       let list;
-      try { const a = await fetch(url); if (!a.ok) continue; list = (await a.json()).games || []; } catch (e) { console.error(url, e); continue; }
+      try { const a = await this.ccFetch(url); if (!a.ok) { failed++; continue; } list = (await a.json()).games || []; }
+      catch (e) { console.error(url, e); failed++; continue; }
       const rows = [];
       for (const g of list) {
         if (!g.uuid || this.store.has("games", g.uuid)) continue;
@@ -298,14 +324,20 @@ export class Backend {
         try { row = parseGame(g, user); } catch (e) { console.error("Partie", g.url, e); }
         if (row) rows.push([row.id, row]);
       }
-      if (rows.length) { await this.store.putMany("games", rows); n += rows.length; this.bump(); }
+      if (rows.length) {
+        await this.store.putMany("games", rows); n += rows.length; this.bump();
+        await this.store.queue(rows.map(([id]) => "ccgames|" + id));   // auch in Supabase sichern, andere Geraete holen sie dort
+      }
+      if (month !== newest) { done.add(month); await this.store.setMeta(doneKey, [...done]); }
+      fetched++;
       this.sync_text = `${n} neue Partien geladen ...`;
     }
     const count = Math.min(Math.max(AUTO, last ? n : 0), AUTO_NEW);
     // Bullet wird nirgends ausgewertet (Profil, Taktik, Fortschritt filtern es heraus) -> nicht automatisch analysieren
     this.gamesAll().filter(g => g.source === "chess.com" && g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time).slice(0, count)
       .forEach(g => { if (!this.analysisOf(g.id)) this.enqueue(g.id); });
-    this.sync_text = n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell";
+    this.sync_text = (n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell")
+      + (failed ? ` · ${failed} ${failed === 1 ? "Monat" : "Monate"} von chess.com nicht geladen, neuer Versuch beim nächsten Abruf` : "");
     this.sync_state = "done";
     await this.store.setMeta("lastSync", now());
   }
