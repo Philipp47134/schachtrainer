@@ -123,6 +123,40 @@ ok(await pc.evaluate(() => ![...BACKEND.store.m.outbox.keys()].some(k => k.start
   ok((await ccIds(old)).length === 6, "PC mit altem Merker: holt einmal alles neu, alle 6 Partien da " + (await ccIds(old)).length);
 }
 
+// Umweg über Supabase (Edge Function chesscom): Browser gesperrt, neue Partie kommt trotzdem; danach 6 h kein direkter Abruf
+{
+  MONTHS.push("2027/01");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  await ctx.route(URL_ + "/rest/**", supabase);
+  const direct = [], via = [];
+  await ctx.route(URL_ + "/functions/v1/chesscom**", r => {
+    const u = new URL(r.request().url()), path = u.searchParams.get("path");
+    via.push(path);
+    if (r.request().headers()["authorization"] !== "Bearer t") return r.fulfill({ status: 401, body: "{}" });
+    const body = path.endsWith("/archives") ? { archives: MONTHS.map(m => "https://api.chess.com/pub/player/a/games/" + m) } : { games: [ccGame(path.slice(-7), 0), ccGame(path.slice(-7), 1)] };
+    return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+  });
+  await ctx.route("https://api.chess.com/**", r => { direct.push(r.request().url()); return r.abort(); });
+  await ctx.addInitScript(([u]) => {
+    if (localStorage.getItem("syncSession")) return;
+    localStorage.setItem("chesscomUser", "A");
+    localStorage.setItem("syncSession", JSON.stringify({ access: "t", refresh: "r", exp: Date.now() / 1000 + 3600, user: u, email: "t@example.org" }));
+  }, [USER]);
+  const p = await ctx.newPage();
+  p.on("pageerror", e => errors.push(e.message));
+  await p.goto(`http://localhost:${server.address().port}/index.html`);
+  await p.waitForFunction(() => window.BACKEND && BACKEND.sync_state === "done" && BACKEND.gamesAll().some(g => g.id === "cc-2027-01-1"), null, { timeout: 40000 }).catch(() => {});
+  ok(await p.evaluate(() => BACKEND.gamesAll().some(g => g.id === "cc-2027-01-1")), "Umweg: neue Partie trotz gesperrtem Browser geladen");
+  ok(await p.evaluate(() => /über Supabase/.test(BACKEND.sync_text)), "Meldung: " + await p.evaluate(() => BACKEND.sync_text));
+  await p.waitForFunction(() => !BACKEND.store.m.outbox.size && !SYNC.busy, null, { timeout: 30000 });
+  ok(table.has("ccgames|cc-2027-01-1"), "über den Umweg geladene Partie geht auch nach Supabase");
+  direct.length = 0; via.length = 0;
+  await p.evaluate(() => BACKEND.start_sync());
+  await p.waitForFunction(() => BACKEND.sync_state !== "running", null, { timeout: 30000 });
+  ok(!direct.length && via.length > 0, `zweiter Abruf ohne direkten chess.com-Zugriff (direkt ${direct.length}, Umweg ${via.length})`);
+  await ctx.close();
+}
+
 // Grund für "Failed to fetch" (ccWhy): Sperre von chess.com / Blocker nur für die API / gar nichts erreichbar
 {
   const ctx = await browser.newContext({ serviceWorkers: "block" });

@@ -299,7 +299,7 @@ export class Backend {
     return "chess.com ist von diesem Gerät aus gar nicht erreichbar (Firewall, Netzwerk-Filter oder Browser-Erweiterung)";
   }
   // chess.com-Abruf mit Wiederholung: Netzfehler einmal nach 3 s, 429/5xx bis zu zweimal mit Pause
-  async ccFetch(url) {
+  async ccDirect(url) {
     for (let i = 0; ; i++) {
       try {
         const r = await fetch(url);
@@ -308,8 +308,38 @@ export class Backend {
       } catch (e) { if (i >= 1) throw e; await sleep(3000); }
     }
   }
+  // Umweg ueber Supabase (Edge Function "chesscom"): holt dieselben oeffentlichen Daten vom Server aus. Nur angemeldet.
+  // null = Umweg nicht moeglich (nicht angemeldet, kein Netz)
+  async ccProxy(path) {
+    const S = typeof window !== "undefined" && window.SYNC;
+    if (!S || !S.session()) return null;
+    try {
+      const c = S.config(), s = await S.token();
+      return await fetch(`${c.url}/functions/v1/chesscom?path=${encodeURIComponent(path)}`, { headers: { apikey: c.key, Authorization: `Bearer ${s.access}` } });
+    } catch (e) { console.error("chess.com-Umweg", e); return null; }
+  }
+  // chess.com abrufen: direkt; sperrt chess.com diesen Browser (Failed to fetch, 403, 429), ueber den Umweg.
+  // Hat der Umweg geklappt, 6 Stunden lang gleich den Umweg nehmen: der Browser fragt chess.com dann gar nicht,
+  // die Sperre kann auslaufen statt durch neue Versuche verlaengert zu werden.
+  async ccFetch(url) {
+    const path = new URL(url).pathname, LS = localStorage, KEY = "ccProxyUntil";
+    const useful = r => r && r.ok;   // 404 vom Umweg kann auch "Funktion fehlt" heissen -> nicht verwenden
+    if (+(LS.getItem(KEY) || 0) > Date.now()) {
+      const p = await this.ccProxy(path);
+      if (useful(p)) { this.ccVia = true; return p; }
+      LS.removeItem(KEY);
+    }
+    let r = null, err = null;
+    try { r = await this.ccDirect(url); } catch (e) { err = e; }
+    if (r && r.status !== 403 && r.status !== 429) return r;
+    const p = await this.ccProxy(path);
+    if (useful(p)) { LS.setItem(KEY, Date.now() + 6 * 3600 * 1000); this.ccVia = true; return p; }
+    if (r) return r;
+    throw err;
+  }
   async sync() {
     const user = userName();
+    this.ccVia = false;
     const mine = this.gamesAll().filter(g => g.source === "chess.com");
     const last = mine.reduce((a, g) => Math.max(a, g.end_time), 0);
     const since = last ? new Date(last * 1000).toISOString().slice(0, 7).replace("-", "/") : "";
@@ -352,7 +382,7 @@ export class Backend {
     // Bullet wird nirgends ausgewertet (Profil, Taktik, Fortschritt filtern es heraus) -> nicht automatisch analysieren
     this.gamesAll().filter(g => g.source === "chess.com" && g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time).slice(0, count)
       .forEach(g => { if (!this.analysisOf(g.id)) this.enqueue(g.id); });
-    this.sync_text = (n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell")
+    this.sync_text = (n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell") + (this.ccVia ? " (über Supabase, chess.com sperrt diesen Browser gerade)" : "")
       + (failed ? ` · ${failed} ${failed === 1 ? "Monat" : "Monate"} von chess.com nicht geladen, neuer Versuch beim nächsten Abruf` : "");
     this.sync_state = "done";
     await this.store.setMeta("lastSync", now());
