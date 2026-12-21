@@ -51,13 +51,30 @@ function settingsPanel() {
     }).join("")}</div>
     <h2>Brett</h2><div class="setgrid">${BOARDS.map(([id, t, l, d]) =>
       `<button type="button" data-bt="${id}" class="${id === bt ? "on" : ""}"><span class="sw" style="background:conic-gradient(${d} 25%, ${l} 0 50%, ${d} 0 75%, ${l} 0) 0 0 / 50% 100%"></span><span>${t}</span></button>`).join("")}</div>
-    <p class="dim">Gilt überall: Spielen, Üben, Konvertieren und Analyse. Wird gespeichert.</p><div id="syncbox"></div>`;
+    <p class="dim">Gilt überall: Spielen, Üben, Konvertieren und Analyse. Wird gespeichert.</p>
+    <h2 id="ki-set">KI-Erklärungen</h2>
+    <p class="dim" style="margin:0 0 6px">Claude Haiku schreibt zu deinen Fehlern eine Erklärung aus den Stockfish-Daten, die App prüft sie am Brett. Dafür brauchst du einen eigenen API-Schlüssel von platform.claude.com (Guthaben nötig). Der Schlüssel bleibt nur auf diesem Gerät und wird nicht abgeglichen.</p>
+    <div class="kirow"><input type="password" id="s-kikey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="${esc(localStorage.getItem("kiKey") || "")}" aria-label="API-Schlüssel"><button type="button" id="s-kisave">Speichern und prüfen</button>${localStorage.getItem("kiKey") ? '<button type="button" class="quiet" id="s-kidel">Löschen</button>' : ""}</div>
+    <p class="dim" id="s-kimsg" style="margin:4px 0"></p>
+    <label class="check"><input type="checkbox" id="s-kiauto"${localStorage.getItem("kiAuto") !== "0" ? " checked" : ""}><span>Automatisch schreiben, wenn ich einen Fehler öffne</span></label>
+    <p class="dim" id="s-kicost"></p><div id="syncbox"></div>`;
   window.syncPanel && window.syncPanel($("#syncbox"));
   // App-Stand = Zeitpunkt der letzten Veröffentlichung (Last-Modified vom Server), keine Versionsnummer mehr
   fetch("index.html", { method: "HEAD", cache: "no-store" }).then(r => {
     const d = new Date(r.headers.get("last-modified") || "");
     if (!isNaN(d) && $("#syncbox")) $("#syncbox").insertAdjacentHTML("afterend", `<p class="dim">App-Stand: ${d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}</p>`);
   }).catch(() => {});
+  // KI-Erklärungen: Schlüssel nur lokal (kiKey steht nicht in sync.SETTING_KEYS)
+  api("ki_cost").then(c => { if ($("#s-kicost") && c.n) $("#s-kicost").textContent = `Bisher ${c.n} KI-Texte auf diesem Gerät, zusammen ${(c.cost * 100).toLocaleString("de-DE", { maximumFractionDigits: 3 })} US-Cent.`; }).catch(() => {});
+  $("#s-kisave").onclick = async () => {
+    const k = $("#s-kikey").value.trim(), msg = $("#s-kimsg");
+    if (!k) { msg.textContent = "Bitte zuerst den Schlüssel einfügen."; return; }
+    msg.textContent = "Prüfe den Schlüssel …";
+    try { await api("ki_test", { key: k }); localStorage.setItem("kiKey", k); msg.textContent = "Schlüssel funktioniert und ist gespeichert."; setTimeout(() => { if (view === "set") settingsPanel(); }, 1500); }
+    catch (e) { msg.textContent = "Schlüssel nicht gespeichert: " + (e.message || e); }
+  };
+  if ($("#s-kidel")) $("#s-kidel").onclick = () => { localStorage.removeItem("kiKey"); settingsPanel(); };
+  $("#s-kiauto").onchange = e => localStorage.setItem("kiAuto", e.target.checked ? "1" : "0");
   $("#s-pre").onchange = e => { setup.premove = e.target.checked; localStorage.setItem("premove", e.target.checked ? "1" : "0"); };
   $("#s-botpre").onchange = e => { setup.botPremove = e.target.checked; localStorage.setItem("botPremove", e.target.checked ? "1" : "0"); };
   document.querySelectorAll("[data-sh]").forEach(b => b.onclick = () => { setup.hidden = +b.dataset.sh; localStorage.setItem("hiddenRate", setup.hidden); settingsPanel(); });

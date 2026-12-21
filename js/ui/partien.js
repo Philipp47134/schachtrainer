@@ -375,14 +375,15 @@ function go(n) {
     const own = (ply % 2 === 1) === !!g.me_white;
     h = `<div class="head">${badge(m.cls)}${m.san}: ${CLS[m.cls][1]}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
     if (m.text) {
-      h += `<p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}`;
+      h += `<div id="ruletext"><p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}</div>`;
       // Phase B8: persoenlicher Hinweis, wenn dieser Fehlertyp bei dir oefter vorkommt (ab 3-mal)
       const n = own && BAD.includes(m.cls) && g.tagCount && m.tag !== "Gewinn bleibt" ? g.tagCount[m.tag] || 0 : 0;
       if (n >= 3) h += `<p class="tip dim">Das passiert dir öfter: „${esc(m.tag)}“ steht ${n}-mal in deinen ${g.tagGames} analysierten Partien. Achte bei den nächsten Partien besonders darauf.</p>`;
     }
-    // Einmaliger Test 15.12.: KI-Erklärung zu diesem Fehler (js/ki-texte.js)
+    // KI-Erklärung (Claude Haiku 5.5, js/ki.js) bei eigenen Fehlern; Testtexte vom 15.12. (js/ki-texte.js) nur, solange keine echte da ist
     const ki = typeof KI_TEXTE === "object" && KI_TEXTE[g.id + ":" + (ply - 1)];
-    if (ki) h += `<div class="kibox"><div class="kihead">KI-Erklärung (Test, Fall ${ki.nr})</div><p>${esc(ki.t).replace(/ Merke: /, '</p><p class="tip"><b>Merke:</b> ')}</p></div>`;
+    if (own && BAD.includes(m.cls) && m.best) h += `<div class="kibox" id="kibox" data-test="${ki ? ki.nr : ""}"></div>`;
+    else if (ki) h += kiHtml(ki.t, `KI-Erklärung (Test, Fall ${ki.nr})`);
     else if (m.good) h += `<p>${fmtExplain(m.good)}</p>`;   // Phase B6: Begruendung guter Zuege
     else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
     else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
@@ -393,10 +394,49 @@ function go(n) {
   if (showBest) h += '<div id="bestbox" class="bestbox"><p class="dim">Suche den besten Zug ...</p></div>';
   $("#explain").innerHTML = h;
   $("#explain").hidden = !h;
+  if ($("#kibox")) loadKi(g, ply);
   if ($("#retry")) $("#retry").onclick = () => openPuzzle("id=" + encodeURIComponent(g.id + ":" + ply));
   if ($("#anim-q") || $("#anim-p")) bindAnimButtons(g, ply);
   if ($("#best")) { $("#best").classList.toggle("on", showBest); $("#best").setAttribute("aria-pressed", showBest); }
   if (showBest) loadBest(ply);
+}
+// ---------- KI-Erklärung je Fehler (Claude Haiku 5.5) ----------
+const kiCent = c => (c * 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: c * 100 < 0.1 ? 3 : 2 }) + " US-Cent";
+function kiHtml(t, head) {
+  return `<div class="kihead">${esc(head)}</div><p>${esc(t).replace(/\s*Merke:\s*/, '</p><p class="tip"><b>Merke:</b> ')}</p>`;
+}
+async function loadKi(g, at, make = null, retry = false) {
+  const box = () => review === g && ply === at ? $("#kibox") : null;
+  const i = at - 1, test = box() && box().dataset.test ? KI_TEXTE[g.id + ":" + i] : null;
+  let info = await api(`ki_game?id=${encodeURIComponent(g.id)}`).catch(() => null);
+  let r = retry ? null : await api(`ki?id=${encodeURIComponent(g.id)}&i=${i}&make=0`).catch(() => null);
+  if (!box() || !info) return;
+  if (!r && info.key && (make ?? info.auto)) {
+    box().innerHTML = '<div class="kihead">KI-Erklärung</div><p class="dim">Claude Haiku schreibt und prüft die Erklärung …</p>';
+    try { r = await api(`ki?id=${encodeURIComponent(g.id)}&i=${i}${retry ? "&retry=1" : ""}`); }
+    catch (e) { r = { err: e.message || String(e) }; }
+    info = await api(`ki_game?id=${encodeURIComponent(g.id)}`).catch(() => info);
+    if (!box()) return;
+  }
+  let h = "";
+  if (r && r.ok) {
+    h = kiHtml(r.t, "KI-Erklärung");
+    if ($("#ruletext")) { $("#ruletext").hidden = true; h += '<p><button type="button" class="quiet" id="ki-rule">Regel-Erklärung zeigen</button></p>'; }
+  } else if (r && r.err) h = `<div class="kihead">KI-Erklärung</div><p class="dim">Nicht möglich: ${esc(r.err)}. Es gilt die Regel-Erklärung oben.</p><p><button type="button" class="quiet" id="ki-retry">Nochmal versuchen</button></p>`;
+  else if (r && r.ok === false) h = `<div class="kihead">KI-Erklärung</div><p class="dim">Der Text hat die Prüfung am Brett zweimal nicht bestanden (${esc((r.bad || []).slice(0, 2).join("; "))}). Es gilt die Regel-Erklärung oben.</p><p><button type="button" class="quiet" id="ki-retry">Nochmal versuchen</button></p>`;
+  else if (test) h = kiHtml(test.t, `KI-Erklärung (Test, Fall ${test.nr})`);
+  else if (!info.key) h = '<p class="dim">KI-Erklärungen: Trag in den Einstellungen unter „KI-Erklärungen“ deinen API-Schlüssel ein.</p>';
+  else h = '<p><button type="button" id="ki-make">KI-Erklärung schreiben</button></p>';
+  if (info.key && info.n) h += `<p class="dim ki-cost">KI-Kosten dieser Partie: ${kiCent(info.cost)} (${info.done} von ${info.n} Fehlern erklärt)${info.tried < info.n ? ' <button type="button" class="quiet" id="ki-all">Alle Fehler erklären</button>' : ""}</p>`;
+  box().innerHTML = h;
+  if ($("#ki-rule")) $("#ki-rule").onclick = () => { $("#ruletext").hidden = false; $("#ki-rule").remove(); };
+  if ($("#ki-make")) $("#ki-make").onclick = () => loadKi(g, at, true);
+  if ($("#ki-retry")) $("#ki-retry").onclick = () => loadKi(g, at, true, true);
+  if ($("#ki-all")) $("#ki-all").onclick = async () => {
+    $("#ki-all").disabled = true; $("#ki-all").textContent = "Läuft …";
+    try { await api("ki_all", { id: g.id }); } catch (e) { /* Fehler zeigt der einzelne Zug */ }
+    if (box()) loadKi(g, at);
+  };
 }
 // ---------- Bester Zug in der aktuellen Stellung ----------
 function toggleBest() {

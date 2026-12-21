@@ -341,3 +341,6 @@ body.dropping::after { content: "PGN-Datei hier loslassen zum Importieren"; posi
 .kibox { margin-top: .6em; padding: .5em .7em; border: 1px solid #5a8fd8; border-radius: 6px; background: rgba(90, 143, 216, .08); }
 .kibox .kihead { font-weight: 600; color: #7fb0f0; margin-bottom: .2em; }
 .kibox p { margin: .3em 0; }
+.kirow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.kirow input { flex: 1 1 220px; min-width: 0; padding: 6px 8px; font: inherit; }
+.ki-cost { font-size: .9em; }
