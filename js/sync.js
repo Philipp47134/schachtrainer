@@ -21,6 +21,8 @@ const LOG_KINDS = ["lesson", "convrev", "lessonrun"];
 export const DEFAULT_CONFIG = { url: "https://semaenxhrwepixpetixq.supabase.co", key: "sb_publishable_sCG1yC6VybpvA-OV2RVQpQ_boBJmMR1" };
 // Merker je Konto: alle lokalen Daten wurden einmal komplett hochgeladen
 const FULL_KEY = user => "syncFull|" + user;
+// Merker je Konto: die chess.com-Partien dieses Geraets wurden einmal hochgeladen (seit 21.12., vorher lud jedes Geraet sie selbst)
+const CC_KEY = user => "syncCC|" + user;
 
 // Wert fuer PostgREST-Filter in Anfuehrungszeichen (id kann Doppelpunkte o. ae. enthalten)
 const q = v => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -123,12 +125,18 @@ export class Sync {
       // Es wird nichts geloescht: der Server bekommt nur Zeilen dazu bzw. aktualisiert.
       const user = this.session().user, first = !LS.getItem(FULL_KEY(user));
       let got = 0;
-      if (first) { this.seen = new Set(); try { got += await this.pull(); this.queueAll(this.seen); } finally { this.seen = null; } }
+      const ccFirst = !LS.getItem(CC_KEY(user));
+      if (first || ccFirst) {
+        this.seen = new Set();
+        try { got += await this.pull(); if (first) this.queueAll(this.seen); else await this.store.queue(this.ccKeys(this.seen)); }
+        finally { this.seen = null; }
+      }
       const sent = await this.push();
       got += await this.pull();
       if (first) LS.setItem(FULL_KEY(user), Date.now());
+      if (ccFirst) LS.setItem(CC_KEY(user), Date.now());
       if (this.migrate()) this.soon(500);
-      this.state = "ok";
+      this.state = "ok"; this.lastGot = got;
       this.text = `Abgeglichen ${new Date().toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })}` + (got || sent ? ` (${got} geholt, ${sent} gesendet)` : "");
       LS.setItem("syncLast", Date.now());
       if (this.reload) { this.reload = false; setTimeout(() => location.reload(), 300); }
@@ -149,7 +157,7 @@ export class Sync {
     if (kind === "settings") return this.settingsRow();
     if (kind === "why") return this.store.meta("why|" + id);
     if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
-    if (kind === "botgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, colf, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
+    if (kind === "botgames" || kind === "ccgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, colf, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
     return this.store.get(kind, id) ?? null;
   }
   async push() {
@@ -220,6 +228,7 @@ export class Sync {
     for (const t of ["analysis", "puzzles", "puzzle_log", "conv_log"]) for (const id of st.m[t].keys()) keys.push(t + "|" + id);
     for (const [id, c] of st.m.conv) if (c && (c.tries || c.last)) keys.push("conv|" + id);   // unberuehrte Startstellungen legt jedes Geraet selbst an
     for (const [id, g] of st.m.games) if (g && g.source !== "chess.com") keys.push("botgames|" + id);
+    keys.push(...this.ccKeys(seen));
     for (const k of st.m.meta.keys()) {
       const kind = String(k).split("|")[0];
       if ((LOG_KINDS.includes(kind) || kind === "why") && String(k).includes("|")) keys.push(k);
@@ -228,9 +237,15 @@ export class Sync {
     keys.push("settings|settings-dirty");
     if (!LS.getItem("settingsTs")) LS.setItem("settingsTs", Date.now());
     let n = 0;
-    const once = new Set(["analysis", "puzzle_log", "conv_log", "botgames", ...LOG_KINDS]);
+    const once = new Set(["analysis", "puzzle_log", "conv_log", "botgames", "ccgames", ...LOG_KINDS]);
     for (const k of keys) if (!st.m.outbox.has(k) && !(once.has(k.split("|")[0]) && seen.has(k))) { st.put("outbox", k, 1, { sync: null }); n++; }
     return n;
+  }
+  // chess.com-Partien dieses Geraets, die der Server noch nicht hat
+  ccKeys(seen = new Set()) {
+    const keys = [];
+    for (const [id, g] of this.store.m.games) if (g && g.source === "chess.com" && !seen.has("ccgames|" + id)) keys.push("ccgames|" + id);
+    return keys;
   }
   // Einmalig: alle Analysen, die kompakt passen, neu hochladen (push loescht dabei die alten, vollen Zeilen). true = etwas zu tun
   migrate() {
@@ -254,7 +269,7 @@ export class Sync {
       case "puzzle_log": case "conv_log": if (st.has(kind, id)) return false; await st.put(kind, id, d, opt); return true;
       case "puzzles": { const o = st.get("puzzles", id); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("puzzles", id, d, opt); return true; }
       case "conv": { const o = st.get("conv", id); if (o && (o.last || 0) >= (d.last || 0) && o.tries >= d.tries) return false; await st.put("conv", id, d, opt); return true; }
-      case "botgames": if (st.has("games", id)) return false; await st.put("games", id, d, { sync: null }); return true;
+      case "botgames": case "ccgames": if (st.has("games", id)) return false; await st.put("games", id, d, { sync: null }); return true;
       case "pieces": {
         if ((d.ts || 0) <= +(LS.getItem("piecesTs") || 0)) return false;
         await st.put("meta", "customPieces", d.v || null, { sync: null });

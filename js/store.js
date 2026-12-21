@@ -71,6 +71,19 @@ export class Store {
     catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
     return p;
   }
+  // Schluessel ("art|id") fuer den Abgleich vormerken, in einer Transaktion (viele chess.com-Partien auf einmal)
+  queue(keys) {
+    keys = keys.filter(k => !this.m.outbox.has(k));
+    if (!keys.length) return Promise.resolve(true);
+    for (const k of keys) this.m.outbox.set(k, 1);
+    const tx = this._tx("outbox", "outbox");
+    if (!tx) return Promise.resolve(false);
+    const p = done(tx, "outbox");
+    try { const os = tx.objectStore("outbox"); for (const k of keys) os.put(1, k); }
+    catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
+    this.listeners.forEach(f => f());
+    return p;
+  }
   del(t, k) {
     this.m[t].delete(k);
     const tx = this._tx(t, t);

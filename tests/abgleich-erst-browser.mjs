@@ -87,7 +87,7 @@ await page.waitForFunction(() => SYNC.state === "ok" && !SYNC.busy && !BACKEND.s
 const kinds = {}; for (const r of table.values()) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
 ok(keySeen.startsWith("sb_publishable_"), "Anfragen nutzen den Publishable Key");
 ok(kinds.analysis2 === data.length, `alle ${data.length} Analysen hochgeladen ` + JSON.stringify(kinds));
-ok(table.has("botgames|bot1") && !table.has("botgames|" + games[0].id), "Bot-Partie hoch, chess.com-Partien nicht (lädt jedes Gerät selbst)");
+ok(table.has("botgames|bot1") && !table.has("botgames|" + games[0].id) && games.every(g => table.has("ccgames|" + g.id)), "Bot-Partie hoch, chess.com-Partien als eigene Art (ccgames) hoch");
 ok(["puzzles|p1", "puzzle_log|l1", "why|" + games[0].id, "lesson|dev1"].every(k => table.has(k)) && kinds.settings === 1, "Aufgaben, Protokoll, Gründe, Lektion, Einstellungen hochgeladen");
 ok(table.has("puzzle_log|fremd") && deletes.every(k => k.startsWith("analysis|")), "nichts gelöscht (nur alte, volle Analyse-Zeilen nach kompaktem Upload), fremde Zeile noch da " + deletes.length);
 ok(!kinds.conv, "unberührte Konvertieren-Startstellungen nicht hochgeladen");
