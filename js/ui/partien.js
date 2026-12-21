@@ -164,7 +164,7 @@ function reviewPanel() {
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
     const gr = s => { const r = gameRating(s ? a.acc_white : a.acc_black, a.moves, s); return r == null ? "" : `<small class="grate" title="Geschätzt aus Genauigkeit und groben Fehlern dieser Partie, noch nicht mit chess.com abgeglichen">Game Rating ≈ <b>${r}</b>${a.moves.length < 30 ? " (kurze Partie, unsicher)" : ""}</small>`; };
-    const n = (c, s) => a.moves.filter((m, i) => m.cls === c && i % 2 === s).length;
+    const n = (c, s) => a.moves.filter((m, i) => shownCls(g, i) === c && i % 2 === s).length;
     const cnt = (c, s) => { const k = n(c, s); return k ? `<button type="button" class="cnt" data-cls="${c}" data-side="${s}" title="Zu diesen Zügen springen">${k}</button>` : "0"; };
     rate = `<div class="accs"><div>${esc(who[0])} (Weiß)<strong>${pct(a.acc_white)}</strong>${gr(true)}</div><div>${esc(who[1])} (Schwarz)<strong>${pct(a.acc_black)}</strong>${gr(false)}</div></div>`
       + `<table><tr><th>Züge</th><th>${esc(who[0])}</th><th>${esc(who[1])}</th></tr>${Object.keys(CLS).map(c => `<tr><td>${badge(c)}${CLS[c][1]}</td><td>${cnt(c, 0)}</td><td>${cnt(c, 1)}</td></tr>`).join("")}</table>`
@@ -308,13 +308,17 @@ function bookLine(g) {
 }
 // book: so viele Halbzuege vom Anfang sind Buchzuege (Eroeffnungsliste). Sie zeigen das Buch-Zeichen statt der Zugklasse,
 // ausser die Analyse nennt den Zug einen Fehler. Zugklasse und Genauigkeit bleiben unveraendert.
-const BOOK_ICON = '<svg viewBox="0 0 24 24"><path d="M2 4c3-1 6.500-1 10 1.500C15.500 3 19 3 22 4v16c-3-1-6.500-1-10 1.500C8.500 19 5 19 2 20z"/></svg>';
+// shownCls: Zugklasse wie angezeigt (Zugliste, Brett, Erklaerung, Zaehlung, Graph): Buchzug statt Klasse, ausser Fehler.
+function shownCls(g, i) {
+  const c = g.analysis && g.analysis.moves[i] ? g.analysis.moves[i].cls : null;
+  return i < (g.eroeffnung ? g.eroeffnung.book : 0) && !BAD.includes(c) ? "book" : c;
+}
 function moveList(sans, info, book = 0) {
   let h = '<div class="moves">';
   sans.forEach((s, i) => {
     if (i % 2 === 0) h += `<span>${i / 2 + 1}.</span>`;
     const bk = i < book && !(info && BAD.includes(info[i].cls));
-    h += `<button type="button" data-ply="${i + 1}">${bk ? `<span class="badge book" title="Buchzug">${BOOK_ICON}</span>` : info ? badge(info[i].cls) : ""}${s}</button>`;
+    h += `<button type="button" data-ply="${i + 1}">${bk ? badge("book") : info ? badge(info[i].cls) : ""}${s}</button>`;
   });
   return h + "</div>";
 }
@@ -329,13 +333,13 @@ function graph(pos) {
   const n = pos.length - 1, x = i => i / n * 500, y = p => 100 - winPct(p.cp);
   const pts = pos.map((p, i) => `${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(" ");
   const col = { miss: "#d9584c", mistake: "#cf7426", blunder: "#e04a44", great: "#6ea0d4", brilliant: "#22b8b1" };
-  const dots = review.analysis.moves.map((m, i) => col[m.cls] && (i % 2 === 0) === !!review.me_white
-    ? `<line x1="${x(i + 1)}" x2="${x(i + 1)}" y1="${y(pos[i + 1])}" y2="${y(pos[i + 1])}" stroke="${col[m.cls]}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : "").join("");
+  const dots = review.analysis.moves.map((m, i) => col[shownCls(review, i)] && (i % 2 === 0) === !!review.me_white
+    ? `<line x1="${x(i + 1)}" x2="${x(i + 1)}" y1="${y(pos[i + 1])}" y2="${y(pos[i + 1])}" stroke="${col[shownCls(review, i)]}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : "").join("");
   return `<svg id="graph" viewBox="0 0 500 100" preserveAspectRatio="none" role="img" aria-label="Bewertungsverlauf, oben ist Weiß besser"><polygon points="0,100 ${pts} 500,100" fill="#e6e2d6"/><line x1="0" x2="500" y1="50" y2="50" stroke="#8a969e" vector-effect="non-scaling-stroke"/>${dots}<line id="cursor" y1="0" y2="100" stroke="#e0a94a" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Bewertung: Klick auf eine Zahl der Zugarten-Tabelle springt reihum durch genau diese Zuege (Spalte = Weiss/Schwarz)
 function jumpClass(cls, side, btn) {
-  const m = review.analysis.moves, idx = m.map((x, i) => i).filter(i => i % 2 === side && m[i].cls === cls);
+  const m = review.analysis.moves, idx = m.map((x, i) => i).filter(i => i % 2 === side && shownCls(review, i) === cls);
   if (!idx.length) return;
   const next = idx.find(i => i + 1 > ply) ?? idx[0];
   go(next + 1);
@@ -361,7 +365,8 @@ function go(n) {
   const m = ply && a ? a.moves[ply - 1] : null;
   board.fen = g.fens[ply];
   board.last = ply ? g.moves[ply - 1] : null;
-  board.mark = m ? { sq: m.uci.slice(2, 4), cls: m.cls } : null;
+  const sc = m ? shownCls(g, ply - 1) : null;
+  board.mark = m ? { sq: m.uci.slice(2, 4), cls: sc } : null;
   board.hot = null; board.check = null;
   board.arrow = showBest ? null : m && m.best && m.loss >= .02 ? m.best : null;
   draw();
@@ -373,7 +378,7 @@ function go(n) {
   let h = "";
   if (m) {
     const own = (ply % 2 === 1) === !!g.me_white;
-    h = `<div class="head">${badge(m.cls)}${m.san}: ${CLS[m.cls][1]}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
+    h = `<div class="head">${badge(sc)}${m.san}: ${CLS[sc][1]}${sc === "book" && g.eroeffnung.name ? ` <span class="dim">(${esc(g.eroeffnung.name)})</span>` : ""}${own ? "" : ' <span class="dim">(Gegner)</span>'}</div>`;
     if (m.text) {
       h += `<div id="ruletext"><p><b>${esc(m.tag)}.</b> ${fmtExplain(m.text)}</p>${m.tip && own ? `<p class="tip"><b>Lerntipp:</b> ${esc(m.tip)}</p>` : ""}</div>`;
       // Phase B8: persoenlicher Hinweis, wenn dieser Fehlertyp bei dir oefter vorkommt (ab 3-mal)
@@ -384,9 +389,10 @@ function go(n) {
     const ki = typeof KI_TEXTE === "object" && KI_TEXTE[g.id + ":" + (ply - 1)];
     if (own && BAD.includes(m.cls) && m.best) h += `<div class="kibox" id="kibox" data-test="${ki ? ki.nr : ""}"></div>`;
     else if (ki) h += kiHtml(ki.t, `KI-Erklärung (Test, Fall ${ki.nr})`);
+    else if (sc === "book") h += "<p>Dieser Zug steht im Eröffnungsbuch, er ist bekannte Theorie.</p>";
     else if (m.good) h += `<p>${fmtExplain(m.good)}</p>`;   // Phase B6: Begruendung guter Zuege
-    else if (m.cls === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
-    else if (m.cls === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
+    else if (sc === "brilliant") h += "<p>Ein Opfer, das funktioniert.</p>";
+    else if (sc === "great") h += "<p>Der einzige gute Zug in dieser Stellung.</p>";
     else if (m.best && m.loss >= .02) h += `<p>Noch besser: ${m.line}</p>`;
   } else if (a && !showBest) h = "<p>Geh mit den Pfeiltasten durch die Partie oder spring direkt zu deinem nächsten Fehler. Der gelbe Pfeil zeigt, was besser gewesen wäre. Bei deinen Fehlern spielt „Animation ansehen“ die Widerlegung Zug für Zug ab. „Bester Zug“ zeigt den besten Zug in der aktuellen Stellung.</p>";
   const own = (ply % 2 === 1) === !!g.me_white;
