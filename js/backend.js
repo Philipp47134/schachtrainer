@@ -273,14 +273,30 @@ export class Backend {
   async start_sync() {
     if (this.sync_state === "running") return;
     this.sync_state = "running"; this.sync_text = "Suche neue Partien ...";
-    this.sync().catch(e => {
+    this.sync().catch(async e => {
       console.error(e);
+      // "Failed to fetch" sagt im Browser nichts ueber den Grund. Darum nachpruefen, wo es haengt (ccWhy).
+      let why = e.message;
+      if (e instanceof TypeError) { this.sync_text = "chess.com nicht erreichbar, prüfe den Grund ..."; why = await this.ccWhy(); }
       this.sync_state = "error";
-      // "Failed to fetch": chess.com hat die Anfrage abgewiesen (z. B. 403 "zu viele Abrufe" ohne CORS-Kopf) oder keine Verbindung.
-      // Die gespeicherten Partien (auch die vom Abgleich) bleiben sichtbar, der Abruf wird spaeter automatisch wiederholt.
-      this.sync_text = e instanceof TypeError ? `chess.com gerade nicht erreichbar (${e.message}). Gespeicherte Partien bleiben, neuer Versuch automatisch`
+      this.sync_text = e instanceof TypeError ? `chess.com nicht erreichbar: ${why}. Neue Partien kommen trotzdem über den Abgleich, sobald ein anderes Gerät sie geladen hat`
         : `Fehler beim Laden: ${e.message}`;
     });
+  }
+  // Grund fuer "Failed to fetch" bei chess.com herausfinden:
+  // - kein Netz
+  // - api.chess.com antwortet, aber ohne CORS-Freigabe -> chess.com sperrt (403 "zu viele Abrufe" / 429), wird beim no-cors-Abruf sichtbar
+  // - api.chess.com gar nicht erreichbar, www.chess.com schon -> etwas im Browser/Netz blockiert gezielt die API (Werbe-/Tracking-Blocker)
+  // - beides nicht erreichbar -> Firewall, Jugendschutz-Filter oder Netzproblem
+  async ccWhy() {
+    if (!navigator.onLine) return "keine Internetverbindung";
+    const reach = async url => { try { await fetch(url, { mode: "no-cors", cache: "no-store" }); return true; } catch { return false; } };
+    const user = userName().toLowerCase();
+    if (await reach(`https://api.chess.com/pub/player/${encodeURIComponent(user)}/games/archives?t=${Date.now()}`))
+      return "chess.com sperrt diesen Browser gerade (zu viele Abrufe, meist nach ein paar Stunden vorbei)";
+    if (await reach("https://www.chess.com/favicon.ico?t=" + Date.now()))
+      return "die Seite chess.com geht, nur die Schnittstelle api.chess.com wird blockiert, meist von einer Browser-Erweiterung (Werbe- oder Tracking-Blocker). Für diese Seite ausschalten";
+    return "chess.com ist von diesem Gerät aus gar nicht erreichbar (Firewall, Netzwerk-Filter oder Browser-Erweiterung)";
   }
   // chess.com-Abruf mit Wiederholung: Netzfehler einmal nach 3 s, 429/5xx bis zu zweimal mit Pause
   async ccFetch(url) {

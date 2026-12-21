@@ -95,7 +95,7 @@ const pc = await device();
 await pc.waitForFunction(() => BACKEND.gamesAll().filter(g => g.source === "chess.com").length === 6, null, { timeout: 30000 });
 ok(true, "PC: alle 6 Partien aus Supabase, obwohl chess.com nicht erreichbar ist");
 await pc.waitForFunction(() => BACKEND.sync_state === "error", null, { timeout: 30000 });
-ok(await pc.evaluate(() => /nicht erreichbar.*Gespeicherte Partien bleiben/.test(BACKEND.sync_text)), "verständliche Meldung: " + await pc.evaluate(() => BACKEND.sync_text));
+ok(await pc.evaluate(() => /nicht erreichbar: .*kommen trotzdem über den Abgleich/.test(BACKEND.sync_text)), "verständliche Meldung: " + await pc.evaluate(() => BACKEND.sync_text));
 await pc.evaluate(() => setView("games"));
 await pc.waitForTimeout(1500);
 const head = await pc.evaluate(() => document.querySelector(".listhead h2")?.textContent || "");
@@ -121,6 +121,27 @@ ok(await pc.evaluate(() => ![...BACKEND.store.m.outbox.keys()].some(k => k.start
   await old.goto(`http://localhost:${server.address().port}/index.html`);
   await old.waitForFunction(() => window.BACKEND && BACKEND.gamesAll().filter(g => g.source === "chess.com").length === 6, null, { timeout: 30000 }).catch(() => {});
   ok((await ccIds(old)).length === 6, "PC mit altem Merker: holt einmal alles neu, alle 6 Partien da " + (await ccIds(old)).length);
+}
+
+// Grund für "Failed to fetch" (ccWhy): Sperre von chess.com / Blocker nur für die API / gar nichts erreichbar
+{
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  let mode = "";
+  await ctx.route("https://api.chess.com/**", r => {
+    const nc = r.request().url().includes("?t=");   // nur ccWhy haengt ?t= an (no-cors-Abruf)
+    if (mode === "sperre" && nc) return r.fulfill({ status: 403, contentType: "text/plain", body: "Blocked: Archive crawl was too heavy" });   // ohne CORS-Kopf
+    return r.abort();
+  });
+  await ctx.route("https://www.chess.com/**", r => mode === "api" ? r.fulfill({ status: 200, body: "" }) : r.abort());
+  const p = await ctx.newPage();
+  await p.goto(`http://localhost:${server.address().port}/index.html`);
+  await p.waitForFunction(() => window.BACKEND, null, { timeout: 60000 });
+  for (const [m, re] of [["sperre", /sperrt diesen Browser/], ["api", /Browser-Erweiterung \(Werbe/], ["alles", /gar nicht erreichbar/]]) {
+    mode = m;
+    const t = await p.evaluate(() => BACKEND.ccWhy());
+    ok(re.test(t), `Grund bei „${m}“: ${t}`);
+  }
+  await ctx.close();
 }
 ok(!errors.length, "keine Fehler im Browser " + errors.join(" | "));
 await browser.close(); server.close();
