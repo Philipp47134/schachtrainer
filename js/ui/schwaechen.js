@@ -18,7 +18,7 @@ function weakPanel() {
   const c = collapseData;
   if (c && c.winning) h += `<div class="weak"><h3>Gewinnstellung verspielt</h3><p>In ${c.winning} Partien standest du klar auf Gewinn. ${c.thrown} davon hast du nicht gewonnen (${Math.round(c.thrown / c.winning * 100)} %). Deine Gegner: ${c.opp_winning ? Math.round(c.opp_thrown / c.opp_winning * 100) : 0} %.</p>
     <div class="actions" style="margin:8px 0 0"><button type="button" id="col-open">Details</button><button type="button" data-train="collapse"${c.turns ? "" : " disabled"}>Wendepunkte üben</button></div></div>`;
-  if (whyStats && whyStats.n) h += `<div class="weak"><h3>Deine eigenen Gründe bei Niederlagen</h3><p class="dim">Was du nach verlorenen Partien beim Wendepunkt angeklickt hast (${whyStats.n} Partien).</p><table>${whyStats.list.filter(x => x.count).sort((a, b) => b.count - a.count).map(x => `<tr><td>${x.name}</td><td>${x.count}</td></tr>`).join("")}</table>${whyStats.details && whyStats.details.length ? `<p class="dim">Genauer übersehen:</p><table>${whyStats.details.sort((a, b) => b.count - a.count).map(x => `<tr><td>${esc(x.name)}</td><td>${x.count}</td></tr>`).join("")}</table>` : ""}</div>`;
+  if (whyStats && whyStats.n) h += `<div class="weak"><h3>Deine eigenen Gründe für Fehler</h3><p class="dim">Was du bei „Warum verloren?“ und „Warum Patzer?“ angeklickt hast (${whyStats.n} Partien).</p><table>${whyStats.list.filter(x => x.count).sort((a, b) => b.count - a.count).map(x => `<tr><td>${x.name}</td><td>${x.count}</td></tr>`).join("")}</table>${whyStats.details && whyStats.details.length ? `<p class="dim">Genauer übersehen:</p><table>${whyStats.details.sort((a, b) => b.count - a.count).map(x => `<tr><td>${esc(x.name)}</td><td>${x.count}</td></tr>`).join("")}</table>` : ""}</div>`;
   h += `<div class="weak"><h3>Taktiken</h3><p>Wie oft du Matts, freie Figuren, Opfer, Gabeln, Fesselungen, gefangene Figuren und Abzüge findest und zulässt, im Vergleich zu deinen Gegnern.</p><div class="actions" style="margin:8px 0 0"><button type="button" id="tac-open">Details</button></div></div>`;
   h += moreBox(p.open);
   let ctx = false;
@@ -93,7 +93,7 @@ function kontoDetail(t) {
   src.push(`<tr><td>${s.puzzles.conv ? "Konvertieren-Übungen" : "Aufgaben"}</td><td>${s.puzzles.recent ? `${s.puzzles.ok} von ${s.puzzles.recent} ${s.puzzles.conv ? "gewonnen" : "richtig"}${pzMore(s.puzzles)}` : "noch keine"}</td><td>${s.puzzles.score ?? "–"}</td></tr>`);
   if (!s.puzzles.conv) src.push(`<tr><td>Bot-Tests</td><td>${s.tests.n ? `${s.tests.pass} von ${s.tests.n} gesehen` : "noch keine"}</td><td>${s.tests.score ?? "–"}</td></tr>`);
   src.push(`<tr><td>Lektionen</td><td colspan="2">${s.lessons.length ? s.lessons.map(l => esc(l.title) + lesMore(l)).join(", ") : "keine erledigt"}</td></tr>`);
-  if (s.reasons) src.push(`<tr><td>Eigene Gründe</td><td colspan="2">${s.reasons} Niederlagen mit diesem Fehler begründet</td></tr>`);
+  if (s.reasons) src.push(`<tr><td>Eigene Gründe</td><td colspan="2">${s.reasons} Partien mit diesem Fehler begründet</td></tr>`);
   if (s.convErrors) src.push(`<tr><td>Fehler beim Verwerten</td><td colspan="2">${s.convErrors} aus Übungen gespeichert</td></tr>`);
   const kind = t.recurring ? `<p class="bad-text">Wiederkehrende Schwäche: kam in ${g.hits} der letzten ${g.window} Partien vor.</p>`
     : t.once ? `<p>Einmaliger Fehler: nur in 1 der letzten ${g.window} Partien. Kein Grund zur Sorge, solange es so bleibt.</p>`

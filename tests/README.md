@@ -16,7 +16,7 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Mehr Partien analysieren:** `node tests/mehr-browser.mjs [--shots Ordner]` prüft den Knopf: ohne Klick läuft nichts, Häppchen zu 10, Anhalten, wartet bei verdeckter App, Akku-Warnung, Kasten auf allen Seiten.
 
-**Partieanalyse-Knöpfe:** `node tests/knoepfe-browser.mjs [--shots Ordner]` prüft „Warum verloren?“ / „Bewertung“ / „Mehr“ (nur ein Bereich offen, PC und Handy).
+**Partieanalyse-Knöpfe:** `node tests/knoepfe-browser.mjs [--shots Ordner]` prüft „Warum verloren?“ / „Bewertung“ / „Mehr“ (nur ein Bereich offen, PC und Handy). Bei Sieg und Remis mit eigenem Patzer oder Fehler heißt der Bereich „Warum Patzer?“ bzw. „Warum Fehler?“ (geprüft in `grund-browser.mjs` und `bereiche-unit.mjs`).
 
 **Import/Export (Phase G3):** `node tests/pgn-unit.mjs` prüft `js/pgn.js` (PGN mit Kommentaren/Varianten, Fehlerfälle, Lichess-Zeilen, Export und Rundreise). Browser: `node tests/import-browser.mjs [--shots Ordner]` (PGN einfügen, Datei, doppelte Partien, Lichess mit nachgestellter Antwort, Analyse, PGN speichern, Abgleich; Lichess nur auf Klick).
 

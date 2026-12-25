@@ -12,7 +12,7 @@ import * as conv from "./conv.js";
 import * as bots from "./bots.js";
 import * as trainer from "./trainer.js";
 import { Store } from "./store.js";
-import { whyLost, REASONS, cleanDetail, detailName } from "./whylost.js";
+import { whyGame, REASONS, cleanDetail, detailName } from "./whylost.js";
 import * as konto from "./konto.js";
 import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
@@ -1207,8 +1207,8 @@ export class Backend {
     for (const u of g.moves) { g.sans.push(analysis.san_de(b, u)); b.push_uci(u); g.fens.push(b.board_fen()); }
     if (!g.analysis) this.enqueue(gid, true);
     else if (g.analysis.dv !== analysis.DEEP_VERSION) this.enqueue("deep:" + gid, true);
-    else if (g.analysis.zv !== analysis.ZUSATZ_VERSION) { this.enqueue("zusatz:" + gid, true); try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); } }
-    else try { g.why = whyLost(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren", gid, e); }
+    else if (g.analysis.zv !== analysis.ZUSATZ_VERSION) { this.enqueue("zusatz:" + gid, true); try { g.why = whyGame(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren/Patzer", gid, e); } }
+    else try { g.why = whyGame(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren/Patzer", gid, e); }
     const r = this.store.meta("why|" + gid);
     g.why_reason = r ? r.r : null;
     g.why_detail = r && r.r === "seen" ? cleanDetail(r.d) : null;

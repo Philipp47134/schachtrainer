@@ -1,4 +1,5 @@
 // "Warum verloren?" – kurze Stichpunkte nach einer Niederlage, nur aus Regeln (kein Sprachmodell).
+// Bei Sieg und Remis "Warum Patzer?" / "Warum Fehler?" zum groessten eigenen Fehler (whyError).
 // Baut auf der Analyse (Fehlerliste, Erklaerungen aus explain.js), dem Schwaechenprofil (weakness.game_themes)
 // und den Uhrzeiten aus dem PGN auf.
 import { Board, sqIdx } from "./pc.js";
@@ -29,6 +30,9 @@ const PHASE = { open: "in der " + PHASE_NAME.open, mid: "im " + PHASE_NAME.mid, 
 const pct = x => Math.round(x * 100) + " %";
 const moveNo = ply => `${Math.ceil(ply / 2)}.${ply % 2 ? "" : ".."}`;
 const times = (n, one, many) => n === 1 ? `1 ${one}` : `${n} ${many}`;
+
+// Stichpunkte zur Partie: Niederlage -> whyLost, Sieg/Remis mit Patzer oder Fehler -> whyError, sonst null
+export const whyGame = (g, a, th) => lost(g) ? whyLost(g, a, th) : whyError(g, a);
 
 export function lost(g) { return g.result !== "1/2-1/2" && (g.result === "1-0") !== !!g.me_white; }
 
@@ -100,7 +104,23 @@ export function whyLost(g, a, th) {
     const acc = me ? a.acc_white : a.acc_black, opp = me ? a.acc_black : a.acc_white;
     pts.push(`Kein grober Fehler von dir. Der Gegner hat genauer gespielt${acc != null && opp != null ? ` (${String(opp).replace(".", ",")} % gegen deine ${String(acc).replace(".", ",")} %)` : ""} und dich mit kleinen Vorteilen überspielt.`);
   }
-  return { v: WHY_VERSION, points: pts.slice(0, 5), tip, turn: tp ? { ply: tp.ply, san: tp.san, cap: replyCapture(g, a, tp) } : null };
+  return { v: WHY_VERSION, title: "Warum verloren?", go: "Zum Wendepunkt", points: pts.slice(0, 5), tip, turn: tp ? { ply: tp.ply, san: tp.san, cap: replyCapture(g, a, tp) } : null };
+}
+
+// Sieg oder Remis: der groesste eigene Patzer, ohne Patzer der groesste Fehler ("Verpasst" zaehlt hier nicht).
+// Anders als beim Wendepunkt zaehlt die ganze Partie, auch vor einer Gewinnstellung.
+export function whyError(g, a) {
+  if (!a || !a.pos || !a.moves || lost(g)) return null;
+  const me = !!g.me_white, sign = me ? 1 : -1;
+  const mine = a.moves.map((m, i) => ({ ...m, ply: i + 1 })).filter(m => (m.ply % 2 === 1) === me);
+  const of = cls => mine.filter(m => m.cls === cls).sort((x, y) => y.loss - x.loss || x.ply - y.ply);
+  const blunders = of("blunder"), mistakes = of("mistake"), top = blunders[0] || mistakes[0];
+  if (!top) return null;
+  const word = blunders.length ? "Patzer" : "Fehler", chance = i => pct(win(a.pos[i].cp * sign));
+  const why = top.text || top.tag || "Die Stellung wurde deutlich schlechter.";
+  const pts = [`<b>Größter ${word} ${moveNo(top.ply)} ${top.san}</b>: Gewinnchance ${chance(top.ply - 1)} → ${chance(top.ply)}. ${why}${top.best_san && !/Besser war/.test(why) ? ` Besser war <b>${top.best_san}</b>.` : ""}`];
+  if (blunders.length + mistakes.length > 1) pts.push(`${[blunders.length && times(blunders.length, "grober Patzer", "grobe Patzer"), mistakes.length && times(mistakes.length, "Fehler", "Fehler")].filter(Boolean).join(" und ")} in der Partie.`);
+  return { v: WHY_VERSION, title: `Warum ${word}?`, go: `Zum ${word}`, points: pts, tip: top.tip || null, turn: { ply: top.ply, san: top.san, cap: replyCapture(g, a, top) } };
 }
 
 // Erster Zug der Widerlegung nach dem Wendepunkt, wenn er etwas schlaegt: { san, by, of } (Vorschlag "Laeufer schlaegt Turm")
