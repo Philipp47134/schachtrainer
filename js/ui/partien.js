@@ -144,16 +144,17 @@ async function openGame(id, at = 0) {
   poll();
 }
 // Partieanalyse oben in drei Knoepfe aufgeteilt (immer nur ein Bereich offen):
-// "Partie" (Graph, Eroeffnungsbuch, PGN) | "Bewertung" (Genauigkeit, Game Rating, Zugarten) | "Warum verloren?".
+// "Partie" (Graph, Eroeffnungsbuch, PGN) | "Bewertung" (Genauigkeit, Game Rating, Zugarten) | "Warum verloren?"
+// (Niederlage) bzw. "Warum Patzer?"/"Warum Fehler?" (Sieg oder Remis mit eigenem Patzer/Fehler).
 // Zugliste, Erklaerung und Fehler-Spruenge bleiben immer sichtbar.
 let reviewTab = null; // { id, tab }: nur nach Klick gemerkt, sonst Standard (bei Niederlage "Warum verloren?")
 function reviewPanel() {
   const g = review, a = g.analysis;
   const word = { win: "Gewonnen", loss: "Verloren", draw: "Remis" }[outcomeOf(g)];
   const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
-  const tabs = [["more", "Partie"], ["rate", "Bewertung"], g.why ? ["why", "Warum verloren?"] : null].filter(Boolean);
+  const tabs = [["more", "Partie"], ["rate", "Bewertung"], g.why ? ["why", g.why.title] : null].filter(Boolean);
   let tab = reviewTab && reviewTab.id === g.id ? reviewTab.tab : null;
-  if (!tabs.some(t => t[0] === tab)) tab = g.why ? "why" : "rate"; // Standard: bei Niederlage "Warum verloren?", sonst "Bewertung"
+  if (!tabs.some(t => t[0] === tab)) tab = g.why && outcomeOf(g) === "loss" ? "why" : "rate"; // Standard: bei Niederlage "Warum verloren?", sonst "Bewertung"
   const sec = (k, body) => `<div class="rtab" data-rsec="${k}"${k === tab ? "" : " hidden"}>${body}</div>`;
   let h = `<div class="rhead"><button type="button" class="quiet" id="back">← Alle Partien</button>
     <div class="seg rtabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${n}</button>`).join("")}</div></div>
@@ -226,10 +227,10 @@ function whyQuick(g) {
 function whyBox(g, jump) {
   const w = g && g.why;
   if (!w) return "";
-  return `<div class="why" id="why"><h3>Warum verloren?</h3><ul>${w.points.map(p => `<li>${p}</li>`).join("")}</ul>${w.tip ? `<p class="dim">Tipp: ${esc(w.tip)}</p>` : ""}
+  return `<div class="why" id="why"><h3>${esc(w.title)}</h3><ul>${w.points.map(p => `<li>${p}</li>`).join("")}</ul>${w.tip ? `<p class="dim">Tipp: ${esc(w.tip)}</p>` : ""}
     ${w.turn ? `<div class="whyr"><span class="dim">Dein Grund für ${esc(w.turn.san)} (freiwillig):</span>${whyQuick(g)}${WHY_REASONS.map(([k, n]) => `<button type="button" class="chip" data-why="${k}" aria-pressed="${g.why_reason === k}">${n}${k === "seen" ? " …" : ""}</button>`).join("")}</div>
     <div id="why-detail">${whyDetail(g)}</div>
-    ${jump ? `<div class="actions" style="margin:8px 0 0"><button type="button" id="why-go">Zum Wendepunkt</button></div>` : ""}` : ""}</div>`;
+    ${jump ? `<div class="actions" style="margin:8px 0 0"><button type="button" id="why-go">${esc(w.go)}</button></div>` : ""}` : ""}</div>`;
 }
 function bindWhy(g, jump) {
   const save = async () => { try { await api("why_reason", { id: g.id, r: g.why_reason, d: g.why_reason === "seen" ? g.why_detail : null }); } catch { /* bleibt lokal sichtbar */ } };

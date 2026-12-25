@@ -8,7 +8,7 @@ import { classify, currentCls, win, fork_targets as anaFork, INACCURACY, MISTAKE
 import { motive } from "../js/explain.js";
 import * as weakness from "../js/weakness.js";
 import * as tactics from "../js/tactics.js";
-import { whyLost, detailName, cleanDetail } from "../js/whylost.js";
+import { whyLost, whyGame, detailName, cleanDetail } from "../js/whylost.js";
 import * as collapse from "../js/collapse.js";
 import { review } from "../js/conv.js";
 import { threats, judge } from "../js/trainer.js";
@@ -117,6 +117,18 @@ t("Profil: keine Zeitnot bei Halbzug 5", !th2.errors.find(e => e.ply === 5).them
 const why2 = whyLost({ ...A.g, pgn: PGN2 }, A.a, th2);
 t("Warum verloren: auf Zeit verloren erkannt", why2.points.includes("Du hast auf Zeit verloren."));
 t("Warum verloren: nur bei Niederlage", whyLost({ ...A.g, result: "1-0" }, A.a, th) === null);
+eq("Niederlage: Titel", whyGame(A.g, A.a, th).title, "Warum verloren?");
+for (const [result, name] of [["1-0", "Sieg"], ["1/2-1/2", "Remis"]]) {
+  const w = whyGame({ ...A.g, result }, A.a, th);
+  eq(`Warum Patzer (${name}): Titel und größter Patzer`, [w.title, w.turn.ply], ["Warum Patzer?", 5]);
+}
+{
+  const only = (...cls) => ({ ...A.a, moves: A.a.moves.map(m => ({ ...m, cls: cls.includes(m.cls) ? m.cls : "good" })) }), W = { ...A.g, result: "1-0" };
+  const f = whyGame(W, only("mistake"), th);
+  eq("Sieg nur mit Fehler: Warum Fehler?", [f.title, f.turn.ply], ["Warum Fehler?", 1]);
+  t("Sieg ohne Patzer und Fehler: kein Bereich", whyGame(W, only("inaccuracy"), th) === null);
+  t("Patzer des Gegners zählt nicht", whyGame({ ...W, me_white: false, result: "0-1" }, only("blunder"), th) === null);
+}
 // Schwarz-Sicht derselben Partie: Schwarz hat nicht verloren
 t("Verspielte Gewinne: Gegner-Gewinnstellung", collapse.one_game({ ...A.g, me_white: false, analysis: A.a }).opp_peak >= 0.75);
 

@@ -6,7 +6,7 @@
 //   aufgaben:  [{ ts, ok, themes: [...] }]               Aufgaben-Versuche
 //   tests:     [{ ts, theme, verdict: "pass"|"fail" }]  Bot-Tests (Trainer)
 //   lektionen: [{ id, title, ts|null, themes: [...] }]   erledigte Lektionen
-//   gruende:   [{ gid, r, d }]                             eigene Gruende nach Niederlagen (why|gid)
+//   gruende:   [{ gid, r, d }]                             eigene Gruende zum Wendepunkt bzw. groessten Fehler (why|gid)
 //   konv:      { partien: [{ t, gid, thrown }], log: [{ ts, result }], fehler: [{ ts, tags: [...] }] }
 //   themen:    { id: [Name, Standard-Tipp] }               weakness.THEMES (+ "conv")
 //   gruendeNamen: { r: Name }
@@ -111,7 +111,7 @@ function tips(id, hits, games, puzzles, reasons, gruendeNamen, blocksOut, detail
     const c = {};
     for (const r of reasons) c[r] = (c[r] || 0) + 1;
     const [r, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
-    if (n >= 2) out.push({ text: `In Niederlagen mit diesem Fehler hast du ${n}-mal „${gruendeNamen[r] || r}“ als Grund angeklickt.` });
+    if (n >= 2) out.push({ text: `In Partien mit diesem Fehler hast du ${n}-mal „${gruendeNamen[r] || r}“ als Grund angeklickt.` });
     const cd = {};
     for (const d of details) if (d) cd[d] = (cd[d] || 0) + 1;
     const td = Object.entries(cd).sort((a, b) => b[1] - a[1])[0];
