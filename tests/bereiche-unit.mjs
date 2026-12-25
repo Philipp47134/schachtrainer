@@ -4,7 +4,7 @@
 import { Board, Move, KING, ROOK, QUEEN, KNIGHT } from "../js/pc.js";
 import * as R from "../js/regeln.js";
 import * as M from "../js/motive.js";
-import { classify, win, fork_targets as anaFork, INACCURACY, MISTAKE, BLUNDER } from "../js/analysis.js";
+import { classify, currentCls, win, fork_targets as anaFork, INACCURACY, MISTAKE, BLUNDER } from "../js/analysis.js";
 import { motive } from "../js/explain.js";
 import * as weakness from "../js/weakness.js";
 import * as tactics from "../js/tactics.js";
@@ -130,6 +130,20 @@ t("Verspielte Gewinne: Gegner-Gewinnstellung", collapse.one_game({ ...A.g, me_wh
   eq("classify: bester Zug ohne Verlust", classify(b, m, P(0.6, ["e2e4"]), P(0.5), 0.1, 0, null), "best");
   const b2 = new Board(); b2.push_uci("e2e4");
   eq("classify: verpasst nach gegnerischem Fehler", classify(b2, Move.from_uci("a7a6"), P(0.3), P(0.15), 0.15, 0.2, P(0.6)), "miss");
+  // Opfer beim Zurückschlagen (25.12.): 8.Sxb5 gegen Bartolomeo1979, chess.com zeigt !!
+  const nach = zuege => { const x = new Board(); for (const u of zuege.split(" ")) x.push_uci(u); return x; };
+  const re = (x, u, cls = "best") => {
+    const p = P(0.55, [u]), q = P(0.55, []), mv = Move.from_uci(u);
+    return [classify(x, mv, p, q, 0, 0, null), currentCls(x, mv, p, q, cls)];
+  };
+  const vor = "d2d4 d7d5 c2c4 d5c4 e2e4 e7e6 b1c3 a7a6 g1f3 b7b5 a2a4 c7c6 a4b5 c6b5";
+  eq("Zurückschlagen mit Opfer: Sxb5 ist !!", re(nach(vor), "c3b5"), ["brilliant", "brilliant"]);
+  eq("alte Analyse: andere Klassen bleiben", re(nach(vor), "c3b5", "excellent")[1], "excellent");
+  eq("normales Zurückschlagen ist kein !!", re(nach("e2e4 d7d5 e4d5 g8f6 b1c3 f6d5"), "c3d5"), ["best", "best"]);
+  // Schwarzer Springer e4 hing schon (Bauer f3): Sxc3 nimmt nur etwas mit
+  const hing = new Board("r1b1kb1r/pp1p1ppp/8/n7/1q1Pn3/2n2P2/PP1PB1PP/RNB1K1NR w KQkq - 0 12"); hing.push_uci("d2c3");
+  t("hängende Figur: Sxc3 kann mit Verlust geschlagen werden", M.is_sac(hing, Move.from_uci("e4c3")));
+  eq("hängende Figur schlägt zurück: kein !!", re(hing, "e4c3"), ["best", "best"]);
 }
 
 // ---------- 6. Gemeinsame Motive: dieselbe Antwort in allen Bereichen ----------

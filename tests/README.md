@@ -1,5 +1,7 @@
 # Tests
 
+**Opfer beim Zurückschlagen (25.12.):** `node tests/opfer-browser.mjs [--shots Ordner]` rechnet die Partie mit 8.Sxb5 mit der echten Engine (muss !! sein) und prüft, dass alte Analysen nachgezogen werden.
+
 **Supabase-Abgleich (20.12.):** `node tests/abgleich-erst-browser.mjs` prüft fest eingebaute URL/Publishable Key, Hinweis „Nicht angemeldet“, Komplett-Upload aller lokalen Daten beim ersten Login (nichts wird gelöscht), automatischen Upload, Cloud-Anzeige oben und die Meldung bei 403.
 
 Technische Grundlage (Phase A): `node tests/phase-a.mjs`, Ergebnis `ergebnis-phase-a.md`.
