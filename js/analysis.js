@@ -196,6 +196,18 @@ export async function zusatzRow(engine, b, m, p, q, cls, deep) {
   return needsZusatz(r) ? zusatz(engine, b, m, p) : null;
 }
 
+// Opfer beim Zurückschlagen (25.12., Sxb5 gegen Bartolomeo1979, bei chess.com !!): Die zurückschlagende Figur kann selbst mit
+// klarem Verlust geschlagen werden. Hing sie schon vorher, ist es kein Opfer, sondern sie nimmt nur noch etwas mit.
+function recaptureSac(b, m) {
+  return is_sac(b, m) && see(b.grid(), m.from_square, !b.turn) < 2;
+}
+// Klassen alter Analysen nachziehen: "best" beim Zurückschlagen kann jetzt "brilliant" sein. Alle anderen Klassen bleiben.
+export function currentCls(b, m, p, q, cls) {
+  const prev = cls === "best" ? b.peek() : null;
+  if (!prev || m.to_square !== prev.to_square || !b.is_capture(m)) return cls;
+  return classify(b, m, p, q, 0, 0) === "brilliant" ? "brilliant" : cls;
+}
+
 export function classify(b, m, p, q, loss, prevLoss, pp = null) {
   const me = b.turn, s = me ? 1 : -1, isBest = p.pv[0] === m.uci();
   const before = win(p.cp * s), after = win(q.cp * s);
@@ -207,13 +219,13 @@ export function classify(b, m, p, q, loss, prevLoss, pp = null) {
   }
   if (loss >= INACCURACY) return "inaccuracy";
   if (!isBest) return loss < 0.02 ? "excellent" : "good";
-  // bester Zug: !! oder ! ? Nie beim Zurueckschlagen oder Abtausch.
+  // bester Zug: !! oder ! ? Nie beim Abtausch; beim Zurueckschlagen nur !!, wenn die Figur dabei geopfert wird.
   const prev = b.peek();
   const recapture = prev && b.is_capture(m) && m.to_square === prev.to_square;
   const trade = b.is_capture(m) && gain(b, m) >= 0 && captured_value(b, m) >= VAL[b.piece_type_at(m.from_square)];
-  if (!recapture && !trade && before < 0.9 && after >= 0.5) {
-    if (is_sac(b, m) && (q.mate === null || q.mate * s > 0)) return "brilliant";
-    if (p.second !== null && before - win(p.second * s) >= 0.15 && after - before > -0.01 && b.legal_moves().length > 1) return "great";
+  if (!trade && before < 0.9 && after >= 0.5) {
+    if ((recapture ? recaptureSac(b, m) : is_sac(b, m)) && (q.mate === null || q.mate * s > 0)) return "brilliant";
+    if (!recapture && p.second !== null && before - win(p.second * s) >= 0.15 && after - before > -0.01 && b.legal_moves().length > 1) return "great";
   }
   return "best";
 }

@@ -75,6 +75,7 @@ function parseGame(g, user) {
 // Beste Zuege ohne ! nur bei eigenen Zuegen (Rechenzeit; beim Gegner zeigt die Seite die Klasse)
 function setGood(r, b, u, p, q, own) {
   let t = "";
+  r.cls = analysis.currentCls(b, Move.from_uci(u), p, q, r.cls);   // alte Analysen: Klasse nach heutiger Regel
   if (r.cls === "best" && !own) { delete r.good; return; }
   try { t = goodText(b, u, p, q, r.cls); } catch (e) { console.error("Begründung", e); }
   if (t) r.good = t; else delete r.good;
@@ -566,7 +567,7 @@ export class Backend {
       for (let i = 0; i < g.moves.length; i++) {
         const r = a.moves[i], m = Move.from_uci(g.moves[i]);
         if (r && a.pos[i] && a.pos[i + 1]) {
-          const x = { ...r }; setGood(x, b, g.moves[i], a.pos[i], a.pos[i + 1], (i % 2 === 0) === !!g.me_white); goods.push([r, x.good]);
+          const x = { ...r }; setGood(x, b, g.moves[i], a.pos[i], a.pos[i + 1], (i % 2 === 0) === !!g.me_white); goods.push([r, x]);
           if (x.good && goods.length % 4 === 0) await new Promise(res => setTimeout(res, 10));
         }
         if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1]) {
@@ -579,7 +580,7 @@ export class Backend {
       }
       if (!ok) continue;
       for (const [r, [tag, text, tip]] of out) Object.assign(r, { tag, text, tip });
-      for (const [r, good] of goods) { if (good) r.good = good; else delete r.good; }
+      for (const [r, { cls, good }] of goods) { r.cls = cls; if (good) r.good = good; else delete r.good; }
       a.xv = key(g);
       this._per.delete(g.id);
       await this.store.put("analysis", g.id, a, { sync: null });
