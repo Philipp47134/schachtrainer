@@ -76,7 +76,7 @@ function subnav() {
 function blankBoard() { board.fen = START; board.flip = false; names(); evalBar(null); draw(); }
 function setView(v) {
   if (typeof stopAnim === "function") { animPending = null; stopAnim(false); }
-  view = v; idea = null;
+  view = v; idea = null; look = null;
   const tab = TAB_OF[v] || v;
   for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
   if (v === "learn" || v === "train") localStorage.setItem("lastPractice", lastPractice = v);
@@ -96,7 +96,7 @@ function setView(v) {
   if (v === "goal") { blankBoard(); loadGoal(); }
   if (v === "learn") { blankBoard(); lessonsPanel(); }
   if (v === "set") { blankBoard(); settingsPanel(); }
-  $("#controls").classList.toggle("play", v !== "review" && v !== "play");
+  $("#controls").classList.toggle("play", !["review", "play", "train", "learn"].includes(v));
   $("#controls").style.visibility = v === "learn" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 

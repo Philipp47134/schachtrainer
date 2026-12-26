@@ -1,5 +1,7 @@
 # Tests
 
+**Zurückblättern (26.12.):** `node tests/blaettern-browser.mjs [--shots Ordner]` prüft Pfeiltasten und Knöpfe bei Aufgabe, Konvertieren, Lektion, laufender Bot-Partie und Partieanalyse (`js/ui/blaettern.js`).
+
 **Opfer beim Zurückschlagen (25.12.):** `node tests/opfer-browser.mjs [--shots Ordner]` rechnet die Partie mit 8.Sxb5 mit der echten Engine (muss !! sein) und prüft, dass alte Analysen nachgezogen werden.
 
 **Supabase-Abgleich (20.12.):** `node tests/abgleich-erst-browser.mjs` prüft fest eingebaute URL/Publishable Key, Hinweis „Nicht angemeldet“, Komplett-Upload aller lokalen Daten beim ersten Login (nichts wird gelöscht), automatischen Upload, Cloud-Anzeige oben und die Meldung bei 403.

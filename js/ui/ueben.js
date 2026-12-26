@@ -25,6 +25,7 @@ async function openPuzzle(query) {
   trainPanel();
 }
 function trainPanel(msg = "") {
+  look = null;
   const z = puzzle, done = z.state === "done", ask = z.state === "ask";
   const own = done && z.after, miss = z.state === "wrong" && z.miss;  // geloest bzw. falsch: Stellung danach zeigen
   Object.assign(board, { fen: own ? z.after.fen : miss ? z.miss.fen : z.pos.fen, last: own ? z.mine : miss ? z.miss.reply : z.moves.at(-1) || null,
@@ -47,7 +48,8 @@ const lessonsDone = () => { try { return JSON.parse(localStorage.getItem("lesson
 // Deine größten Lücken (gleiche Regel wie beim Elo-Ziel, berechnet in backend.profile mit regeln.gaps)
 function weakTop() { return profile && profile.weak ? profile.weak : []; }
 async function lessonsPanel() {
-  lesson = null;
+  lesson = null; look = null;
+  $("#controls").style.visibility = "hidden";
   $("main").classList.add("noboard");
   if (!profile) api("profile").then(p => { profile = p; if (view === "learn" && !lesson) lessonsPanel(); }).catch(() => {});
   const done = lessonsDone(), top = weakTop(), all = window.LESSONS || [];
@@ -109,18 +111,25 @@ function lessonStep(i) {
   z.i = i; z.state = "ask"; z.wrong = 0; z.hinted = false; z.msg = ""; z.last = null;
   if (s.fen) z.fen = s.fen;
   z.pos = window.lessonPos(z.fen);
+  // Stellungen zum Zurückblättern: eigene Eröffnung ab dem ersten Zug, sonst ab der Stellung der Übung
+  if (s.moves) { z.hist = lookItems(s.moves); z.fromStart = true; }
+  else if (s.fen || !z.hist) { z.hist = [lessonItem(z.pos, null)]; z.fromStart = false; }
   z.color = z.pos.turn;
   board.flip = z.color === "b";
   lessonPanel();
 }
+const lessonItem = (pos, last) => ({ fen: pos.placement, last, check: pos.check });
 function lessonBoard(pos, last, mine) {
+  look = null;
   Object.assign(board, { fen: pos.placement, last: last || null, check: pos.check, sel: null, mark: null, arrow: null, bad: null,
     side: mine ? lesson.color : null, legal: mine ? pos.legal : [] });
   draw();
 }
 function lessonPanel() {
+  lookHome();
   const z = lesson, L = z.L, s = L.steps[z.i], end = z.state === "end", ask = z.state === "ask";
   $("main").classList.remove("noboard");
+  $("#controls").style.visibility = "visible";
   if (!end) lessonBoard(z.pos, z.last, ask);
   if (z.showArrow) { board.arrow = s.ok[0]; draw(); }
   const cat = (window.LESSON_CATS.find(c => c[0] === L.cat) || [])[1] || "";
@@ -168,7 +177,7 @@ async function lessonMove(u) {
   const after = window.lessonPos(z.fen, u);
   const snd = () => playSound(after.check ? "check" : after.capture ? "capture" : "move"), from = z.fen;
   if (s.ok.includes(u) || also[u]) {
-    z.fen = after.fen; z.pos = after; z.last = u; z.showArrow = false;
+    z.fen = after.fen; z.pos = after; z.last = u; z.hist.push(lessonItem(after, u)); z.showArrow = false;
     z.state = s.reply ? "wait" : "ok";
     z.msg = `<p class="good-text">${esc(also[u] || s.good)}</p>`;
     if (also[u] && s.ok.length) z.msg += `<p class="dim">Am besten passt hier: ${s.ok.map(m => esc(window.lessonPos(from, m).san)).join(", ")}</p>`;
@@ -177,7 +186,7 @@ async function lessonMove(u) {
       await nap(700);
       if (lesson !== z) return;
       const r = window.lessonPos(z.fen, s.reply);
-      z.fen = r.fen; z.pos = r; z.last = s.reply; z.state = "ok";
+      z.fen = r.fen; z.pos = r; z.last = s.reply; z.hist.push(lessonItem(r, s.reply)); z.state = "ok";
       playSound(r.check ? "check" : r.capture ? "capture" : "move"); lessonPanel();
     }
     return;
@@ -224,7 +233,7 @@ function convResult(z) {
   return !o ? null : o.result === "1/2-1/2" ? "draw" : (o.result === "1-0") === (z.color === "w") ? "win" : "loss";
 }
 function convPanel(msg = "") {
-  const z = cv, o = z.over, res = convResult(z), st = z.stats;
+  const z = cv, o = z.over, res = convResult(z), st = z.stats, relook = lookKeep(z);
   const err = o && z.review && z.pick != null ? z.review[z.pick] : null;
   Object.assign(board, { fen: z.fen, last: z.moves.at(-1) || null, check: z.check ? z.turn : null, sel: null, mark: null, arrow: null, bad: null,
     side: o || z.busy ? null : z.color, legal: o || z.busy ? [] : z.legal });
@@ -252,6 +261,8 @@ function convPanel(msg = "") {
     ${dots ? `<div class="convdots">${dots}</div>` : ""}
     ${moveList(z.sans, null)}`;
   markMove(err ? err.ply + 1 : z.moves.length);
+  if (!sol) bindMoves(n => lookAt(n));
+  relook();
   if (o && z.review) markErrors(z);
  
   document.querySelectorAll("[data-cl]").forEach(b => b.onclick = () => {
@@ -265,7 +276,7 @@ function convPanel(msg = "") {
     if ($("#cv-sol")) $("#cv-sol").onclick = () => showSolution(z);
     if ($("#cv-idea")) $("#cv-idea").onclick = () => showSolution(z, CONV_IDEA);
     document.querySelectorAll("[data-err]").forEach(e => e.onclick = () => pickError(z, +e.dataset.err));
-    if ($("#err-back")) $("#err-back").onclick = () => { z.pick = null; convPanel(); };
+    if ($("#err-back")) $("#err-back").onclick = () => { look = null; z.pick = null; convPanel(); };
     $("#cv-ana").onclick = async () => {
       try {
         if (!z.saved) z.saved = (await api("save", { moves: z.moves, color: z.color, level: z.level, result: o.result })).id;
@@ -291,11 +302,11 @@ async function convReview(z) {
     const r = await api("conv_line", { moves: z.moves.slice(0, z.start) });
     z.line = r.pv; z.plan = r.plan;
   } catch { z.line = null; }
-  if (convLive(z) && !sol) z.line && z.line.length ? showSolution(z, CONV_IDEA) : convPanel();
+  if (convLive(z) && !sol) z.line && z.line.length && !look ? showSolution(z, CONV_IDEA) : convPanel();
   try { z.review = (await api("conv_review", { moves: z.moves, start: z.start, id: z.id })).mistakes; }
   catch { z.review = []; z.reviewFail = true; }
   if (convLive(z) && !sol) convPanel();
-  else if (convLive(z) && sol && sol.done) { sol = null; convPanel(); }
+  else if (convLive(z) && sol && sol.done && !look) { sol = null; convPanel(); }
 }
 function convHelp(z) {
   const idea = z.plan ? `<h2>Die Idee</h2><p>${esc(z.plan)}</p>` : z.line === undefined ? '<p class="dim">Stockfish sucht die Idee ...</p>' : "";
@@ -315,7 +326,7 @@ function convHelp(z) {
 }
 async function pickError(z, i) {
   const e = z.review[i];
-  stopSolution(false);
+  stopSolution(false); look = null;
   if (!e.pos) try { e.pos = await api("position", { moves: z.moves.slice(0, e.ply) }); } catch { return; }
   if (!convLive(z)) return;
   z.pick = z.pick === i ? null : i;
@@ -355,7 +366,7 @@ const SOL_STEP = 2000;
 let sol = null;
 async function showSolution(z, n = 0) {
   stopSolution(false);
-  z.pick = null;
+  z.pick = null; look = null;
   const me = sol = { z }, base = z.moves.slice(0, z.start);
   const live = () => sol === me && cv === z && !z.dead && view === "train" && trainMode === "conv" && z.over;
   if (!z.line) convPanel('<p>Stockfish rechnet die beste Fortsetzung ... (einige Sekunden)</p>');
@@ -375,13 +386,14 @@ async function showSolution(z, n = 0) {
   $("#sol-stop").onclick = () => stopSolution();
   Object.assign(board, { fen: start.fen, last: null, check: start.check ? start.turn : null, arrow: null, sel: null, legal: [], side: null });
   draw();
+  me.i = -1; me.line = z.line.slice(0, steps.length);   // Stand fürs Zurückblättern (blaettern.js)
   let before = start.fen;
   for (let i = 0; i < steps.length; i++) {
     await sleep(i ? SOL_STEP : 1200);
     if (!live() || !$("#sol-stop")) return;
     const p = steps[i];
     Object.assign(board, { fen: p.fen, last: z.line[i], check: p.check ? p.turn : null, arrow: null, sel: null });
-    draw(); moveSound(before, p); before = p.fen;
+    draw(); moveSound(before, p); before = p.fen; me.i = i;
     document.querySelectorAll("[data-si]").forEach(e => e.classList.toggle("now", +e.dataset.si === i));
   }
   if (!live()) return;
@@ -395,17 +407,18 @@ async function showSolution(z, n = 0) {
   const back = document.createElement("button");
   back.type = "button"; back.textContent = "Zurück"; back.onclick = () => stopSolution();
   if (b) b.after(back);
-  sol = { z, done: true };
+  sol = { ...me, done: true };
 }
 function stopSolution(redraw = true) {
   if (!sol) return;
   const z = sol.z;
-  sol = null;
+  sol = null; look = null;
   if (redraw && cv === z && view === "train" && trainMode === "conv") convPanel();   // zurueck zum Partieende
 }
 
 async function solve(u) {
   const z = puzzle;
+  z.tried = u;
   if (!z.first) z.first = u;   // D3: erster gezogener Zug wird mit dem Ergebnis gespeichert
   z.state = "wait";
   board.legal = []; board.last = u; board.sel = null; draw();
@@ -467,7 +480,7 @@ async function showIdea(z) {
     if (!live()) return;
     const p = steps[i];
     Object.assign(board, { fen: p.fen, last: z.pv[i], check: p.check ? p.turn : null, arrow: null, sel: null });
-    draw(); moveSound(before, p); before = p.fen;
+    draw(); moveSound(before, p); before = p.fen; me.i = i;
   }
   await sleep(IDEA_STEP + 500);
   if (live()) stopIdea();
@@ -485,5 +498,5 @@ function ideaButton() {
   b.onclick = () => idea ? stopIdea() : showIdea(puzzle);
 }
 $("#board").addEventListener("pointerdown", e => { if (view === "play" && play && play.at != null && !e.button) { play.at = null; showPlay(); } }, true);   // Klick beim Zurückspulen: zurück zur Partie
-$("#board").addEventListener("pointerdown", () => { if (idea) stopIdea(); if (sol && !sol.done) stopSolution(); }, true);   // Klick aufs Brett bricht ab
+$("#board").addEventListener("pointerdown", e => { if (look && !e.button && !e.target.closest("#promo")) return lookHome(); if (idea) stopIdea(); if (sol && !sol.done) stopSolution(); }, true);   // Klick aufs Brett bricht ab
 
