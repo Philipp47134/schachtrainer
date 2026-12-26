@@ -48,7 +48,7 @@ function showPlay() {
   draw();
   showClock();
   const text = o ? (o.result === "1/2-1/2" ? "Remis" : (o.result === "1-0") === (play.color === "w") ? "Gewonnen!" : "Verloren") : play.busy ? (pre ? "Der Bot überlegt ... (du kannst vormerken)" : "Der Bot überlegt ...") : "Du bist am Zug";
-  const back = past && !o ? `<p class="dim">Du siehst gerade Zug ${Math.ceil(play.at / 2)}${play.at % 2 ? "" : " (Schwarz)"}. <button type="button" class="quiet" id="live">Zur aktuellen Stellung</button></p>` : "";
+  const back = past && !o ? `<p class="dim">Du siehst gerade ${plyName(play.at)}. <button type="button" class="quiet" id="live">Zur aktuellen Stellung</button></p>` : "";
   $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${back}${o ? `<div class="dim">${o.reason}</div>${testReport()}${play.review ? whyBox(play.review, false) : play.whyWait ? '<p class="dim" id="why-wait">Stockfish analysiert die Partie, gleich steht hier, warum du verloren hast ...</p>' : ""}` : ""}${play.error ? `<p>${play.error}</p>` : ""}
     <div class="actions">${o ? `${play.saved ? '<button type="button" class="primary" id="ana">Partie analysieren</button>' : ""}<button type="button" id="new">Neue Partie</button>`
       : `<button type="button" id="snd" title="Töne">Töne: ${SOUNDS.find(x => x[0] === sound.level)[1]}</button><button type="button" id="undo"${play.busy || play.clock || play.moves.length < 2 ? " disabled" : ""}>Zug zurücknehmen</button><button type="button" id="resign"${play.busy ? " disabled" : ""}>${play.moves.length < 2 ? "Abbrechen" : "Aufgeben"}</button>`}</div>${moveList(play.sans, null)}`;

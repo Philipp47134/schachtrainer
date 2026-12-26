@@ -210,7 +210,7 @@ export class Backend {
     const plan = eroeffnung.lektionPlan(this.openingList("", false).liste, color === "b" ? "b" : "w", family);
     if (!plan || !plan.steps.length) return { none: true };
     const mk = "olesson|" + plan.color + "|" + family;
-    const sig = JSON.stringify([eroeffnung.VERSION, eroeffnung.datenVersion(), eroeffnung.BOOK_LIMIT, plan.n, plan.steps.map(s => [s.moves.join(" "), s.played, s.n])]);
+    const sig = JSON.stringify(["mit Zugfolge", eroeffnung.VERSION, eroeffnung.datenVersion(), eroeffnung.BOOK_LIMIT, plan.n, plan.steps.map(s => [s.moves.join(" "), s.played, s.n])]);
     const old = this.store.meta(mk);
     if (old && old.sig === sig) return old.lesson;
     const steps = [];
@@ -263,7 +263,7 @@ export class Backend {
     const goodTxt = noBook ? `Richtig. Kein Buchzug hält hier laut Stockfish, am besten ist ${san(ok[0])}.`
       : s.kind === "line" ? (ok.includes(p) ? `Richtig, ein Buchzug, den Stockfish bestätigt. In deinen Partien folgt hier meist ${ps}.` : `Richtig, ein Buchzug, den Stockfish bestätigt. Du spielst hier meist ${ps}.`)
       : "Richtig, ein Buchzug, den Stockfish bestätigt.";
-    return { fen: b.fen(), kind: s.kind, ask, ok, also, bad, hint, good: goodTxt, book: book.length, checked: [...drop].map(([u, d]) => ({ uci: u, drop: Math.round(d * 1000) / 1000 })) };
+    return { fen: b.fen(), moves: s.moves, kind: s.kind, ask, ok, also, bad, hint, good: goodTxt, book: book.length, checked: [...drop].map(([u, d]) => ({ uci: u, drop: Math.round(d * 1000) / 1000 })) };
   }
 
   bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; }

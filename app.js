@@ -10,6 +10,7 @@ function nav(k) {
     play.at = to >= play.moves.length ? null : to;
     return showPlay();
   }
+  if (view === "train" || view === "learn") return lookNav(k);
   if (view !== "review") return;
   if (anim && anim.info) return animCtl(k === "next" ? "next" : k === "prev" ? "prev" : k === "first" ? "first" : "last");
   go({ first: 0, prev: ply - 1, next: ply + 1, last: review.moves.length }[k]);
@@ -17,13 +18,13 @@ function nav(k) {
 document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => nav(b.dataset.nav));
 addEventListener("keydown", e => {
   const k = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last" }[e.key];
-  if (k && (view === "review" || view === "play") && !["SELECT", "INPUT"].includes(e.target.tagName)) { e.preventDefault(); nav(k); }
+  if (k && ["review", "play", "train", "learn"].includes(view) && !["SELECT", "INPUT", "TEXTAREA"].includes(e.target.tagName)) { e.preventDefault(); nav(k); }
   if (e.key === "Escape" && anim) { stopAnim(true); return; }
   if ((e.key === "b" || e.key === "B") && view === "review" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) toggleBest();
 });
 $("#flip").onclick = () => {
   if (view === "review") { board.flip = !board.flip; if (anim && anim.info) animShow(anim.i); else go(ply); }
-  else if (view === "train") { board.flip = !board.flip; draw(); }
+  else if (view === "train" || view === "learn") { board.flip = !board.flip; draw(); }
   else if (play) { play.flip = !play.flip; showPlay(); }
 };
 $("#tab-today").onclick = () => setView("today");
