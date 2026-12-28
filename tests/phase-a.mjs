@@ -6,7 +6,7 @@ import assert from "assert/strict";
 const mem = new Map();
 globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
 const { Engine, TIMEOUT } = await import("../js/engine.js");
-const { Sync, SETTING_KEYS, unionList } = await import("../js/sync.js");
+const { Sync, SETTING_KEYS, unionList, mergeKoord } = await import("../js/sync.js");
 
 let ok = 0, bad = 0;
 console.error = () => {};   // erwartete Fehlermeldungen der Engine nicht ausgeben
@@ -111,6 +111,20 @@ await test("Lektionen werden vereinigt, nicht ueberschrieben", async () => {
   await s.merge("settings", "x", { ts: 300, v: { lessonsDone: '["a","b","c","d"]' } });
   assert.equal(s.changed, n);
   assert.deepEqual(unionList("kaputt", '["x"]'), ["x"]);
+});
+await test("Koordinaten: Lernstand zweier Geräte wird vereinigt", async () => {
+  mem.clear(); localStorage.setItem("settingsTs", "100");
+  const A = JSON.stringify({ sq: { we4: { n: 5, e: 0, t: 900, u: 10 }, wa1: { n: 1, e: 1, t: 0, u: 5 } }, best: { sag_w: 12 }, rs: 0 });
+  const B = JSON.stringify({ sq: { we4: { n: 3, e: 1, t: 2000, u: 20 }, bh8: { n: 2, e: 0, t: 700, u: 8 } }, best: { sag_w: 9, tipp_b: 4 }, rs: 0 });
+  localStorage.setItem("koordStand", A);
+  const s = fakeSync([]);
+  await s.merge("settings", "x", { ts: 200, v: { koordStand: B } });
+  const m = JSON.parse(localStorage.getItem("koordStand"));
+  assert.deepEqual(Object.keys(m.sq), ["bh8", "wa1", "we4"]); assert.equal(m.sq.we4.n, 5); assert.deepEqual(m.best, { sag_w: 12, tipp_b: 4 });
+  assert.equal(s.changed, 1);                                                            // Server fehlt etwas -> zurueckschicken
+  await s.merge("settings", "x", { ts: 300, v: { koordStand: JSON.stringify(m) } }); assert.equal(s.changed, 1);   // jetzt gleich -> Ruhe
+  assert.equal(JSON.stringify(mergeKoord(A, B)), JSON.stringify(mergeKoord(B, A)));
+  assert.deepEqual(Object.keys(mergeKoord(A, JSON.stringify({ sq: {}, best: {}, rs: 9 })).sq), ["we4"]);   // zurueckgesetzt: Aelteres faellt weg
 });
 await test("Abgleich: 600 Zeilen mit gleichem Zeitstempel gehen nicht verloren", async () => {
   mem.clear();

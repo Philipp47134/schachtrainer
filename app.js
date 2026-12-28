@@ -1,6 +1,6 @@
 "use strict";
 // Bedienung, Reiter Einstellungen, Statusabfrage und Start. Wird als letzte Datei geladen (siehe UI_FILES in js/main.js).
-// Reste des entfernten Koordinaten-Trainings (PR #71) aus dem Speicher löschen
+// Reste des ersten Koordinaten-Trainings (PR #71, ersetzt durch js/ui/koordinaten.js mit eigenen Schlüsseln) aus dem Speicher löschen
 for (const k of ["coordLog", "coordSide", "coordMode", "coordLen", "coordPieces"]) localStorage.removeItem(k);
 if (localStorage.getItem("lastPractice") === "coord") localStorage.setItem("lastPractice", "train");
 // ---------- Bedienung ----------
@@ -30,7 +30,7 @@ $("#flip").onclick = () => {
 $("#tab-today").onclick = () => setView("today");
 $("#tab-games").onclick = () => setView("games");
 $("#tab-play").onclick = () => setView("play");
-$("#tab-train").onclick = () => lastPractice === "learn" ? setView("learn") : openTrain();
+$("#tab-train").onclick = () => lastPractice === "learn" || lastPractice === "koord" ? setView(lastPractice) : openTrain();
 $("#tab-stand").onclick = () => { weakSub = ""; setView(lastStand); };
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
