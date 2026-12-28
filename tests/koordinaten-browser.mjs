@@ -105,6 +105,15 @@ const shot = async (page, n) => { if (SHOTS) await page.screenshot({ path: path.
   await page.click("#tab-today"); await page.click("#tab-train");
   ok(await page.evaluate(() => view) === "learn", "Üben merkt sich den Bereich");
   await page.click('[data-sub="koord"]');
+  // Daten aus dem Artefakt
+  const imp = async t => { await page.evaluate(() => { document.querySelector("#panel details").open = true; }); await page.fill("#ko-data", t); await page.click("#ko-imp button"); return page.textContent("#ko-impmsg"); };
+  ok(/keine Trainer-Daten/.test(await imp("quatsch")), "falscher Text wird abgelehnt");
+  const old = JSON.stringify({ sq: { we4: { e: 0.1, t: 900.4, n: 50 }, bh8: { e: 1, t: 0, n: 2 }, xx: { n: 1 } }, best: { sag: 0, tipp: 0, sag_w: 21, tipp_b: 7 }, log: [{ t: "<b>e4", n: "e4", z: "e4", ok: true, k: "we4", rid: 3, v: "E", ms: 900 }] });
+  const n0 = await page.evaluate(() => koSt.log.length);
+  const m1 = await imp(old); await imp(old);
+  ok(/52 Antworten zu 2 Feldern, 2 Rekorde/.test(m1) && await page.evaluate(n => koSt.sq.we4.n === 50 && koSt.sq.bh8.n === 2 && koSt.best.sag_w === 21 && koSt.log.length === n + 1 && JSON.parse(localStorage.koordStand).sq.we4.n === 50, n0)
+    && await page.textContent("#ko-best") === "21", "Artefakt-Daten übernommen, doppelt schadet nicht: " + m1);
+  await page.evaluate(() => { koSt.best = { sag_w: 2 }; koSave(); koShare(); });
   // Zurücksetzen
   await page.evaluate(() => { document.querySelector("#panel details").open = true; });
   await page.click("#ko-reset"); await page.click("#ko-reset");
