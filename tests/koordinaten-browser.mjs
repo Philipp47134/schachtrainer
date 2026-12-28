@@ -51,8 +51,8 @@ const shot = async (page, n) => { if (SHOTS) await page.screenshot({ path: path.
 { // --- PC, Feld nennen ---
   const { ctx, page, errors } = await open({ width: 1300, height: 850 }, "ok");
   await shot(page, "pc-start");
-  const words = await page.evaluate(() => ["e4", "E vier.", "zeh 3", "Heinrich acht", "e drei, vier", "das ist gut", "b7 dann c 2", "die drei"].map(t => koFields(t).map(x => x.sq).join(",")));
-  ok(JSON.stringify(words) === JSON.stringify(["e4", "e4", "c3", "h8", "e4", "", "b7,c2", "?3"]), "Sprache erkannt: " + words.join(" | "));
+  const words = await page.evaluate(() => ["e4", "E vier.", "zeh 3", "Heinrich acht", "e drei, vier", "das ist gut", "b7 dann c 2", "die drei", "g die fünf", "D4, 5.", "i6."].map(t => koFields(t).map(x => x.sq).join(",")));
+  ok(JSON.stringify(words) === JSON.stringify(["e4", "e4", "c3", "h8", "e4", "", "b7,c2", "?3", "g5", "d5", "e6"]), "Sprache erkannt: " + words.join(" | "));
   await page.click("#ko-go");
   ok((await st(page)).phase === "wait", "Uhr wartet auf das Mikrofon");
   await page.waitForFunction(() => ko && ko.phase === "run");
@@ -113,7 +113,16 @@ const shot = async (page, n) => { if (SHOTS) await page.screenshot({ path: path.
   const m1 = await imp(old); await imp(old);
   ok(/52 Antworten zu 2 Feldern, 2 Rekorde/.test(m1) && await page.evaluate(n => koSt.sq.we4.n === 50 && koSt.sq.bh8.n === 2 && koSt.best.sag_w === 21 && koSt.log.length === n + 1 && JSON.parse(localStorage.koordStand).sq.we4.n === 50, n0)
     && await page.textContent("#ko-best") === "21", "Artefakt-Daten übernommen, doppelt schadet nicht: " + m1);
-  await page.evaluate(() => { koSt.best = { sag_w: 2 }; koSave(); koShare(); });
+  // Export der ersten Artefakt-Fassung: Rekorde ohne Ansicht, Protokoll ohne Wertung
+  await page.evaluate(() => { koSt.log = []; koSt.best = {}; koSave(); koShare(); });
+  const m2 = await imp('{"sq":{"wa4":{"e":0,"t":2301.4609999999993,"n":4},"wb5":{"e":1,"t":0,"n":2}},"best":{"sag":12,"tipp":11},"log":[{"t":"Hallo?","n":"","z":"f4"},{"t":"Die Fünf.","n":"d5","z":"c5"}]}');
+  ok(/6 Antworten zu 2 Feldern, 2 Rekorde/.test(m2) && await page.evaluate(() => koSt.best.sag_w === 12 && koSt.best.tipp_w === 11 && koSt.log.length === 2) && /„Hallo\?“ → nicht erkannt \(gesucht: f4\) – nicht gewertet/.test(await page.textContent("#ko-log")), "alter Export übernommen: " + m2);
+  // Fälle aus dem Protokoll: gehört, gesucht -> richtig gewertet
+  const cases = await page.evaluate(() => [["Die Fünf.", "c5"], ["Die Drei.", "e3"], ["D4, 5.", "d5"], ["B4, 5.", "b5"], ["i6.", "e6"], ["Hallo?", "f4"]].map(([t, z]) => {
+    koRes = { r: 0, f: 0 }; ko = { phase: "run", target: z, prev: "a1", shown: Date.now(), partial: 0 };
+    koHeard(t, true); const x = koRes.r + "/" + koRes.f; ko = null; return x; }));
+  ok(cases.join() === "1/0,1/0,1/0,1/0,1/0,0/0", "Protokoll-Fälle: " + cases.join(" "));
+  await page.evaluate(() => { koUi(); koSt.best = { sag_w: 2 }; koSave(); koShare(); });
   // Zurücksetzen
   await page.evaluate(() => { document.querySelector("#panel details").open = true; });
   await page.click("#ko-reset"); await page.click("#ko-reset");
