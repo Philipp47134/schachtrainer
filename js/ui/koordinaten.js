@@ -51,6 +51,24 @@ function koInfo() {
   $("#ko-info").innerHTML = `<p>Schwierigste Felder<br>Weiß unten: ${hard("w")}<br>Schwarz unten: ${hard("b")}</p>
     <p class="dim">${n ? `Gelernt aus ${n} Antworten.` : "Noch keine Daten."} Felder mit genug Daten (3+): Weiß unten ${full("w")}/64, Schwarz unten ${full("b")}/64. Schwere Felder kommen erst bei 64/64 öfter.</p>`;
 }
+// Daten aus dem Artefakt „Koordinaten-Trainer“ (JSON aus dessen Kopier-Knopf) mit dem Stand hier vereinigen: je Feld gewinnt
+// der Stand mit mehr Antworten, je Rekord der höhere. Mehrmals einfügen schadet nicht. Gibt die Meldung zurück, null = keine gültigen Daten.
+function koImport(text) {
+  let d;
+  try { d = JSON.parse(text); } catch { return null; }
+  if (!d || typeof d.sq !== "object" || !d.sq) return null;
+  const sq = {}, best = {}, now = Date.now(), fin = Number.isFinite;
+  for (const [k, s] of Object.entries(d.sq)) if (/^[wb][a-h][1-8]$/.test(k) && s && fin(s.n) && s.n > 0 && fin(s.e) && fin(s.t)) sq[k] = { n: s.n, e: s.e, t: Math.round(s.t), u: now };
+  for (const [k, v] of Object.entries(d.best || {})) if (/^(sag|tipp)_[wbx]$/.test(k) && fin(v)) best[k] = v;
+  Object.assign(koSt, window.mergeKoord(JSON.stringify({ sq: koSt.sq, best: koSt.best, rs: koSt.rs }), JSON.stringify({ sq, best })));
+  if (!koSt.log.some(x => x.rid === -1)) {   // Protokoll hinten anhängen; rid -1 = gehört zu keiner Runde hier
+    const isSq = x => /^[a-h][1-8]$/.test(x);
+    koSt.log = [...koSt.log, ...(Array.isArray(d.log) ? d.log : []).filter(x => x && isSq(x.z)).map(x => ({ t: String(x.t), n: isSq(x.n) ? x.n : "", z: x.z,
+      ok: typeof x.ok === "boolean" ? x.ok : null, k: String(x.k || ""), rid: -1, v: x.v === "E" ? "E" : "Z", ms: fin(x.ms) ? x.ms : 0 }))].slice(0, 30);
+  }
+  koSave(); koShare();
+  return `Übernommen: ${Object.values(sq).reduce((a, s) => a + s.n, 0)} Antworten zu ${Object.keys(sq).length} Feldern, ${Object.values(best).filter(Boolean).length} Rekorde.`;
+}
 
 // ---------- Anzeige ----------
 function koordPanel() {
@@ -69,7 +87,9 @@ function koordPanel() {
     <h3 class="sub">Brettansicht</h3>
     ${seg("ko-orient", [["w", "Weiß"], ["b", "Schwarz"], ["x", "Wechselnd"]], koSt.o)}
     ${check("lbl", "Koordinaten am Rand")}${check("foc", "Schwere Felder öfter")}${check("heat", "Schwere Felder zeigen")}
-    <details><summary>Lernstand</summary><div id="ko-info"></div><button type="button" id="ko-reset">Lernstand zurücksetzen</button></details>
+    <details><summary>Lernstand</summary><div id="ko-info"></div><button type="button" id="ko-reset">Lernstand zurücksetzen</button>
+      <form class="ko-type ko-imp" id="ko-imp"><input id="ko-data" placeholder="Daten aus dem Artefakt einfügen" autocomplete="off" spellcheck="false" aria-label="Daten aus dem Artefakt einfügen"><button type="submit">Übernehmen</button></form>
+      <p id="ko-impmsg" class="dim" role="status"></p></details>
     <details${KO_SR ? "" : " hidden"}><summary>Erkennungs-Protokoll</summary><ol id="ko-log"></ol></details>`;
   const choose = (id, k) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b || ko) return; koSt[k] = b.dataset.v; koRes = { r: 0, f: 0 }; koSave(); koordPanel(); };
   choose("#ko-modes", "mode"); choose("#ko-orient", "o");
@@ -79,6 +99,13 @@ function koordPanel() {
   $("#ko-mic").onclick = () => { if (koMic) koMicStop(); else koMicStart(); koUi(); };
   $("#ko-type").onsubmit = e => { e.preventDefault(); const n = koFields($("#ko-in").value).at(-1); $("#ko-in").value = ""; if (n) koAnswer(n.sq.replace("?", "d")); };
   $("#ko-log").onclick = e => { const b = e.target.closest("[data-i]"); if (b) koToggle(+b.dataset.i); };
+  $("#ko-imp").onsubmit = e => {
+    e.preventDefault();
+    if (ko) { $("#ko-impmsg").textContent = "Bitte erst die Runde beenden."; return; }
+    const m = koImport($("#ko-data").value);
+    if (m) { $("#ko-data").value = ""; koInfo(); koLogList(); koUi(); koDraw(); }
+    $("#ko-impmsg").textContent = m || "Das sind keine Trainer-Daten. Drück im Artefakt „Daten für die App kopieren“ und füg alles hier ein.";
+  };
   let sure = 0;
   $("#ko-reset").onclick = e => {
     const b = e.target;

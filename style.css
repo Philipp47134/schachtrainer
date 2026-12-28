@@ -377,3 +377,4 @@ main.koord summary { cursor: pointer; color: var(--dim); }
 #ko-log li { margin: 6px 0; } #ko-log button { padding: 3px 8px; font-size: 13px; }
 @media (max-width: 420px) { #subnav { gap: 4px; } #subnav button { flex: 1 1 auto; padding: 5px 4px; font-size: 13px; } }
 @media (max-width: 960px) { main.korun #panel h2, main.korun #ko-modes, main.korun .ko-hint { display: none; } }
+.ko-imp { margin-top: 12px; } .ko-imp input { font-size: 14px; }
