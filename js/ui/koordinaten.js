@@ -59,7 +59,11 @@ function koImport(text) {
   if (!d || typeof d.sq !== "object" || !d.sq) return null;
   const sq = {}, best = {}, now = Date.now(), fin = Number.isFinite;
   for (const [k, s] of Object.entries(d.sq)) if (/^[wb][a-h][1-8]$/.test(k) && s && fin(s.n) && s.n > 0 && fin(s.e) && fin(s.t)) sq[k] = { n: s.n, e: s.e, t: Math.round(s.t), u: now };
-  for (const [k, v] of Object.entries(d.best || {})) if (/^(sag|tipp)_[wbx]$/.test(k) && fin(v)) best[k] = v;
+  // Rekorde "sag"/"tipp" ohne Ansicht stammen aus der ersten Fassung des Artefakts, dort war Weiß unten die Vorgabe
+  for (const [k, v] of Object.entries(d.best || {})) {
+    const key = /^(sag|tipp)$/.test(k) ? k + "_w" : k;
+    if (/^(sag|tipp)_[wbx]$/.test(key) && fin(v)) best[key] = Math.max(best[key] || 0, v);
+  }
   Object.assign(koSt, window.mergeKoord(JSON.stringify({ sq: koSt.sq, best: koSt.best, rs: koSt.rs }), JSON.stringify({ sq, best })));
   if (!koSt.log.some(x => x.rid === -1)) {   // Protokoll hinten anhängen; rid -1 = gehört zu keiner Runde hier
     const isSq = x => /^[a-h][1-8]$/.test(x);
@@ -228,7 +232,7 @@ function koLogAdd(t, n, ok, k, final) {
   koLogList();
 }
 function koLogList() {
-  $("#ko-log").innerHTML = koSt.log.map((x, i) => `<li>„${esc(x.t)}“ → ${x.n || "nicht erkannt"} (gesucht: ${x.z}) · nach ${koSec(x.ms)}${x.v === "E" ? " (Endergebnis)" : " (sofort)"} – ${x.ok == null ? "nicht gewertet"
+  $("#ko-log").innerHTML = koSt.log.map((x, i) => `<li>„${esc(x.t)}“ → ${x.n || "nicht erkannt"} (gesucht: ${x.z})${x.ms ? ` · nach ${koSec(x.ms)}${x.v === "E" ? " (Endergebnis)" : " (sofort)"}` : ""} – ${x.ok == null ? "nicht gewertet"
     : `${x.ok ? "richtig" : "falsch"} gewertet <button type="button" data-i="${i}">${x.ok ? "Doch falsch" : "Doch richtig"}</button>`}</li>`).join("") || "<li>Noch keine Antworten.</li>";
 }
 // Falsch verstandene Antwort von Hand umwerten: Lernstand, Zähler und Rekord der Runde ziehen mit
@@ -254,7 +258,7 @@ const KO_LET = { "die": "?" };
 for (const [f, words] of Object.entries({ a: "anton ah a", b: "berta bertha beh bee be pe b p", c: "cäsar caesar zäsar zeh tse cee see ce ze c", d: "dora dee deh de tee te d t",
   e: "emil eh ee e i ih", f: "friedrich eff ef f", g: "gustav geh gee ge g", h: "heinrich hah ha h" })) for (const w of words.split(" ")) KO_LET[w] = f;
 const koAlt = o => Object.keys(o).sort((a, b) => b.length - a.length).join("|");
-const KO_RX = new RegExp(`(?<![a-zäöüß])(${koAlt(KO_LET)})[\\s.,:\\-]*(${koAlt(KO_NUM)}|[1-8])(?![a-zäöüß0-9])`, "g");
+const KO_RX = new RegExp(`(?<![a-zäöüß])(${koAlt(KO_LET)})[\\s.,:\\-]*(?:die[\\s.,:\\-]+)?(${koAlt(KO_NUM)}|[1-8])(?![a-zäöüß0-9])`, "g");
 const KO_TAIL = new RegExp(`^[\\s.,;:\\-]+(${koAlt(KO_NUM)}|[1-8])[\\s.,!?]*$`);
 // Alle Felder im Text: [{ sq, end }]. Eine zweite Zahl am Schluss verbessert die erste ("e drei, vier" = e4).
 function koFields(text) {
