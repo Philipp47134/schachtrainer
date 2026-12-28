@@ -110,6 +110,7 @@ function kontoDetail(t) {
     <div class="tiles"><div class="tile"><span>Beherrschung</span><b>${t.score ?? "–"}</b><span class="${cls}">${lv}</span></div><div class="tile"><span>Belege</span><b>${t.evidence}</b><span>Fehler, Aufgaben, Tests</span></div></div>
     ${kind}${trend}
     <div class="weak"><h3>Tipps aus deinen eigenen Partien</h3>${tips ? `<ul class="ktips">${tips}</ul>` : ""}<p class="dim">${esc(t.tip)}</p></div>
+    ${t.rules && t.rules.length ? `<div class="weak"><h3>Deine Merksätze dazu</h3>${t.rules.map(r => `<p class="rule-text">„${esc(r.text)}“ <span class="dim">(${r.n}×)</span></p>`).join("")}</div>` : ""}
     ${opTable(t.openings)}
     <div class="weak"><h3>Verlauf</h3><p class="dim">Beherrschung aus Partien, je 10 Partien zusammengefasst.</p>${t.history.length >= 2 ? chart([{ color: "#e0b252", pts: t.history }], { yMin: 0, yMax: 100, label: "Verlauf der Beherrschung" }) : '<p class="dim">Ab 15 ausgewerteten Partien gibt es hier einen Verlauf.</p>'}</div>
     <div class="weak"><h3>Wirkt dein Training?</h3>${blocks}</div>

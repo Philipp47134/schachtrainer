@@ -175,7 +175,9 @@ function todayPanel() {
       <p class="dim">${f.recurring ? "Kommt in deinen Partien immer wieder vor." : "Noch keine wiederkehrende Schwäche: das ist dein schwächstes Thema."} Beherrschung ${f.score} von 100 (${lv}).</p></div>`;
   } else h += `<div class="weak"><h3>Deine wichtigste Schwäche</h3><p class="dim">${T.games < 5 ? `Noch zu wenig ausgewertete Partien (${T.games}). Ab 5 Partien zeigt das Lernkonto deine Schwächen.` : "Keine Schwäche erkannt. Weiter so: spielen, auswerten, Aufgaben lösen."}</p></div>`;
   // Tagesplan
-  const btn = i => i.kind === "rep" ? `<button type="button" data-tgo="rep">Wiederholen</button>`
+  const btn = i => i.kind === "main" ? (i.game ? `<button type="button" data-tgo="main" data-id="${esc(i.game)}">Öffnen</button>` : "<span></span>")
+    : i.kind === "rule" ? `<button type="button" data-tgo="rule">Abfragen</button>`
+    : i.kind === "rep" ? `<button type="button" data-tgo="rep">Wiederholen</button>`
     : i.kind === "lesson" ? `<button type="button" data-tgo="lesson" data-id="${i.lesson}">Öffnen</button>`
     : i.kind === "puzzles" ? `<button type="button" data-tgo="puzzles" data-id="${i.theme}">Üben</button>`
     : i.kind === "conv" ? `<button type="button" data-tgo="conv">Konvertieren</button>`
@@ -189,7 +191,9 @@ function todayPanel() {
   document.querySelectorAll("#panel [data-konto]").forEach(b => b.onclick = () => { weakSub = "konto"; kontoTheme = b.dataset.konto; setView("weak"); });
   document.querySelectorAll("#panel [data-tgo]").forEach(b => b.onclick = () => {
     const k = b.dataset.tgo, id = b.dataset.id;
-    if (k === "rep") { trainTheme = ""; openPuzzle(); }
+    if (k === "main") openGame(id, 0, "why");
+    else if (k === "rule") openRuleQuiz();
+    else if (k === "rep") { trainTheme = ""; openPuzzle(); }
     else if (k === "puzzles") { trainTheme = id; openPuzzle(); }
     else if (k === "lesson") { setView("learn"); openLesson(id); }
     else if (k === "conv") openConv();

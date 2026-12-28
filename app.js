@@ -30,7 +30,7 @@ $("#flip").onclick = () => {
 $("#tab-today").onclick = () => setView("today");
 $("#tab-games").onclick = () => setView("games");
 $("#tab-play").onclick = () => setView("play");
-$("#tab-train").onclick = () => lastPractice === "learn" || lastPractice === "koord" ? setView(lastPractice) : openTrain();
+$("#tab-train").onclick = () => ["learn", "koord", "rules"].includes(lastPractice) ? setView(lastPractice) : openTrain();
 $("#tab-stand").onclick = () => { weakSub = ""; setView(lastStand); };
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
@@ -40,6 +40,7 @@ function settingsPanel() {
     <h2>Spielen</h2>
     <label class="check"><input type="checkbox" id="s-pre"${setup.premove ? " checked" : ""}><span>Premoves (Zug vormerken, während der Bot überlegt)</span></label>
     <label class="check"><input type="checkbox" id="s-botpre"${setup.botPremove ? " checked" : ""}><span>Bot darf vormerken (nur mit Uhr)</span></label>
+    <label class="check"><input type="checkbox" id="s-check"${setup.check ? " checked" : ""}><span>Checkliste vor dem Zug (Spielen gegen den Bot)</span></label>
     <p class="dim" style="margin:8px 0 4px">Versteckte Fehler des Bots</p><div class="times">${HIDDEN.map(([v, t]) => `<button type="button" data-sh="${v}" class="${v === setup.hidden ? "on" : ""}">${t}</button>`).join("")}</div>
     <h2>Konvertieren</h2><p class="dim" style="margin:0 0 4px">Stärke des Gegners</p>
     <div class="colors">${CONV_LEVELS.map(([id, t, e]) => `<button type="button" data-scl="${id}" class="${id === convLevel ? "on" : ""}" title="${e}">${t}</button>`).join("")}</div>
@@ -77,6 +78,7 @@ function settingsPanel() {
   if ($("#s-kidel")) $("#s-kidel").onclick = () => { localStorage.removeItem("kiKey"); settingsPanel(); };
   $("#s-kiauto").onchange = e => localStorage.setItem("kiAuto", e.target.checked ? "1" : "0");
   $("#s-pre").onchange = e => { setup.premove = e.target.checked; localStorage.setItem("premove", e.target.checked ? "1" : "0"); };
+  $("#s-check").onchange = e => setCheck(e.target.checked);
   $("#s-botpre").onchange = e => { setup.botPremove = e.target.checked; localStorage.setItem("botPremove", e.target.checked ? "1" : "0"); };
   document.querySelectorAll("[data-sh]").forEach(b => b.onclick = () => { setup.hidden = +b.dataset.sh; localStorage.setItem("hiddenRate", setup.hidden); settingsPanel(); });
   document.querySelectorAll("[data-scl]").forEach(b => b.onclick = () => { convLevel = +b.dataset.scl; localStorage.setItem("convLevel", convLevel); settingsPanel(); });
@@ -99,7 +101,7 @@ async function poll() {
     const left = s.queue + (s.current ? 1 : 0);
     $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "");
     $("#sync").disabled = s.sync === "running";
-    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "open") loadOpenings(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); }
+    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "open") loadOpenings(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); if (view === "rules" && !ruleQuiz) loadRules(); }
     if (play && play.whyWait && play.saved && games.some(g => g.id === play.saved && g.done)) {
       const p = play;
       p.whyWait = false;

@@ -13,6 +13,7 @@ import * as bots from "./bots.js";
 import * as trainer from "./trainer.js";
 import { Store } from "./store.js";
 import { whyGame, REASONS, cleanDetail, detailName } from "./whylost.js";
+import * as merksatz from "./merksatz.js";
 import * as konto from "./konto.js";
 import * as heute from "./heute.js";
 import { LESSONS } from "./lessons.js";
@@ -841,14 +842,14 @@ export class Backend {
     if (!(i >= 0 && i < m.length) || !m[i].best) return null;
     const th = this.themesOf(g);
     const ids = (th ? th.errors : []).filter(e => e.ply === i + 1).flatMap(e => e.themes);
-    const names = ids.map(t => weakness.THEMES[t]);
+    const names = ids.map(t => weakness.THEMES[t]), rule = this.rulesAll().find(r => ids.includes(r.theme));
     const avoid = !ids.some(t => FIND_THEMES.has(t));
     const loss = m[i].loss || 0, pos = a.pos[i];
     const chance = analysis.win(pos.cp * (i % 2 === 0 ? 1 : -1));
     const limit = regeln.puzzleLimit(avoid, loss);
     return { avoid, limit, id: pid, game: gid, ply: i + 1, moves: g.moves.slice(0, i), color: i % 2 ? "b" : "w",
       played: m[i].san, played_uci: m[i].uci, best: m[i].best, best_san: m[i].best_san, line: m[i].line, text: m[i].text || "",
-      themes: names.map(n => n[0]), hint: names.length ? names[0][1] : "Prüfe zuerst alle Schachs, dann alle Schlagzüge, dann alle Drohungen.",
+      rule: rule ? rule.text : "", themes: names.map(n => n[0]), hint: names.length ? names[0][1] : "Prüfe zuerst alle Schachs, dann alle Schlagzüge, dann alle Drohungen.",
       opponent: g.me_white ? g.black : g.white, chance: Math.round(chance * 1000) / 1000 };
   }
   // Antwort auf eine Aufgabe pruefen (F8: eine Suche mit MultiPV statt zwei getrennter Bewertungen vor/nach dem Zug).
@@ -1047,6 +1048,8 @@ export class Backend {
   lernkonto() {
     const r = konto.account(this.lernkontoDaten());   // ohne Cache: Aufgaben und Uebungen aendern sich ohne bump()
     r.open = this.openCount();
+    const rules = this.rulesAll();
+    for (const t of r.themes) t.rules = rules.filter(x => x.theme === t.id).slice(0, 5).map(x => ({ text: x.text, n: x.games.length }));
     // Eroeffnung (I7): wiederholte Fehler in deinen Eroeffnungen als erster Tipp beim Thema "Fehler in der Eroeffnung"
     const op = this.openingErrors()[0], th = op && r.themes.find(t => t.id === "opening");
     // Fehler je Eroeffnung (I7) fuer die Tabelle im Lernkonto
@@ -1106,7 +1109,7 @@ export class Backend {
     const konto = this.lernkonto();
     const solvedToday = new Set(log.filter(r => r.ts >= day).map(r => r.pid));
     const openings = this.openingErrors().map(x => ({ ...x, later: seen.has(x.puzzle) && seen.get(x.puzzle) > t, today: solvedToday.has(x.puzzle) }));
-    return { target, ...heute.plan({ konto, due: dueIds.size, openings, reps: [...repIds].filter(pid => !dueIds.has(pid)).length, avail, availAll, done, level: lv, open: konto.open,
+    return { target, ...heute.plan({ konto, ...this.rulesToday(day), due: dueIds.size, openings, reps: [...repIds].filter(pid => !dueIds.has(pid)).length, avail, availAll, done, level: lv, open: konto.open,
       lessons: LESSONS.map(L => ({ id: L.id, title: L.title, weak: L.weak, steps: L.steps.length })),
       lessonsDone: [...new Set([...lessonsDone, ...LESSONS.filter(L => this.store.meta("lesson|" + L.id)).map(L => L.id)])] }) };
   }
@@ -1209,6 +1212,7 @@ export class Backend {
     else if (g.analysis.dv !== analysis.DEEP_VERSION) this.enqueue("deep:" + gid, true);
     else if (g.analysis.zv !== analysis.ZUSATZ_VERSION) { this.enqueue("zusatz:" + gid, true); try { g.why = whyGame(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren/Patzer", gid, e); } }
     else try { g.why = whyGame(src, g.analysis, this.themesOf(src)); } catch (e) { console.error("Warum verloren/Patzer", gid, e); }
+    this.addMain(g, src);
     const r = this.store.meta("why|" + gid);
     g.why_reason = r ? r.r : null;
     g.why_detail = r && r.r === "seen" ? cleanDetail(r.d) : null;
@@ -1228,6 +1232,78 @@ export class Backend {
       a.moves.forEach((m, i) => { if (m.tag && (i % 2 === 0) === !!g.me_white && ["mistake", "blunder", "miss"].includes(m.cls)) n[m.tag] = (n[m.tag] || 0) + 1; });
     }
     return (this._cache.tagCount = { n, games });
+  }
+  // ---------- Merksaetze (js/merksatz.js) ----------
+  rulesAll() {
+    const out = [];
+    for (const [k, v] of this.store.m.meta) if (k.startsWith("rule|") && v && !v.del) out.push(v);
+    return out.sort((a, b) => b.t0 - a.t0);
+  }
+  themesAt(g, ply) {
+    const th = this.themesOf(g), e = th && th.errors.find(x => x.ply === ply);
+    return merksatz.sortThemes(e ? e.themes : []);
+  }
+  // Partieanalyse: der eine Hauptfehler (Wendepunkt bzw. groesster Patzer), sein Merksatz und passende fruehere
+  addMain(g, src) {
+    const t = g.why && g.why.turn;
+    g.main = null; g.rule = null;
+    if (!t) return;
+    const ids = this.themesAt(src, t.ply), rules = this.rulesAll(), mine = merksatz.ruleOf(rules, g.id);
+    g.main = { ply: t.ply, san: t.san, themes: ids.map(id => ({ id, name: merksatz.themeName(id) })),
+      same: rules.filter(r => r !== mine && ids.includes(r.theme)).slice(0, 3).map(r => ({ id: r.id, text: r.text, n: r.games.length })) };
+    g.rule = mine && { id: mine.id, text: mine.text, theme: mine.theme, n: mine.games.length };
+  }
+  putRule(r) { return this.store.put("meta", "rule|" + r.id, r, { sync: "rule" }); }
+  ruleById(id) { const r = this.store.meta("rule|" + id); if (!r || r.del) throw new Error("Merksatz nicht gefunden"); return r; }
+  mainOf(gid) {
+    const g = this.store.get("games", gid), a = g && this.analysisOf(gid), w = a && whyGame(g, a, this.themesOf(g));
+    if (!w || !w.turn) throw new Error("Zu dieser Partie gibt es keinen Hauptfehler");
+    return { gid, ply: w.turn.ply, san: w.turn.san };
+  }
+  // Merksatz zur Partie schreiben oder aendern
+  async rule_save(gid, text, theme) {
+    const old = merksatz.ruleOf(this.rulesAll(), gid), t = now();
+    await this.putRule(old ? merksatz.edit(old, text, theme, t) : merksatz.create(uid(), text, theme, this.mainOf(gid), t));
+    return this.ruleState(gid);
+  }
+  // "Passt wieder": die Partie gehoert zu einem frueheren Merksatz
+  async rule_same(gid, id) {
+    const t = now(), r = this.ruleById(id), game = this.mainOf(gid), old = merksatz.ruleOf(this.rulesAll(), gid);
+    if (old && old.id !== id) await this.putRule(merksatz.dropGame(old, gid, t));
+    await this.putRule(merksatz.addGame(r, game, t));
+    return this.ruleState(gid);
+  }
+  ruleState(gid) { const g = this.game(gid); return { rule: g.rule, main: g.main }; }
+  async rule_del(id) { const r = this.ruleById(id); await this.putRule({ ...r, del: 1, ts: now() }); return { ok: true }; }
+  async rule_rate(id, ok) {
+    const { rule, days } = merksatz.rate(this.ruleById(id), ok, now());
+    await this.putRule(rule);
+    return { days };
+  }
+  // Alle Merksaetze mit Wirkung (Partien seither), Stellung des letzten Hauptfehlers und dem haeufigsten Muster
+  rules() {
+    const t = now(), all = this.rulesAll();
+    const later = all.length ? this.themed().map(([gid, th]) => ({ t: this.store.get("games", gid).end_time, themes: new Set(th.errors.filter(e => e.me).flatMap(e => e.themes)) })) : [];
+    const list = all.map(r => {
+      const at = [...r.games].sort((a, b) => b.ts - a.ts).find(x => this.store.has("games", x.gid));
+      const g = at && this.store.get("games", at.gid), a = g && this.analysisOf(g.id), m = a && a.moves[at.ply - 1];
+      return { id: r.id, text: r.text, theme: r.theme, name: merksatz.themeName(r.theme), n: r.games.length, t0: r.t0, due: r.due <= t, next: r.due, since: merksatz.since(r, later),
+        pos: g ? { gid: g.id, ply: at.ply, san: at.san, moves: g.moves.slice(0, at.ply - 1), uci: g.moves[at.ply - 1], best: m ? m.best || null : null, best_san: m ? m.best_san || "" : "",
+          color: g.me_white ? "w" : "b", opponent: g.me_white ? g.black : g.white } : null };
+    });
+    const top = merksatz.topPattern(all);
+    return { list, top: top && { ...top, name: merksatz.themeName(top.theme) } };
+  }
+  // Tagesplan: frische Partien (seit gestern) mit Hauptfehler ohne Merksatz, heute geschriebene und abgefragte
+  rulesToday(day) {
+    const rules = this.rulesAll(), t = now(), open = [];
+    for (const g of this.gamesAll().filter(g => g.end_time >= merksatz.dayStart(day, -1) && g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time)) {
+      const a = this.analysisOf(g.id);
+      if (!a || merksatz.ruleOf(rules, g.id)) continue;
+      try { const w = whyGame(g, a, this.themesOf(g)); if (w && w.turn) open.push(g.id); } catch (e) { console.error("Hauptfehler", g.id, e); }
+    }
+    return { main: { open: open.length, gid: open[0] || null, done: rules.reduce((n, r) => n + r.games.filter(x => x.ts >= day).length, 0) },
+      rules: { due: rules.filter(r => r.due <= t).length, done: rules.filter(r => r.last >= day).length } };
   }
   // Eigener Grund fuer den Wendepunkt (optional, pro Partie); r = null loescht
   // d (nur bei "seen"): was genau uebersehen wurde, { k, by?, of? } (whylost.DETAILS/PIECES)
@@ -1271,6 +1347,7 @@ export class Backend {
       case "profile": return this.profile();
       case "why_stats": return this.why_stats();
       case "konto": return this.lernkonto();
+      case "rules": return this.rules();
       case "today": return this.today(q.target, (q.done || "").split(",").filter(Boolean));
       case "conv": return this.conv_next(q.skip || "", q.id || "");
       case "tactics": return this.tactic_stats(q.tc || "");
@@ -1322,6 +1399,10 @@ export class Backend {
       case "conv_result": return this.conv_result(String(d.id), d.result, d.plies || 0);
       case "rate": return this.rate(d.id, !!d.ok, d);
       case "why_reason": return this.why_reason(String(d.id), d.r ?? null, d.d ?? null);
+      case "rule_save": return this.rule_save(String(d.id), d.text, d.theme || "");
+      case "rule_same": return this.rule_same(String(d.id), String(d.rule));
+      case "rule_del": return this.rule_del(String(d.rule));
+      case "rule_rate": return this.rule_rate(String(d.rule), !!d.ok);
       case "save": return this.save(d);
       case "import_pgn": return this.import_pgn(d.text, d.side);
       case "import_lichess": return this.import_lichess(d.user, d.max);

@@ -11,6 +11,7 @@ function showPlay() {
       <h2>Deine Farbe</h2><div class="colors">${[["w", "Weiß"], ["r", "Zufall"], ["b", "Schwarz"]].map(([c, t]) => `<button type="button" data-c="${c}" class="${c === setup.color ? "on" : ""}">${t}</button>`).join("")}</div>
       <h2>Bedenkzeit</h2><div class="times">${TIMES.map(([v, t]) => `<button type="button" data-t="${v}" class="${v === setup.time ? "on" : ""}">${t}</button>`).join("")}</div>
       <label class="check"><input type="checkbox" id="trainer"${setup.trainer ? " checked" : ""}><span>Meine Schwächen testen<br><span class="dim">Der Bot baut Drohungen ein, die du oft übersiehst, und lässt dir ab und zu eine Taktik-Chance. Er spielt dadurch etwas stärker.</span></span></label>
+      <label class="check"><input type="checkbox" id="checkon"${setup.check ? " checked" : ""}><span>Checkliste vor dem Zug<br><span class="dim">Drei Fragen und dein wichtigster Merksatz stehen neben dem Brett, damit sie zur Gewohnheit werden.</span></span></label>
       ${setup.trainer && setup.focus ? `<p class="dim" id="focus">Schwerpunkt aus deinem Lernkonto: <b>${esc(setup.focusName || setup.focus)}</b> <button type="button" class="quiet" id="nofocus">ohne Schwerpunkt</button></p>` : ""}
       <h2>Versteckte Fehler des Bots</h2><div class="times">${HIDDEN.map(([v, t]) => `<button type="button" data-h="${v}" class="${v === setup.hidden ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="dim">Ab und zu spielt der Bot einen Zug, der gut aussieht, aber an einer Taktik scheitert. Finde die Widerlegung.</div>
@@ -19,6 +20,7 @@ function showPlay() {
       <label class="check"><input type="checkbox" id="botpre"${setup.botPremove ? " checked" : ""}><span>Bot darf vormerken<br><span class="dim">Nur mit Uhr: In Zeitnot (und bei klaren Zurückschlägen im Blitz) merkt der Bot seinen Zug vor und zieht sofort.</span></span></label>
       <button type="button" class="primary" id="start">Partie starten</button>`;
     document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { setSound(b.dataset.s); showPlay(); });
+    $("#checkon").onchange = e => setCheck(e.target.checked);
     $("#premove").onchange = e => { setup.premove = e.target.checked; localStorage.setItem("premove", e.target.checked ? "1" : "0"); };
     $("#botpre").onchange = e => { setup.botPremove = e.target.checked; localStorage.setItem("botPremove", e.target.checked ? "1" : "0"); };
     document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { setup.time = b.dataset.t; showPlay(); });
@@ -49,14 +51,14 @@ function showPlay() {
   showClock();
   const text = o ? (o.result === "1/2-1/2" ? "Remis" : (o.result === "1-0") === (play.color === "w") ? "Gewonnen!" : "Verloren") : play.busy ? (pre ? "Der Bot überlegt ... (du kannst vormerken)" : "Der Bot überlegt ...") : "Du bist am Zug";
   const back = past && !o ? `<p class="dim">Du siehst gerade ${plyName(play.at)}. <button type="button" class="quiet" id="live">Zur aktuellen Stellung</button></p>` : "";
-  $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${back}${o ? `<div class="dim">${o.reason}</div>${testReport()}${play.review ? whyBox(play.review, false) : play.whyWait ? '<p class="dim" id="why-wait">Stockfish analysiert die Partie, gleich steht hier, warum du verloren hast ...</p>' : ""}` : ""}${play.error ? `<p>${play.error}</p>` : ""}
+  $("#panel").innerHTML = `<p class="result" role="status">${text}</p>${back}${o ? `<div class="dim">${o.reason}</div>${testReport()}${play.review ? ruleBox(play.review) + whyBox(play.review, false) : play.whyWait ? '<p class="dim" id="why-wait">Stockfish analysiert die Partie, gleich steht hier, warum du verloren hast ...</p>' : ""}` : checkBox(play)}${play.error ? `<p>${play.error}</p>` : ""}
     <div class="actions">${o ? `${play.saved ? '<button type="button" class="primary" id="ana">Partie analysieren</button>' : ""}<button type="button" id="new">Neue Partie</button>`
       : `<button type="button" id="snd" title="Töne">Töne: ${SOUNDS.find(x => x[0] === sound.level)[1]}</button><button type="button" id="undo"${play.busy || play.clock || play.moves.length < 2 ? " disabled" : ""}>Zug zurücknehmen</button><button type="button" id="resign"${play.busy ? " disabled" : ""}>${play.moves.length < 2 ? "Abbrechen" : "Aufgeben"}</button>`}</div>${moveList(play.sans, null)}`;
   markMove(past ? play.at : play.moves.length);
   bindMoves(n => { play.at = n >= play.moves.length ? null : n; showPlay(); });
   if ($("#live")) $("#live").onclick = () => { play.at = null; showPlay(); };
   if ($("#ana")) $("#ana").onclick = () => openGame(play.saved, play.review && play.review.why && play.review.why.turn ? play.review.why.turn.ply : 0);
-  if (play.review) bindWhy(play.review);
+  if (play.review) { bindWhy(play.review); bindRule(play.review); }
   if ($("#new")) $("#new").onclick = () => { play = null; setView("play"); };
   if ($("#undo")) $("#undo").onclick = undo;
   if ($("#snd")) $("#snd").onclick = () => { const i = SOUNDS.findIndex(x => x[0] === sound.level); setSound(SOUNDS[(i + 1) % SOUNDS.length][0]); showPlay(); };
@@ -72,6 +74,7 @@ async function startGame() {
   play = { level: setup.level, color, flip: color === "b", busy: true, moves: [], sans: [], fen: START, turn: "w", legal: [],
     trainer: setup.trainer, focus: setup.trainer ? setup.focus || "" : "", tests: [], hidden: setup.hidden && Math.random() < 1 / setup.hidden ? 14 + (Math.random() * 30 | 0) : 0, clock: setup.time ? { me: base, bot: base, base, inc } : null };
   refresh();
+  if (setup.check) loadPlayRule(play);
   try {
     Object.assign(play, await api("position", { moves: [] }));
     if (color === "b") await botMove();
