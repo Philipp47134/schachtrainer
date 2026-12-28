@@ -42,9 +42,9 @@ const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
 // Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
-const TAB_OF = { review: "games", import: "games", learn: "train", koord: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
+const TAB_OF = { review: "games", import: "games", learn: "train", koord: "train", rules: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
-  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"], ["koord", "Koordinaten"]],
+  train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"], ["rules", "Merksätze"], ["koord", "Koordinaten"]],
   stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
 };
 let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
@@ -57,7 +57,7 @@ function subnav() {
   const tab = TAB_OF[view] || view, el = $("#subnav"), items = SUBNAV[tab];
   el.hidden = !items;
   if (!items) { el.innerHTML = ""; return; }
-  const cur = tab === "train" ? (view === "learn" || view === "koord" ? view : trainMode) : view;
+  const cur = tab === "train" ? (["learn", "koord", "rules"].includes(view) ? view : trainMode) : view;
   el.innerHTML = items.map(([k, t]) => `<button type="button" data-sub="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
   el.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => {
     const k = b.dataset.sub;
@@ -78,21 +78,23 @@ function blankBoard() { board.fen = START; board.flip = false; names(); evalBar(
 function setView(v) {
   if (typeof stopAnim === "function") { animPending = null; stopAnim(false); }
   if (view === "koord") koordLeave();
-  view = v; idea = null; look = null;
+  view = v; idea = null; look = null; ruleQuiz = null;
+  if (v !== "train") motif = null;
   const tab = TAB_OF[v] || v;
   for (const t of ["today", "games", "play", "train", "stand", "set"]) $("#tab-" + t).classList.toggle("on", t === tab);
-  if (v === "learn" || v === "train" || v === "koord") localStorage.setItem("lastPractice", lastPractice = v);
+  if (v === "learn" || v === "train" || v === "koord" || v === "rules") localStorage.setItem("lastPractice", lastPractice = v);
   if (tab === "stand") localStorage.setItem("lastStand", lastStand = v);
   subnav();
-  Object.assign(board, { arrow: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null, noCoord: false, paint: null, big: null });
+  Object.assign(board, { arrow: null, bad: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null, noCoord: false, paint: null, big: null });
   if (v === "games") { blankBoard(); listPanel(); }
   if (v === "import") { blankBoard(); importPanel(); }
   if (v === "play") showPlay();
+  if (v === "rules") { blankBoard(); if (rulesData) rulesPanel(); else $("#panel").innerHTML = "<h2>Deine Merksätze</h2><p>Wird geladen ...</p>"; loadRules(); }
   if (v === "weak") { blankBoard(); loadProfile(); }
   if (v === "open") { blankBoard(); openFam = null; loadOpenings(); }
   if (v === "train") { names(); evalBar(null); draw(); }
   $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today" || v === "open");
-  $("main").classList.toggle("noboard", v === "games" || v === "import" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today");
+  $("main").classList.toggle("noboard", v === "games" || v === "import" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today" || v === "rules");
   if (v === "prog") loadProgress();
   if (v === "today") { blankBoard(); loadToday(); }
   if (v === "goal") { blankBoard(); loadGoal(); }
@@ -101,7 +103,7 @@ function setView(v) {
   if (v === "koord") koordPanel();
   if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", !["review", "play", "train", "learn"].includes(v));
-  $("#controls").style.visibility = v === "learn" || v === "koord" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "koord" || v === "rules" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -138,22 +140,26 @@ function listPanel() {
 }
 
 // ---------- Analyse ----------
-async function openGame(id, at = 0) {
+async function openGame(id, at = 0, tab = null) {
   review = await api("game?id=" + encodeURIComponent(id));
   setView("review");
+  if (tab) reviewTab = { id, tab };
+  goMain = tab === "why" ? id : null;
   board.flip = !review.me_white;
   ply = 0; showBest = false; review.bestAt = {};
   reviewPanel();
-  go(at);
+  go(at || ply);
   poll();
 }
 // Partieanalyse oben in drei Knoepfe aufgeteilt (immer nur ein Bereich offen):
 // "Partie" (Graph, Eroeffnungsbuch, PGN) | "Bewertung" (Genauigkeit, Game Rating, Zugarten) | "Warum verloren?"
 // (Niederlage) bzw. "Warum Patzer?"/"Warum Fehler?" (Sieg oder Remis mit eigenem Patzer/Fehler).
 // Zugliste, Erklaerung und Fehler-Spruenge bleiben immer sichtbar.
+let goMain = null;   // Partie, die gleich beim Hauptfehler stehen soll (er steht evtl. erst nach der Nachanalyse fest)
 let reviewTab = null; // { id, tab }: nur nach Klick gemerkt, sonst Standard (bei Niederlage "Warum verloren?")
 function reviewPanel() {
   const g = review, a = g.analysis;
+  if (goMain === g.id && g.main) { if (!ply) ply = g.main.ply; goMain = null; }
   const word = { win: "Gewonnen", loss: "Verloren", draw: "Remis" }[outcomeOf(g)];
   const who = g.me_white ? ["Du", g.black] : [g.white, "Du"];
   const tabs = [["more", "Partie"], ["rate", "Bewertung"], g.why ? ["why", g.why.title] : null].filter(Boolean);
@@ -164,7 +170,7 @@ function reviewPanel() {
     <div class="seg rtabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${n}</button>`).join("")}</div></div>
     <h2 style="margin-top:12px">${word} gegen ${esc(g.me_white ? g.black : g.white)}</h2>
     <div class="dim">${g.eroeffnung && g.eroeffnung.eco ? esc(g.eroeffnung.eco) + " " : ""}${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf ${g.source === "lichess" ? "Lichess" : g.source === "chess.com" ? "chess.com" : "der Quelle"} ansehen</a>` : ""}</div>`;
-  h += sec("why", whyBox(g, true));
+  h += sec("why", ruleBox(g) + whyBox(g, true));
   let rate = "";
   if (a) {
     const pct = v => v == null ? "–" : v.toFixed(1).replace(".", ",") + " %";
@@ -191,6 +197,7 @@ function reviewPanel() {
   $("#pgn-save").onclick = () => exportOne(g);
   $("#best").onclick = toggleBest;
   bindWhy(g, () => go(g.why.turn.ply));
+  bindRule(g, () => go(g.main.ply));
   if ($("#dev-go")) $("#dev-go").onclick = () => go(g.eroeffnung.dev.ply);
   bindMoves(go);
   if (a) {

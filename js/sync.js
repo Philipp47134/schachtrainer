@@ -9,7 +9,7 @@ const SINCE_KEYS = ["syncSince", "syncSinceK", "syncSinceI", "syncSinceN"];
 // Einmalige Umstellung: vorhandene Analysen kompakt neu hochladen und die alten, vollen Zeilen am Server loeschen
 const MIGRATE_FLAG = "kompaktAnalyse1";
 // Einstellungen, die mit den anderen Geraeten abgeglichen werden (main.js nutzt dieselbe Liste)
-export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "lichessUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone", "koordStand"];
+export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "lichessUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone", "koordStand", "checkOn"];
 // Listen, die nicht ueberschrieben, sondern vereinigt werden (sonst geht auf einem Geraet Erledigtes verloren)
 const UNION_KEYS = ["lessonsDone"];
 const parseList = s => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -30,6 +30,8 @@ export function mergeKoord(a, b) {
 
 // Eintraege im meta-Speicher, die nur einmal geschrieben werden (Lernkonto: Lektion erledigt mit Datum, Konvertieren-Fehler)
 const LOG_KINDS = ["lesson", "convrev", "lessonrun"];
+// Eintraege im meta-Speicher, die sich aendern duerfen (Neueres gewinnt): Gruende und Merksaetze
+const NEWER_KINDS = ["why", "rule"];
 // Fest eingebautes Supabase-Projekt "Schachtrainer" (nur Publishable Key, nie service_role!)
 export const DEFAULT_CONFIG = { url: "https://semaenxhrwepixpetixq.supabase.co", key: "sb_publishable_sCG1yC6VybpvA-OV2RVQpQ_boBJmMR1" };
 // Merker je Konto: alle lokalen Daten wurden einmal komplett hochgeladen
@@ -38,7 +40,7 @@ const FULL_KEY = user => "syncFull|" + user;
 const CC_KEY = user => "syncCC|" + user;
 // Stand der bekannten Zeilen-Arten. Aeltere App-Versionen ueberspringen unbekannte Arten (z. B. ccgames vor PR #84), ruecken
 // den Merker aber trotzdem weiter -> diese Zeilen kaemen nie an. Steigt die Zahl, holt das Geraet einmal alles neu (idempotent).
-const PULL_VERSION = "2", PULL_KEY = "syncPullV";
+const PULL_VERSION = "3", PULL_KEY = "syncPullV";
 
 // Wert fuer PostgREST-Filter in Anfuehrungszeichen (id kann Doppelpunkte o. ae. enthalten)
 const q = v => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -172,7 +174,7 @@ export class Sync {
   rowFor(kind, id) {
     if (LOG_KINDS.includes(kind)) return this.store.meta(kind + "|" + id);
     if (kind === "settings") return this.settingsRow();
-    if (kind === "why") return this.store.meta("why|" + id);
+    if (NEWER_KINDS.includes(kind)) return this.store.meta(kind + "|" + id);
     if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
     if (kind === "botgames" || kind === "ccgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, colf, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
     return this.store.get(kind, id) ?? null;
@@ -248,7 +250,7 @@ export class Sync {
     keys.push(...this.ccKeys(seen));
     for (const k of st.m.meta.keys()) {
       const kind = String(k).split("|")[0];
-      if ((LOG_KINDS.includes(kind) || kind === "why") && String(k).includes("|")) keys.push(k);
+      if ((LOG_KINDS.includes(kind) || NEWER_KINDS.includes(kind)) && String(k).includes("|")) keys.push(k);
     }
     if (st.meta("customPieces")) keys.push("pieces|customPieces");
     keys.push("settings|settings-dirty");
@@ -297,7 +299,7 @@ export class Sync {
         if (d.v && !LS.getItem("piecesSeen")) { LS.setItem("piecesSeen", 1); LS.setItem("pieceSet", "custom"); }
         return true;
       }
-      case "why": { const o = st.meta("why|" + id); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("meta", "why|" + id, d, { sync: null }); return true; }
+      case "why": case "rule": { const k = kind + "|" + id, o = st.meta(k); if (o && (o.ts || 0) >= (d.ts || 0)) return false; await st.put("meta", k, d, { sync: null }); return true; }
       case "settings": {
         const v = d.v || {}, mine = {};
         for (const k of UNION_KEYS) mine[k] = LS.getItem(k);

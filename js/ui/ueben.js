@@ -6,7 +6,9 @@
 async function openPuzzle(query) {
   trainMode = "tasks"; localStorage.setItem("trainMode", "tasks");
   const skip = puzzle ? puzzle.id : "";
+  if (motif && (query || trainTheme !== motif.theme)) motif = null;
   setView("train");
+  if (motif && Date.now() >= motif.end) return motifEnd(false);
   let z;
   try {
     z = await api("puzzle?" + (query || `theme=${trainTheme}&skip=${encodeURIComponent(skip || "")}`));
@@ -14,8 +16,9 @@ async function openPuzzle(query) {
   } catch { $("#panel").innerHTML = `<p>${OFFLINE}</p>`; return; }
   if (view !== "train") return;
   if (z.none) {
+    if (motif) return motifEnd(true);
     puzzle = null;
-    $("#panel").innerHTML = `<h2>Gerade keine Aufgabe</h2><p>Hier hast du alles gelöst, was fällig ist. Neue Aufgaben entstehen aus deinen nächsten Partien.</p>${trainTheme ? '<button type="button" id="all">Alle Themen üben</button>' : ""}`;
+    $("#panel").innerHTML = `<h2>Gerade keine Aufgabe</h2><p>Hier hast du alles gelöst, was fällig ist. Neue Aufgaben entstehen aus deinen nächsten Partien.</p>${lichessLink(trainTheme) ? `<p>${lichessLink(trainTheme)}</p>` : ""}${trainTheme ? '<button type="button" id="all">Alle Themen üben</button>' : ""}`;
     if ($("#all")) $("#all").onclick = () => { trainTheme = ""; openPuzzle(); };
    
     return;
@@ -32,9 +35,9 @@ function trainPanel(msg = "") {
     check: own ? (z.after.check ? (z.color === "w" ? "b" : "w") : null) : miss ? (z.miss.check ? z.color : null) : z.pos.check ? z.color : null, sel: null, mark: null,
     arrow: miss ? z.miss.reply : done && !own ? z.best : null, side: ask ? z.color : null, legal: ask ? z.pos.legal : [] });
   names(); draw();
-  $("#panel").innerHTML = `<h2>${done ? "Lösung" : `${z.color === "w" ? "Weiß" : "Schwarz"} am Zug: ${z.avoid ? "Finde einen Zug ohne Blunder" : z.step > 1 ? `Finde den ${z.step}. Zug` : "Finde einen guten Zug"}`}</h2>
+  $("#panel").innerHTML = `${motifLine()}<h2>${done ? "Lösung" : `${z.color === "w" ? "Weiß" : "Schwarz"} am Zug: ${z.avoid ? "Finde einen Zug ohne Blunder" : z.step > 1 ? `Finde den ${z.step}. Zug` : "Finde einen guten Zug"}`}</h2>
     <p class="dim">Aus deiner Partie gegen ${esc(z.opponent)}, Zug ${Math.ceil(z.ply / 2)}. ${done ? "" : trainTheme === "collapse" ? `Du stehst auf Gewinn (${Math.round(z.chance * 100)} %). Hier hast du den Sieg verspielt. Bring ihn sicher nach Hause.` : "Hier ging es schief."}</p><div role="status">${msg}</div>
-    ${done ? `<p>Du hast damals ${z.played} gespielt. ${esc(z.text)}</p><p>Beste Fortsetzung: ${z.line}</p>${z.themes.length ? `<p class="dim">Thema: ${z.themes.join(", ")}</p>` : ""}` : z.hinted ? `<p>${z.hint}</p>` : ""}
+    ${done ? `<p>Du hast damals ${z.played} gespielt. ${esc(z.text)}</p><p>Beste Fortsetzung: ${z.line}</p>${z.themes.length ? `<p class="dim">Thema: ${z.themes.join(", ")}</p>` : ""}${z.rule ? `<p class="rule-text">Dein Merksatz dazu: „${esc(z.rule)}“</p>` : ""}` : z.hinted ? `<p>${z.hint}</p>` : ""}
     <div class="actions">${done ? '<button type="button" class="primary" id="next">Nächste Aufgabe</button><button type="button" id="game">Partie ansehen</button>' + (z.after && z.pv && z.pv.length ? '<button type="button" id="idea">Idee nochmal zeigen</button>' : "")
       : `${miss ? '<button type="button" class="primary" id="again">Nochmal versuchen</button>' : ""}<button type="button" id="hint"${z.hinted ? " disabled" : ""}>Tipp</button><button type="button" id="show">Lösung zeigen</button>`}</div>`;
  
@@ -455,6 +458,7 @@ async function solve(u) {
 async function endPuzzle(ok, msg) {
   const z = puzzle;
   z.state = "done";
+  if (motif) { motif.n++; if (ok) motif.ok++; }
   const r = await api("rate", { id: z.id, ok, uci: z.first, sec: (Date.now() - z.t0) / 1000, hint: !!z.hinted, shown: !!z.shown }).catch(() => null);
   if (puzzle !== z || view !== "train") return;
   z.msg = msg + (r ? `<p class="dim">${ok ? `Kommt in ${r.days} ${r.days === 1 ? "Tag" : "Tagen"} wieder.` : "Kommt bald noch einmal dran."}</p>` : "");

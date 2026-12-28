@@ -10,11 +10,14 @@
 //   done:    { puzzles, ok, by: { thema: n }, bot, conv, lessons: [Lektions-ids, heute erledigt] }
 //   lessons: [{ id, title, weak: [...], steps: n }]  (weak "collapse" = Thema "conv")
 //   lessonsDone: [ids]   level: Bot-Stufe fuer die Trainingspartie   open: nicht ausgewertete Partien
+//   main:    { open: Partien von gestern/heute, deren Hauptfehler noch keinen Merksatz hat, done: heute geschrieben, gid }
+//   rules:   { due: faellige Merksaetze, done: heute abgefragt }  (merksatz.js)
 //   openings: wiederholte Eroeffnungsfehler (I7), wichtigster zuerst:
 //            [{ family, color, n, moveNo, san, best, puzzle, later: Aufgabe erst spaeter wieder faellig, today: heute geuebt }]
 //
 // Ausgang: { focus, items: [{ kind, text, n, of, optional, theme?, lesson?, level? }], progress: { n, of, pct, all }, today }
 
+import { ASK_MAX, MAIN_MAX } from "./merksatz.js";
 export const PLAN = [8, 5, 3];       // Aufgaben pro Tag fuer die 3 wichtigsten Schwaechen
 export const CONV_PLAN = 3;          // Gewinnstellungen verwerten, wenn "Gewinn verwerten" eine der Schwaechen ist
 export const FREE = 10;              // ohne erkannte Schwaeche: Aufgaben aus deinen Partien
@@ -64,6 +67,11 @@ export function plan(inp) {
   // Wichtigste Schwaeche: erste wiederkehrende; gibt es keine, das schwaechste bekannte Thema (nur zur Info)
   const focus = focusList[0] || konto.themes.find(t => t.score != null && t.level !== "gefestigt") || null;
   const items = [];
+  // Merksaetze zuerst: Hauptfehler festhalten, solange die Partie frisch ist, dann alte Regeln aus dem Kopf abrufen
+  const mainN = Math.min(inp.main ? inp.main.done : 0, MAIN_MAX), mainAll = inp.main ? Math.min(MAIN_MAX, mainN + inp.main.open) : 0;
+  if (mainAll) items.push({ kind: "main", text: `Hauptfehler festhalten: ${mainAll} ${mainAll === 1 ? "Partie" : "Partien"}`, n: mainN, of: mainAll, game: inp.main.gid || null });
+  const askN = Math.min(inp.rules ? inp.rules.done : 0, ASK_MAX), askAll = inp.rules ? Math.min(ASK_MAX, askN + inp.rules.due) : 0;
+  if (askAll) items.push({ kind: "rule", text: `${askAll} ${askAll === 1 ? "Merksatz" : "Merksätze"} abfragen`, n: askN, of: askAll });
   const repsAll = inp.due + inp.reps;
   if (repsAll > 0) items.push({ kind: "rep", text: `${repsAll} ${repsAll === 1 ? "fällige Wiederholung" : "fällige Wiederholungen"}`, n: Math.min(inp.reps, repsAll), of: repsAll });
   const les = pickLesson(focusList.length ? focusList : focus ? [focus] : [], inp.lessons, inp.lessonsDone, done.lessons);

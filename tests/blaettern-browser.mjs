@@ -35,7 +35,7 @@ async function run(viewport, name) {
   page.on("pageerror", e => { if (!/Failed to fetch/.test(e.message)) errors.push(e.message); });
   page.on("console", m => { if (m.type() === "error" && !/chess\.com|Failed to load resource|net::|Failed to fetch/.test(m.text())) errors.push(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/index.html`);
-  await page.waitForFunction(() => window.BACKEND, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.BACKEND && typeof timer !== "undefined" && timer, null, { timeout: 60000 });
   await page.evaluate(async gs => {
     await BACKEND.store.putMany("games", gs.map(g => [g.id, { ...g, analysis: undefined }]));
     for (const g of gs) await BACKEND.store.put("analysis", g.id, g.analysis, { sync: null });
