@@ -9,11 +9,24 @@ const SINCE_KEYS = ["syncSince", "syncSinceK", "syncSinceI", "syncSinceN"];
 // Einmalige Umstellung: vorhandene Analysen kompakt neu hochladen und die alten, vollen Zeilen am Server loeschen
 const MIGRATE_FLAG = "kompaktAnalyse1";
 // Einstellungen, die mit den anderen Geraeten abgeglichen werden (main.js nutzt dieselbe Liste)
-export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "lichessUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone"];
+export const SETTING_KEYS = ["sound", "soundVol", "pieceSet", "boardTheme", "hiddenRate", "premove", "botPremove", "trainMode", "convLevel", "chesscomUser", "lichessUser", "eloGoal", "eloGoalTc", "eloGoalStart", "eloGoalSince", "lessonsDone", "koordStand"];
 // Listen, die nicht ueberschrieben, sondern vereinigt werden (sonst geht auf einem Geraet Erledigtes verloren)
 const UNION_KEYS = ["lessonsDone"];
 const parseList = s => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 export function unionList(a, b) { const out = parseList(a); for (const x of parseList(b)) if (!out.includes(x)) out.push(x); return out; }
+
+// Koordinaten-Training: { sq: { "we4": { n, e, t, u } }, best: { sag_w: Punkte }, rs } von zwei Geraeten vereinigen.
+// Je Feld gewinnt der Stand mit mehr Antworten (gleich viele: der neuere), beim Rekord der hoehere.
+// rs = Zeitpunkt des letzten Zuruecksetzens: Felder von davor fallen weg.
+export function mergeKoord(a, b) {
+  const [x, y] = [a, b].map(s => { try { return JSON.parse(s || "{}") || {}; } catch { return {}; } }), rs = Math.max(x.rs || 0, y.rs || 0), sq = {}, best = {};
+  for (const k of [...new Set([...Object.keys(x.sq || {}), ...Object.keys(y.sq || {})])].sort()) {
+    const c = [x, y].map(o => (o.sq || {})[k]).filter(s => s && (s.u || 0) > rs).sort((p, q) => q.n - p.n || q.u - p.u);
+    if (c.length) sq[k] = c[0];
+  }
+  for (const k of [...new Set([...Object.keys(x.best || {}), ...Object.keys(y.best || {})])].sort()) best[k] = Math.max((x.best || {})[k] || 0, (y.best || {})[k] || 0);
+  return { sq, best, rs };
+}
 
 // Eintraege im meta-Speicher, die nur einmal geschrieben werden (Lernkonto: Lektion erledigt mit Datum, Konvertieren-Fehler)
 const LOG_KINDS = ["lesson", "convrev", "lessonrun"];
@@ -288,6 +301,7 @@ export class Sync {
       case "settings": {
         const v = d.v || {}, mine = {};
         for (const k of UNION_KEYS) mine[k] = LS.getItem(k);
+        const koord = LS.getItem("koordStand");
         const newer = (d.ts || 0) > +(LS.getItem("settingsTs") || 0);
         if (newer) { for (const [k, x] of Object.entries(v)) LS.setItem(k, x); LS.setItem("settingsTs", d.ts); }
         // Listen immer vereinigen; hatte dieses Geraet etwas, das am Server fehlt, wieder hochschicken
@@ -297,6 +311,11 @@ export class Sync {
           const u = unionList(mine[k], v[k]), s = JSON.stringify(u);
           if (s !== LS.getItem(k)) LS.setItem(k, s);
           if (u.length > parseList(v[k]).length) more = true;
+        }
+        if (koord !== null || v.koordStand !== undefined) {
+          const s = JSON.stringify(mergeKoord(koord, v.koordStand));
+          if (s !== LS.getItem("koordStand")) LS.setItem("koordStand", s);
+          if (s !== JSON.stringify(mergeKoord(v.koordStand, null))) more = true;
         }
         if (more) this.settingsChanged();
         return newer;

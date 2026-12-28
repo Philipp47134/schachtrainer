@@ -1,5 +1,7 @@
 # Tests
 
+**Koordinaten-Trainer (28.12.):** `node tests/koordinaten-browser.mjs [--shots Ordner]` prüft Üben → Koordinaten (`js/ui/koordinaten.js`) mit nachgestellter Spracherkennung: Feld nennen, Feld finden, Uhr, Rekord, Protokoll, Abbrechen, Eintippen ohne Mikrofon, Handy. Vereinigen mehrerer Geräte: `node tests/phase-a.mjs`.
+
 **Zurückblättern (26.12.):** `node tests/blaettern-browser.mjs [--shots Ordner]` prüft Pfeiltasten und Knöpfe bei Aufgabe, Konvertieren, Lektion, laufender Bot-Partie und Partieanalyse (`js/ui/blaettern.js`).
 
 **Opfer beim Zurückschlagen (25.12.):** `node tests/opfer-browser.mjs [--shots Ordner]` rechnet die Partie mit 8.Sxb5 mit der echten Engine (muss !! sein) und prüft, dass alte Analysen nachgezogen werden.

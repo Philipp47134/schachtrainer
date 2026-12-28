@@ -347,3 +347,33 @@ body.dropping::after { content: "PGN-Datei hier loslassen zum Importieren"; posi
 .kirow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .kirow input { flex: 1 1 220px; min-width: 0; padding: 6px 8px; font: inherit; }
 .ki-cost { font-size: .9em; }
+/* Koordinaten-Training (js/ui/koordinaten.js): Rand zeigt, welche Farbe unten ist */
+#board .paint { display: flex; align-items: center; justify-content: center; font-size: calc(var(--sq) * .5); font-weight: 800; color: #fff; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+#board .paint.heat { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+#board .paint.target { background: #5fae74; box-shadow: inset 0 0 0 3px #2f7a4f; }
+#board .paint.ok { background: #3f9a63; } #board .paint.bad { background: #d14a3c; }
+#board .big { inset: 0 !important; width: 100%; height: 100%; z-index: 5; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-size: calc(var(--sq) * 1.9); font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 2px 0 #1b2126, 0 0 18px #1b2126, 0 0 4px #000; animation: ko-big 1.55s forwards; }
+@keyframes ko-big { 0%, 77% { opacity: 1; } 100% { opacity: 0; } }
+main.koord .player .mat { display: none; }
+main.koord #panel { min-height: 0; }
+main.koord #controls { display: none; }
+main.koord #board { box-shadow: 0 0 0 4px #fff; } main.koord.koblack #board { box-shadow: 0 0 0 4px #000; }
+.ko-seg { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); margin-bottom: 10px; }
+.ko-seg button { padding: 9px 6px; }
+.ko-hint { margin: 0; }
+#ko-go { flex: 1 1 130px; min-height: 48px; font-size: 17px; }
+#ko-msg { min-height: 1.45em; margin: 8px 0; font-weight: 600; }
+.ko-type { display: flex; gap: 8px; }
+.ko-type[hidden] { display: none; }
+.ko-type input { flex: 1; min-width: 0; font: inherit; font-size: 18px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.ko-tiles { grid-template-columns: repeat(4, 1fr); }
+.ko-tiles .tile { padding: 8px 10px; }
+.ko-tiles b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+main.koord .check { margin-bottom: 8px; }
+main.koord details { border-top: 1px solid var(--line); padding: 8px 0; }
+main.koord summary { cursor: pointer; color: var(--dim); }
+#ko-log { padding-left: 1.4em; font-size: 13px; color: var(--dim); }
+#ko-log li { margin: 6px 0; } #ko-log button { padding: 3px 8px; font-size: 13px; }
+@media (max-width: 420px) { #subnav { gap: 4px; } #subnav button { flex: 1 1 auto; padding: 5px 4px; font-size: 13px; } }
+@media (max-width: 960px) { main.korun #panel h2, main.korun #ko-modes, main.korun .ko-hint { display: none; } }

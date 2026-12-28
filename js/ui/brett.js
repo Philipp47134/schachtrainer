@@ -50,9 +50,13 @@ function draw() {
   el.classList.toggle("live", !!board.side);
   if (held && board.side && (pcs[held.sq] || "")[0] === board.side) board.sel = held.sq;   // gehaltene Figur bleibt ausgewählt
   const add = (cls, sq) => { const d = document.createElement("div"); d.className = cls; el.append(put(d, sq)); return d; };
-  for (let i = 0; i < 8; i++) {
+  if (!board.noCoord) for (let i = 0; i < 8; i++) {   // Koordinaten-Training: Beschriftung aus
     add("coord", (board.flip ? "h" : "a") + (i + 1)).textContent = i + 1;
     add("coord file", "abcdefgh"[i] + (board.flip ? 8 : 1)).textContent = "abcdefgh"[i];
+  }
+  if (board.paint) for (const [s, p] of Object.entries(board.paint)) {   // Koordinaten-Training: gesuchtes Feld, Antwort, Farbkarte
+    const d = add("paint " + (p.cls || ""), s);
+    d.style.background = p.bg || ""; d.textContent = p.text || ""; d.title = p.title || "";
   }
   if (board.last) { add("hl", board.last.slice(0, 2)); add("hl", board.last.slice(2, 4)); }
   if (board.hot) for (const s of board.hot) add("hot", s);   // Animation: hier geht Material verloren
@@ -80,6 +84,7 @@ function draw() {
   if (svg) el.insertAdjacentHTML("beforeend", `<svg class="arrows" viewBox="0 0 8 8">${svg}</svg>`);
   userArrows(el);
   keepHeld(el, pcs);
+  if (board.big) add("big", "a1").textContent = board.big;   // Koordinaten-Training: gesuchte Koordinate groß über dem Brett
   if (board.mark) {
     const [x, y] = xy(board.mark.sq), d = document.createElement("div");
     d.className = "mark badge " + board.mark.cls;
