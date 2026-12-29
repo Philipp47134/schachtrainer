@@ -20,7 +20,7 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Schnellere Analyse (20.12.):** `node tests/parallel-browser.mjs [Kerne]` analysiert eine Partie mit 1 Engine und mit mehreren parallelen Stockfish-Workern (`backend.helpers`, Anzahl = Kerne − 1, höchstens 4; `localStorage.anaLanes` überschreibt) und prüft Vollständigkeit und Zeit.
 
-**Alle Partien automatisch auswerten (29.12.):** `node tests/mehr-browser.mjs [--shots Ordner]` prüft die Automatik (`backend.autoNext`): startet von selbst, neueste zuerst, Bullet nie (nur beim Öffnen), feste Anzeige oben (`#ana`), Pause bei verdeckter App und Akku unter 30 %, Schalter und Anhalten, Geöffnetes geht vor, Aufgaben-Engine bleibt frei, Anzeige, Vormerken für den Abgleich.
+**Alle Partien automatisch auswerten (29.12.):** `node tests/mehr-browser.mjs [--shots Ordner]` prüft die Automatik (`backend.autoNext`): startet von selbst, neueste zuerst, Bullet nie (nur beim Öffnen), feste Anzeige oben (`#ana`), Pause bei verdeckter App und Akku unter 30 %, Schalter und Anhalten, Geöffnetes geht vor, Aufgaben-Engine bleibt frei, Anzeige, Vormerken für den Abgleich. Dazu der Filter „Ohne Bullet“ im Reiter Partien.
 
 **Partieanalyse-Knöpfe:** `node tests/knoepfe-browser.mjs [--shots Ordner]` prüft „Warum verloren?“ / „Bewertung“ / „Mehr“ (nur ein Bereich offen, PC und Handy). Bei Sieg und Remis mit eigenem Patzer oder Fehler heißt der Bereich „Warum Patzer?“ bzw. „Warum Fehler?“ (geprüft in `grund-browser.mjs` und `bereiche-unit.mjs`).
 
