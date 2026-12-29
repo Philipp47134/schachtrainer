@@ -17,7 +17,7 @@ function autoInner() {
   const s = lastStatus || {}, a = s.auto, left = autoOpen(a), on = a.state !== "off", sec = s.sec || 90;
   const txt = a.state === "off" ? "Angehalten. Neue Partien von chess.com werden weiter ausgewertet, ältere nicht."
     : a.state === "battery" ? `Pause: Akku bei ${a.battery} % und nicht am Laden. Ab 30 % oder am Ladekabel geht es von selbst weiter.`
-    : `Läuft im Hintergrund, neueste zuerst, Bullet am Schluss. Noch ${autoTime(left, sec)}, solange die App offen ist.`;
+    : `Läuft im Hintergrund, neueste zuerst, ohne Bullet. Noch ${autoTime(left, sec)}, solange die App offen ist.`;
   return `<p><b>${a.done} von ${a.total}</b> Partien ausgewertet${a.bad ? ` (${a.bad} nicht lesbar)` : ""}.</p>
     <div class="goalbar" role="img" aria-label="${a.done} von ${a.total} Partien ausgewertet"><div style="width:${Math.round(100 * a.done / a.total)}%"></div></div>
     <p class="${a.state === "battery" ? "more-warn" : "dim"}">${txt}</p>
