@@ -59,6 +59,12 @@ async function run(viewport, name, akku) {
   await page.waitForTimeout(6000);
   let s = await st(page);
   ok(s.auto.state === "off" && s.auto.done === done.length && s.auto.total === total, `${name}: ausgeschaltet läuft nichts (${s.auto.done} von ${s.auto.total})`);
+  // Reiter Partien: Filter „Ohne Bullet“
+  await page.click("#tab-games"); await page.waitForSelector("#f-tc");
+  const count = async v => { await page.selectOption("#f-tc", v); return parseInt(await page.textContent("#panel .listhead h2")); };
+  const [alle, nurB, ohneB] = [await count(""), await count("bullet"), await count("nobullet")];
+  ok(nurB === 2 && ohneB === alle - 2 && await page.inputValue("#f-tc") === "nobullet", `${name}: Filter „Ohne Bullet“ zeigt ${ohneB} von ${alle} Partien`);
+  await shot(page, name + "-ohne-bullet"); await count("");
   await page.click("#tab-set"); await page.waitForSelector("#s-auto");
   ok(!(await page.isChecked("#s-auto")), `${name}: Schalter in den Einstellungen ist aus`);
   // verdeckt einschalten: wartet
