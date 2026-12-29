@@ -1,5 +1,7 @@
 # Tests
 
+**Spracherkennung für Opera (29.12.):** `node tests/koord-sprache-browser.mjs` spielt mit `pico2wave` (apt: libttspico-utils) und ffmpeg gesprochene Felder ins Mikrofon des Browsers und prüft die eigene Erkennung (`js/ui/koord-sprache.js`): Modell laden, Felder erkennen, zweiter Start ohne Laden, Umstieg nach „network“, Mikrofon verboten. Modell neu bauen: `tests/werkzeuge/vosk-modell.py`.
+
 **Koordinaten-Trainer (28.12.):** `node tests/koordinaten-browser.mjs [--shots Ordner]` prüft Üben → Koordinaten (`js/ui/koordinaten.js`) mit nachgestellter Spracherkennung: Feld nennen, Feld finden, Uhr, Rekord, Protokoll, Abbrechen, Eintippen ohne Mikrofon, Handy. Vereinigen mehrerer Geräte: `node tests/phase-a.mjs`.
 
 **Zurückblättern (26.12.):** `node tests/blaettern-browser.mjs [--shots Ordner]` prüft Pfeiltasten und Knöpfe bei Aufgabe, Konvertieren, Lektion, laufender Bot-Partie und Partieanalyse (`js/ui/blaettern.js`).

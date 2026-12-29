@@ -1,6 +1,6 @@
 "use strict";
 // Üben → Koordinaten (aus dem Artefakt „Koordinaten-Trainer“): 30-Sekunden-Runden mit zwei Arten.
-//   sag  = „Feld nennen“: ein Feld leuchtet, du sagst seine Koordinate (Spracherkennung des Browsers, sonst eintippen)
+//   sag  = „Feld nennen“: ein Feld leuchtet, du sagst seine Koordinate (Spracherkennung des Browsers, in Opera die eigene aus koord-sprache.js, sonst eintippen)
 //   tipp = „Feld finden“: eine Koordinate erscheint, du tippst das Feld auf dem Brett an
 // Die Uhr steht, solange eine Antwort gezeigt wird. Schwere Felder (langsam oder falsch) kommen öfter dran.
 // Speicher: localStorage "koordTrainer" = alles auf diesem Gerät (nach jeder Antwort),
@@ -13,8 +13,13 @@ const KO_ALL = [...KO_FILES].flatMap(f => [1, 2, 3, 4, 5, 6, 7, 8].map(r => f + 
 let koSt = { mode: "sag", o: "w", lbl: false, foc: true, heat: false, best: {}, sq: {}, rs: 0, log: [], rid: 0, last: null };
 try { Object.assign(koSt, JSON.parse(localStorage.getItem(KO_KEY) || "{}")); } catch { /* Standardwerte */ }
 // Runde: { phase: "wait" (Mikrofon startet) | "run", target, prev, lock, end, paused, shown, partial, r, f, guess, guessAt, timer }
-let ko = null, koRes = { r: 0, f: 0 }, koMic = null, koNoMic = !KO_SR;
-const KO_NO_SR = "Dieser Browser hat keine Spracherkennung (geht in Chrome und Edge). Tipp die Koordinate ein.";
+let ko = null, koRes = { r: 0, f: 0 }, koMic = null;
+// Eigene Erkennung statt der eingebauten: Opera hat zwar webkitSpeechRecognition, aber keinen Dienst dahinter
+const KO_CAN_OFF = !!(window.WebAssembly && window.AudioContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+let koOff = KO_CAN_OFF && (!KO_SR || /\bOP(R|T|X)\//.test(navigator.userAgent));
+const koCanMic = () => koOff || !!KO_SR;
+let koNoMic = !koCanMic();
+const KO_NO_SR = "Dieser Browser kann kein Mikrofon nutzen. Tipp die Koordinate ein.";
 let koNote = "";
 
 const koSave = () => localStorage.setItem(KO_KEY, JSON.stringify(koSt));
@@ -82,6 +87,8 @@ function koordPanel() {
   $("#panel").innerHTML = `<h2>Koordinaten</h2>
     ${seg("ko-modes", [["sag", "Feld nennen"], ["tipp", "Feld finden"]], koSt.mode)}
     <p class="dim ko-hint">${koSt.mode === "sag" ? `Ein Feld leuchtet auf, du ${koNoMic ? "tippst seine Koordinate ein" : "sagst es laut, zum Beispiel „e vier“"}.` : "Eine Koordinate erscheint, du tippst das Feld auf dem Brett an."}</p>
+    ${koSt.mode === "sag" && koOff && !koNoMic && !koModellDa() ? `<p class="dim" id="ko-modell">Dein Browser hat keine eigene Spracherkennung. Beim ersten Start lädt die App deshalb einmalig ein Sprachmodell (${KO_MODELL_MB} MB, am besten im WLAN). Danach geht es auch offline, und deine Stimme bleibt auf dem Gerät.</p>` : ""}
+    ${koSt.mode === "sag" && koOff && !koNoMic ? `<p class="dim">Wird ein Buchstabe falsch verstanden, sag „Berta vier“ statt „b vier“ (Anton, Berta, Cäsar, Dora, Emil, Friedrich, Gustav, Heinrich).</p>` : ""}
     <div class="actions"><button type="button" class="primary" id="ko-go">Runde starten (30 s)</button>
       <button type="button" id="ko-mic" hidden></button><button type="button" id="ko-cancel" hidden>Abbrechen</button></div>
     <form class="ko-type" id="ko-type" hidden><input id="ko-in" placeholder="z. B. e4" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Koordinate eintippen"><button type="submit">OK</button></form>
@@ -94,7 +101,7 @@ function koordPanel() {
     <details><summary>Lernstand</summary><div id="ko-info"></div><button type="button" id="ko-reset">Lernstand zurücksetzen</button>
       <form class="ko-type ko-imp" id="ko-imp"><input id="ko-data" placeholder="Daten aus dem Artefakt einfügen" autocomplete="off" spellcheck="false" aria-label="Daten aus dem Artefakt einfügen"><button type="submit">Übernehmen</button></form>
       <p id="ko-impmsg" class="dim" role="status"></p></details>
-    <details${KO_SR ? "" : " hidden"}><summary>Erkennungs-Protokoll</summary><ol id="ko-log"></ol></details>`;
+    <details${koCanMic() ? "" : " hidden"}><summary>Erkennungs-Protokoll</summary><ol id="ko-log"></ol></details>`;
   const choose = (id, k) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b || ko) return; koSt[k] = b.dataset.v; koRes = { r: 0, f: 0 }; koSave(); koordPanel(); };
   choose("#ko-modes", "mode"); choose("#ko-orient", "o");
   document.querySelectorAll("#panel [data-ko]").forEach(c => c.onchange = () => { koSt[c.dataset.ko] = c.checked; koSave(); koDraw(); });
@@ -127,7 +134,7 @@ function koUi() {
   const say = koSt.mode === "sag";
   $("main").classList.toggle("korun", !!ko);   // Handy: während der Runde nur Uhr und Zähler unter dem Brett
   $("#ko-go").disabled = !!ko;
-  $("#ko-go").textContent = !ko ? (koSt.last && koRes.r + koRes.f ? "Neue Runde (30 s)" : "Runde starten (30 s)") : ko.phase === "wait" ? "Mikrofon startet …" : "Läuft …";
+  $("#ko-go").textContent = !ko ? (koSt.last && koRes.r + koRes.f ? "Neue Runde (30 s)" : "Runde starten (30 s)") : ko.phase === "wait" ? (koOff ? "Startet …" : "Mikrofon startet …") : "Läuft …";
   $("#ko-cancel").hidden = !ko;
   $("#ko-mic").hidden = !ko || ko.phase !== "run" || !say || koNoMic;
   $("#ko-mic").textContent = koMic ? "Mikrofon aus" : "Mikrofon an";
@@ -154,7 +161,7 @@ function koDraw(paint = {}, big = null) {
 // ---------- Runde ----------
 function koStart() {
   if (ko) return;
-  koNoMic = !KO_SR;   // nach einem Mikrofon-Fehler in jeder Runde neu versuchen
+  koNoMic = !koCanMic();   // nach einem Mikrofon-Fehler in jeder Runde neu versuchen
   koNote = koSt.mode === "sag" && koNoMic ? KO_NO_SR : "";
   koRes = { r: 0, f: 0 };
   ko = { phase: "wait", target: null };
@@ -219,7 +226,7 @@ function koStop() {
   koUi(); koInfo();
 }
 // Ansicht verlassen: Runde abbrechen, Mikrofon aus
-function koordLeave() { const was = ko; koHalt(); if (was) koShare(); koRes = { r: 0, f: 0 }; koNote = ""; }
+function koordLeave() { const was = ko; koHalt(); koModellWeg(); if (was) koShare(); koRes = { r: 0, f: 0 }; koNote = ""; }
 $("#board").addEventListener("pointerdown", e => {
   if (view !== "koord" || koSt.mode !== "tipp" || !ko || e.button) return;
   const sq = squareAt(e);
@@ -274,6 +281,8 @@ function koHeard(text, final) {
   let n = (koFields(text).at(-1) || {}).sq;
   if (!n) { if (final) { koLogAdd(text, "", null, null, true); koSave(); } return; }
   if (n[0] === "?") n = "cde".includes(ko.target[0]) && n[1] === ko.target[1] ? ko.target : "d" + n[1];
+  // Die eigene Erkennung hört ein gesprochenes B oft als G: gilt als B, wenn das gesucht ist
+  if (koOff && n[0] === "g" && ko.target === "b" + n[1] && !/gustav/i.test(text)) n = ko.target;
   if (n === ko.prev && now - ko.shown < 3000) return;   // Nachzügler der vorigen Antwort
   if (n === ko.target || final) return koAnswer(n, { heard: text, final });
   // falsches Zwischenergebnis zählt erst, wenn es 0,7 s stehen bleibt
@@ -282,15 +291,23 @@ function koHeard(text, final) {
 // Android-Chrome: ein Satz je Erkennung (continuous = false), danach neu starten. Sonst durchgehend.
 function koMicStart() {
   koMicStop();
-  const rec = koMic = new KO_SR(), used = {};   // used: Satz -> Anzahl der Felder, die schon gewertet sind
+  const off = koOff, rec = koMic = off ? new KoOffline() : new KO_SR(), used = {};   // used: Satz -> Anzahl der Felder, die schon gewertet sind
   rec.lang = "de-DE"; rec.interimResults = true; rec.continuous = !/Android/i.test(navigator.userAgent);
   const fail = msg => { koMic = null; koNoMic = true; koNote = msg + " Tipp die Koordinate ein."; koBegin(); koUi(); };
+  // Eingebaute Erkennung ohne Dienst dahinter: auf die eigene umsteigen und die Runde neu beginnen
+  const change = () => {
+    koMicStop(); koOff = true; clearInterval(ko && ko.timer);
+    if (!ko) return;
+    ko = { phase: "wait", target: null }; koRes = { r: 0, f: 0 };
+    koordPanel(); koMicStart(); koUi();
+  };
+  rec.onload = t => { if (koMic === rec) { koNote = t; koUi(); } };
   const feed = (i, text, final) => {
     const skip = used[i] || 0, all = koFields(text), rest = skip && all[skip - 1] ? text.slice(all[skip - 1].end) : skip ? "" : text;
     if (rest.trim() && !ko.lock) koHeard(rest, final);
     if (ko && ko.lock) used[i] = Math.max(skip, all.length);   // auch was während der Lösung gesagt wird, zählt nicht fürs nächste Feld
   };
-  rec.onstart = () => { if (koMic === rec) koBegin(); };
+  rec.onstart = () => { if (koMic !== rec) return; if (off) { koNote = ""; const h = $("#ko-modell"); if (h) h.remove(); } koBegin(); koUi(); };
   rec.onresult = e => {
     if (koMic !== rec || !ko) return;
     let open = "", first = -1;
@@ -302,7 +319,9 @@ function koMicStart() {
   };
   rec.onerror = e => {
     if (koMic !== rec) return;
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") fail("Mikrofon nicht erlaubt.");
+    if (!off && KO_CAN_OFF && /^(service-not-allowed|network|language-not-supported)$/.test(e.error)) change();
+    else if (e.error === "modell") fail(`Das Sprachmodell lädt nicht (${e.message}).`);
+    else if (e.error === "not-allowed" || e.error === "service-not-allowed") fail("Mikrofon nicht erlaubt.");
     else if (e.error === "audio-capture") fail("Kein Mikrofon gefunden.");
     else if (e.error === "network") fail("Die Spracherkennung ist nicht erreichbar.");
     else if (e.error === "language-not-supported") fail("Die Spracherkennung kann hier kein Deutsch.");
