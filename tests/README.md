@@ -18,7 +18,7 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Phase F (Endspiel):** `node tests/endgame-unit.mjs` prüft `js/endgame.js` und die Endspiel-Befunde an Lehrbuchstellungen (`endspiel-faelle.json`, Engine-Daten `endspiel-stellungen.json`, neu erzeugen: `node tests/werkzeuge/endspiel-stellungen.mjs`). Game Rating kalibrieren, sobald Paare da sind: `node tests/werkzeuge/gamerating-kalibrieren.mjs`. Ergebnis: `ergebnis-phase-f.md`.
 
-**Schnellere Analyse (20.12.):** `node tests/parallel-browser.mjs [Kerne]` analysiert eine Partie mit 1 Engine und mit mehreren parallelen Stockfish-Workern (`backend.helpers`, Anzahl = Kerne − 1, höchstens 4; `localStorage.anaLanes` überschreibt) und prüft Vollständigkeit und Zeit.
+**Schnellere Analyse (20.12.):** `node tests/parallel-browser.mjs [Kerne]` analysiert eine Partie mit 1 Engine und mit mehreren parallelen Stockfish-Workern (`backend.helpers`, Anzahl = Kerne − 1, höchstens 4; Einstellung „Rechner gleichzeitig“ 1–6 überschreibt, ebenfalls geprüft) und prüft Vollständigkeit und Zeit.
 
 **Rechnen im Hintergrund (29.12.):** `node tests/hintergrund-browser.mjs [Sekunden]` prüft in einem echten verdeckten Tab, dass die Automatik trotz Timer-Drosselung weiterläuft; mit 420 auch die strenge Stufe nach 5 Minuten. Braucht Xvfb.
 

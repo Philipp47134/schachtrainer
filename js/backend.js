@@ -28,6 +28,7 @@ const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
 // Bullet nie (zaehlt in keiner Statistik), nur wenn man so eine Partie oeffnet.
 // Schalter: localStorage autoAna ("0" = angehalten), gilt nur fuer dieses Geraet.
 export const SEC_GUESS = 90;   // Schaetzung je Partie, bis eine echte Messung da ist
+export const LANES_MAX = 6;   // hoechste Zahl gleichzeitiger Rechner (Stockfish-Worker) in den Einstellungen
 const AUTO_START_MS = 4000, AUTO_CLOUD_MS = 120000, AUTO_FLUSH_MS = 60000, AUTO_LOW = 0.3;
 class Stopped extends Error {}
 const CONV_POOL = 15, CONV_LINE_PLIES = 16;
@@ -443,13 +444,23 @@ export class Backend {
   }
 
   // ---------- Analyse-Warteschlange ----------
-  // Zusatz-Engines für die Partieanalyse (eigene Worker, rechnen parallel zu this.engine). Anzahl nach Prozessorkernen:
-  // ein Kern bleibt für Oberfläche und Spiel-Bot frei, höchstens 3 zusätzliche. Werden nach 60 s ohne Analyse beendet
-  // (Speicher). localStorage anaLanes (1..4) überschreibt die Gesamtzahl der Engines.
+  // Rechner für die Partieanalyse: eigene Stockfish-Worker, die sich eine Partie teilen. Anzahl: Einstellung „Rechner
+  // gleichzeitig“ (localStorage anaLanes 1..LANES_MAX, je Gerät), sonst Empfehlung = Kerne − 1, höchstens 4.
+  // Ab 2 bleibt this.engine für Aufgaben frei; bei 1 rechnet this.engine selbst (spart Speicher).
+  // Die Knoten je Stellung sind immer gleich, nur die Verteilung ändert sich. Worker enden nach 60 s ohne Analyse.
+  lanesInfo() {
+    const hc = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 1, best = Math.max(1, Math.min(4, hc - 1));
+    const want = Math.max(0, Math.min(LANES_MAX, Math.round(+localStorage.getItem("anaLanes")) || 0));
+    return { want, best, n: want || best, cores: hc, max: LANES_MAX };
+  }
+  lanesSet(n) {
+    n = Math.max(0, Math.min(LANES_MAX, Math.round(+n) || 0));
+    if (n) localStorage.setItem("anaLanes", n); else localStorage.removeItem("anaLanes");
+    if (this.auto) this.auto.stop = true;   // laufende automatische Partie neu beginnen, damit es sofort gilt
+  }
+  lanes() { const h = this.helpers(); return h.length ? h : [this.engine]; }
   helpers() {
-    const hc = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 1;
-    const want = +localStorage.getItem("anaLanes") || 0;
-    const n = want ? Math.max(0, Math.min(3, want - 1)) : Math.max(0, Math.min(3, hc - 2));
+    const want = this.lanesInfo().n, n = want > 1 ? want : 0;
     clearTimeout(this._helpersOff);
     this._helpers = this._helpers || [];
     while (this._helpers.length < n) this._helpers.push(Engine.browser(this.engineUrl));
@@ -488,8 +499,7 @@ export class Backend {
             // Nachanalyse nur fuer die eigenen Fehler/Patzer (bei fremden Partien ohne Spieler: beide Seiten)
             const side = g.me_white === undefined || g.me_white === null ? null : !!g.me_white;
             const t0 = Date.now();
-            // Automatik rechnet nur auf den Zusatz-Engines: this.engine bleibt fuer Aufgaben frei (ausser es gibt keine)
-            const extra = this.helpers(), lanes = run && extra.length ? extra : [this.engine, ...extra];
+            const lanes = this.lanes();
             const res = await analysis.analyze(lanes[0], g.moves, f => { if (run && run.stop) throw new Stopped(); this.progress = f; }, analysis.NODES, side, lanes.slice(1));
             const quiet = this.auto === run && !!run;   // geoeffnet, waehrend sie lief -> sofort anzeigen
             if (!this.analysisOf(g.id)) await this.store.put("analysis", g.id, res, { quiet });   // evtl. kam sie inzwischen vom anderen Geraet
@@ -583,7 +593,7 @@ export class Backend {
       b.push_uci(u);
     });
     let done = 0;
-    await analysis.parallel([this.engine, ...this.helpers()], rows, async (e, [i, bb, u]) => {
+    await analysis.parallel(this.lanes(), rows, async (e, [i, bb, u]) => {
       try { a.moves[i].deep = await analysis.deepen(e, bb, Move.from_uci(u), a.pos[i]); } catch (err) { console.error("Nachanalyse", gid, i, err); }
       this.progress = ++done / rows.length;
     });
@@ -605,7 +615,7 @@ export class Backend {
       b.push_uci(u);
     });
     let done = 0;
-    await analysis.parallel([this.engine, ...this.helpers()], rows, async (e, [i, bb, u]) => {
+    await analysis.parallel(this.lanes(), rows, async (e, [i, bb, u]) => {
       const r = a.moves[i];
       try { const z = await analysis.zusatzRow(e, bb, Move.from_uci(u), a.pos[i], a.pos[i + 1], r.cls, r.deep); if (z) r.deep.z = z; r.deep.zv = analysis.ZUSATZ_VERSION; } catch (err) { console.error("Zusatzsuche", gid, i, err); }
       this.progress = ++done / rows.length;
@@ -1450,6 +1460,7 @@ export class Backend {
         b.push(mv);
         return { ...position(b), ...r };
       }
+      case "lanes": this.lanesSet(d.n); return this.lanesInfo();
       case "auto_bg": this.autoBgSet(!!d.on); return this.status();
       case "auto": this.autoSet(!!d.on); return this.status();
       case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null,

@@ -34,6 +34,16 @@ $("#tab-train").onclick = () => ["learn", "koord", "rules"].includes(lastPractic
 $("#tab-stand").onclick = () => { weakSub = ""; setView(lastStand); };
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
+const LANE_MB = 75;   // Arbeitsspeicher je Rechner, gemessen in Chromium am 29.12. (71–73 MB je Stockfish-Worker, 32 MB Hash)
+function lanesButtons() {
+  const L = window.BACKEND.lanesInfo();
+  return [[0, `Auto (${L.best})`], ...Array.from({ length: L.max }, (_, k) => [k + 1, String(k + 1)])].map(([n, t]) =>
+    `<button type="button" data-lanes="${n}" class="${n === L.want ? "on" : ""}"${n > L.cores ? ` disabled title="Dein Gerät hat nur ${L.cores} Kerne"` : ""}>${t}</button>`).join("");
+}
+function lanesText() {
+  const L = window.BACKEND.lanesInfo();
+  return `<b>Empfohlen für dein Gerät: ${L.best}</b> (${L.cores} ${L.cores === 1 ? "Kern" : "Kerne"}${L.best === L.cores - 1 ? ", einer bleibt frei" : ""}). Jetzt ${L.n} Rechner, zusammen etwa ${L.n * LANE_MB} MB Arbeitsspeicher (rund ${LANE_MB} MB je Rechner). Mehr Rechner sind schneller, belasten aber Prozessor und Akku stärker. Jede Stellung wird immer gleich gründlich gerechnet. Gilt nur für dieses Gerät.`;
+}
 function settingsPanel() {
   const bt = localStorage.getItem("boardTheme") || "blue";
   $("#panel").innerHTML = `<p class="dim">Alle Einstellungen an einer Stelle. Sie werden gespeichert und mit deinen anderen Geräten abgeglichen.</p>
@@ -47,6 +57,8 @@ function settingsPanel() {
     <p class="dim" style="margin:-8px 0 4px" id="s-autoinfo"></p>
     <label class="check"><input type="checkbox" id="s-autobg"${window.BACKEND.autoBg() ? " checked" : ""}><span>Auch im Hintergrund rechnen (Fenster minimiert oder anderer Tab)</span></label>
     <p class="dim">Die App muss offen bleiben. Geschlossener Tab, zugeklappter Laptop oder Standby halten an, danach geht es von selbst weiter. Opera kann inaktive Tabs zum Speichersparen schlafen legen (englisch „Snooze inactive tabs“): dann hält die Analyse an. Am sichersten ist ein eigenes Fenster nur für die App. Am Handy hält das System verdeckte Apps meist an. Pause bei Akku unter 30 % ohne Ladekabel (iPhone und Firefox verraten den Akkustand nicht). Beide Schalter gelten nur für dieses Gerät.</p>
+    <p class="dim" style="margin:12px 0 4px">Rechner gleichzeitig</p><div class="times" id="s-lanes">${lanesButtons()}</div>
+    <p class="dim" id="s-lanesinfo">${lanesText()}</p>
     <h2>Konvertieren</h2><p class="dim" style="margin:0 0 4px">Stärke des Gegners</p>
     <div class="colors">${CONV_LEVELS.map(([id, t, e]) => `<button type="button" data-scl="${id}" class="${id === convLevel ? "on" : ""}" title="${e}">${t}</button>`).join("")}</div>
     <h2>Töne</h2>
@@ -82,6 +94,7 @@ function settingsPanel() {
   };
   if ($("#s-kidel")) $("#s-kidel").onclick = () => { localStorage.removeItem("kiKey"); settingsPanel(); };
   $("#s-kiauto").onchange = e => localStorage.setItem("kiAuto", e.target.checked ? "1" : "0");
+  document.querySelectorAll("#s-lanes [data-lanes]").forEach(b => b.onclick = async () => { await api("lanes", { n: +b.dataset.lanes }); settingsPanel(); });
   $("#s-autobg").onchange = e => autoBgSwitch(e.target.checked);
   $("#s-auto").onchange = e => autoSwitch(e.target.checked);
   if (lastStatus.auto) updateMore();
