@@ -80,8 +80,12 @@ async function run(viewport, name, akku) {
   await page.waitForFunction(() => ORDER.length >= 2, null, { timeout: 120000 });
   // Anhalten über den Kasten, Fortsetzen
   await page.click("#tab-today"); await page.waitForSelector("#more-box [data-auto='0']", { timeout: 30000 });
-  await page.waitForFunction(() => /\d+ von \d+ ausgewertet/.test(document.querySelector("#status").textContent), null, { timeout: 15000 });
-  ok(true, `${name}: Statuszeile „${await page.textContent("#status")}“`);
+  await page.waitForFunction(() => /Noch \d+ auszuwerten/.test(document.querySelector("#ana").textContent), null, { timeout: 15000 });
+  await page.click("#ana"); await page.waitForTimeout(300);
+  ok(/\d+ von 23 Partien ausgewertet/.test(await page.textContent("#ana-pop")), `${name}: Anzeige oben „${await page.textContent("#ana")}“, Klick zeigt Einzelheiten`);
+  ok(await page.evaluate(() => { const r = document.querySelector("#ana-pop").getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && r.left >= 0 && r.right <= innerWidth; }), `${name}: Kopfzeile und Einzelheiten passen in die Breite`);
+  await page.evaluate(() => scrollTo(0, 0)); await shot(page, name + "-oben");
+  await page.keyboard.press("Escape"); ok(await page.isHidden("#ana-pop"), `${name}: Esc schließt die Einzelheiten`);
   await page.$eval("#more-box", e => e.scrollIntoView()); await shot(page, name + "-laeuft");
   await page.evaluate(() => document.querySelector("#more-box [data-auto='0']").click());
   await page.waitForTimeout(1500);
@@ -106,12 +110,20 @@ async function run(viewport, name, akku) {
   ok(true, `${name}: geöffnete Partie zeigt die Analyse, sobald sie fertig ist`);
   await page.waitForTimeout(1500);
   s = await st(page);
-  ok(s.auto.done === s.auto.total && !/ausgewertet/.test(await page.textContent("#status").then(async () => { await page.waitForTimeout(5000); return page.textContent("#status"); })), `${name}: alles fertig (${s.auto.done} von ${s.auto.total}), Anzeige verschwindet`);
+  await page.waitForFunction(() => document.querySelector("#ana").textContent === "✓ Alle ausgewertet", null, { timeout: 15000 });
+  ok(s.auto.done === s.auto.total, `${name}: alles fertig (${s.auto.done} von ${s.auto.total}), oben steht „✓ Alle ausgewertet“`);
+  await page.click("#ana"); await shot(page, name + "-fertig"); await page.click("#ana");
   const waiting = await page.evaluate(() => [...BACKEND.store.m.outbox.keys()].filter(k => /^analysis\|(offen|lang|bullet)/.test(k)).length);
   ok(waiting === 16, `${name}: alle ${waiting} neuen Analysen für den Abgleich vorgemerkt`);
   ok(!(await doneIds(page)).includes("bullet-1") && s.auto.total === total, `${name}: Bullet wird nicht automatisch ausgewertet und nicht mitgezählt`);
   await page.click("#tab-today"); await page.waitForTimeout(1500);
   ok(!(await page.$("#more-box")), `${name}: Kasten weg, wenn alles ausgewertet ist`);
+  // Später kommen neue Partien dazu: Anzeige zählt wieder
+  await page.evaluate(async g => { BACKEND.autoSet(false); await BACKEND.store.putMany("games", [0, 1, 2].map(k => ["neu-" + k, { ...g, id: "neu-" + k, end_time: g.end_time + 5000 + k }])); BACKEND.bump(); }, open[0]);
+  await page.waitForFunction(() => /Noch 3 auszuwerten/.test(document.querySelector("#ana").textContent), null, { timeout: 15000 });
+  await page.evaluate(() => BACKEND.autoSet(true));
+  await page.waitForFunction(() => document.querySelector("#ana").textContent === "✓ Alle ausgewertet", null, { timeout: 60000 });
+  ok(true, `${name}: 3 neue Partien: „Noch 3 auszuwerten“, danach wieder „Alle ausgewertet“`);
   ok(!errors.length, `${name}: keine Fehler in der Konsole ${errors.slice(0, 3).join(" | ")}`);
   await ctx.close();
 }

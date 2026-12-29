@@ -556,7 +556,8 @@ export class Backend {
   autoStatus() {
     const pool = this.autoPool(), done = pool.reduce((n, g) => n + (this.analysisOf(g.id) ? 1 : 0), 0);
     const bad = pool.reduce((n, g) => n + (this._autoBad.has(g.id) && !this.analysisOf(g.id) ? 1 : 0), 0);
-    return { total: pool.length, done, bad, state: this.autoState(), battery: this.battery ? Math.round(this.battery.level * 100) : null };
+    return { total: pool.length, done, bad, state: this.autoState(), battery: this.battery ? Math.round(this.battery.level * 100) : null,
+      now: this.auto ? Math.round(100 * this.progress) : null };   // Fortschritt der Partie, die gerade automatisch laeuft
   }
 
   // Nachanalyse fuer eine schon analysierte Partie nachholen (aeltere Analysen ohne row.deep), nur eigene relevante Fehler

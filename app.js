@@ -105,7 +105,7 @@ async function poll() {
     const s = await api("status"), old = lastStatus;
     lastStatus = s;
     const left = s.queue + (s.current ? 1 : 0);
-    $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "") + (autoLine(s.auto) ? ` · ${autoLine(s.auto)}` : "");
+    $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "");
     updateMore();
     $("#sync").disabled = s.sync === "running";
     if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "open") loadOpenings(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); if (view === "rules" && !ruleQuiz) loadRules(); }
