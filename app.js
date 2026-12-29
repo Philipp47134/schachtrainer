@@ -43,7 +43,7 @@ function settingsPanel() {
     <label class="check"><input type="checkbox" id="s-check"${setup.check ? " checked" : ""}><span>Checkliste vor dem Zug (Spielen gegen den Bot)</span></label>
     <p class="dim" style="margin:8px 0 4px">Versteckte Fehler des Bots</p><div class="times">${HIDDEN.map(([v, t]) => `<button type="button" data-sh="${v}" class="${v === setup.hidden ? "on" : ""}">${t}</button>`).join("")}</div>
     <h2>Analyse</h2>
-    <label class="check"><input type="checkbox" id="s-auto"${localStorage.getItem("autoAna") !== "0" ? " checked" : ""}><span>Alle Partien automatisch auswerten (neueste zuerst, Bullet am Schluss)</span></label>
+    <label class="check"><input type="checkbox" id="s-auto"${localStorage.getItem("autoAna") !== "0" ? " checked" : ""}><span>Alle Partien automatisch auswerten (neueste zuerst, ohne Bullet)</span></label>
     <p class="dim" style="margin:-8px 0 4px" id="s-autoinfo"></p>
     <p class="dim">Läuft nur, solange die App offen und sichtbar ist. Pause bei Akku unter 30 % ohne Ladekabel (iPhone und Firefox verraten den Akkustand nicht, dort bitte selbst anhalten). Der Schalter gilt nur für dieses Gerät.</p>
     <h2>Konvertieren</h2><p class="dim" style="margin:0 0 4px">Stärke des Gegners</p>

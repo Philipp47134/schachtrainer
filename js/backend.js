@@ -24,8 +24,8 @@ import * as ki from "./ki.js";
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
 const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
-// Automatik (29.12., Philipps Wunsch): alle Partien nacheinander im Hintergrund auswerten, neueste zuerst,
-// Bullet ganz am Schluss (zaehlt in keiner Statistik).
+// Automatik (29.12., Philipps Wunsch): alle Partien nacheinander im Hintergrund auswerten, neueste zuerst.
+// Bullet nie (zaehlt in keiner Statistik), nur wenn man so eine Partie oeffnet.
 // Schalter: localStorage autoAna ("0" = angehalten), gilt nur fuer dieses Geraet.
 export const SEC_GUESS = 90;   // Schaetzung je Partie, bis eine echte Messung da ist
 const AUTO_START_MS = 4000, AUTO_CLOUD_MS = 120000, AUTO_FLUSH_MS = 60000, AUTO_LOW = 0.3;
@@ -521,7 +521,7 @@ export class Backend {
     if (!on && this.auto) this.auto.stop = true;
     this.kick();
   }
-  autoPool() { return this.gamesAll().filter(g => Array.isArray(g.moves)); }
+  autoPool() { return this.gamesAll().filter(g => g.time_class !== "bullet" && Array.isArray(g.moves)); }   // ohne Bullet
   // off | hidden | battery | wait (Start, erster Abgleich) | run
   autoState() {
     if (!this.autoOn()) return "off";
@@ -534,9 +534,8 @@ export class Backend {
   }
   autoNext() {
     if (this.autoState() !== "run") return null;
-    const bullet = g => g.time_class === "bullet", before = (a, b) => bullet(a) !== bullet(b) ? !bullet(a) : a.end_time > b.end_time;
     let best = null;
-    for (const g of this.autoPool()) if (!this.analysisOf(g.id) && !this._autoBad.has(g.id) && (!best || before(g, best))) best = g;
+    for (const g of this.autoPool()) if (!this.analysisOf(g.id) && !this._autoBad.has(g.id) && (!best || g.end_time > best.end_time)) best = g;
     return best;
   }
   // Nach einer automatischen Partie: Auswertungen vorrechnen (mit Pausen), Anzeige und Abgleich nur gesammelt (autoFlush),
@@ -544,11 +543,9 @@ export class Backend {
   async autoDone(g) {
     const pause = () => new Promise(r => setTimeout(r, 15));
     this._dirty = true;
-    if (g.time_class !== "bullet") {
-      this.themesOf(g); await pause();
-      this.perGame(g, "tac"); await pause();
-      this.perGame(g, "col"); await pause();
-    }
+    this.themesOf(g); await pause();
+    this.perGame(g, "tac"); await pause();
+    this.perGame(g, "col"); await pause();
     this.autoFlush();
   }
   autoFlush(force = false) {

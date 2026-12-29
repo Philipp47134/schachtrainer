@@ -1,4 +1,4 @@
-// Browser-Test automatische Analyse aller Partien: startet von selbst, neueste zuerst, Bullet zuletzt; Pause bei verdeckter App,
+// Browser-Test automatische Analyse aller Partien: startet von selbst, neueste zuerst, Bullet nie; Pause bei verdeckter App,
 // Akku unter 30 % und Schalter; Geöffnetes geht vor; Aufgaben-Engine bleibt frei.
 // Aufruf: node tests/mehr-browser.mjs [--shots Ordner]
 // Nimmt tests/kompakt-partien.json (8 analysierte Partien) und 14 kurze, noch nicht ausgewertete Partien (schnell zu rechnen).
@@ -47,15 +47,15 @@ async function run(viewport, name, akku) {
   page.on("console", m => { if (m.type() === "error" && !/chess\.com|Failed to load resource|net::|Failed to fetch/.test(m.text())) errors.push(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/index.html`);
   await page.waitForFunction(() => window.BACKEND, null, { timeout: 60000 });
-  const bullet = { ...base("bullet-0", 999, SHORT[0], 1), time_class: "bullet" }, lang = base("lang-0", 0, src[0].moves, 1);
+  const bullet = { ...base("bullet-0", 999, SHORT[0], 1), time_class: "bullet" }, bullet2 = { ...bullet, id: "bullet-1", end_time: bullet.end_time + 1 }, lang = base("lang-0", 0, src[0].moves, 1);
   await page.evaluate(async ([a, b]) => {
     await BACKEND.store.putMany("games", [...a, ...b].map(g => [g.id, { ...g, analysis: undefined }]));
     for (const g of a) await BACKEND.store.put("analysis", g.id, g.analysis, { sync: null });
     window.ORDER = []; const put = BACKEND.store.put.bind(BACKEND.store);
     BACKEND.store.put = (t, k, ...r) => { if (t === "analysis" && /^(offen|bullet|lang)/.test(k)) ORDER.push(k); return put(t, k, ...r); };
     BACKEND.bump();
-  }, [done, [...open, bullet, lang]]);
-  const total = done.length + 16;
+  }, [done, [...open, bullet, bullet2, lang]]);
+  const total = done.length + 15;   // Bullet zählt nicht mit
   await page.waitForTimeout(6000);
   let s = await st(page);
   ok(s.auto.state === "off" && s.auto.done === done.length && s.auto.total === total, `${name}: ausgeschaltet läuft nichts (${s.auto.done} von ${s.auto.total})`);
@@ -89,7 +89,7 @@ async function run(viewport, name, akku) {
   ok((await doneIds(page)).length === n1 && n1 < 16 && (await st(page)).auto.state === "off", `${name}: Anhalten stoppt (${n1} fertig)`);
   await page.waitForSelector("#more-box [data-auto='1']");
   await page.click("#more-box [data-auto='1']");
-  // lange Partie (älteste) läuft als letzte vor Bullet: währenddessen andere Engine frei, Geöffnetes geht vor
+  // lange Partie (älteste) läuft als letzte: währenddessen andere Engine frei, Geöffnetes geht vor
   await page.waitForFunction(() => BACKEND.current === "lang-0" && BACKEND.auto, null, { timeout: 180000 });
   const ms = await page.evaluate(async () => { const t = performance.now(); await BACKEND.engine.analyse("startpos", [], { nodes: 20000 }); return performance.now() - t; });
   ok(ms < 1500, `${name}: Aufgaben-Engine antwortet während der Automatik (${Math.round(ms)} ms)`);
@@ -97,7 +97,7 @@ async function run(viewport, name, akku) {
   await page.waitForFunction(() => ORDER.includes("bullet-0") || ORDER.includes("lang-0"), null, { timeout: 60000 });
   const o = await page.evaluate(() => ORDER);
   ok(o.includes("bullet-0") && !o.includes("lang-0"), `${name}: Angefordertes geht vor, automatische Partie wird unterbrochen`);
-  ok(JSON.stringify(o.slice(0, 14)) === JSON.stringify(open.map(g => g.id).reverse()), `${name}: Reihenfolge neueste zuerst, Bullet nicht vorgezogen`);
+  ok(JSON.stringify(o.slice(0, 14)) === JSON.stringify(open.map(g => g.id).reverse()), `${name}: Reihenfolge neueste zuerst`);
   // gerade automatisch laufende Partie öffnen: wird sichtbar gemacht statt neu gestartet
   await page.waitForFunction(() => BACKEND.current === "lang-0" && BACKEND.auto, null, { timeout: 30000 });
   await page.evaluate(() => openGame("lang-0"));
@@ -109,6 +109,7 @@ async function run(viewport, name, akku) {
   ok(s.auto.done === s.auto.total && !/ausgewertet/.test(await page.textContent("#status").then(async () => { await page.waitForTimeout(5000); return page.textContent("#status"); })), `${name}: alles fertig (${s.auto.done} von ${s.auto.total}), Anzeige verschwindet`);
   const waiting = await page.evaluate(() => [...BACKEND.store.m.outbox.keys()].filter(k => /^analysis\|(offen|lang|bullet)/.test(k)).length);
   ok(waiting === 16, `${name}: alle ${waiting} neuen Analysen für den Abgleich vorgemerkt`);
+  ok(!(await doneIds(page)).includes("bullet-1") && s.auto.total === total, `${name}: Bullet wird nicht automatisch ausgewertet und nicht mitgezählt`);
   await page.click("#tab-today"); await page.waitForTimeout(1500);
   ok(!(await page.$("#more-box")), `${name}: Kasten weg, wenn alles ausgewertet ist`);
   ok(!errors.length, `${name}: keine Fehler in der Konsole ${errors.slice(0, 3).join(" | ")}`);
