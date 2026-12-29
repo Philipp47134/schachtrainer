@@ -42,6 +42,10 @@ function settingsPanel() {
     <label class="check"><input type="checkbox" id="s-botpre"${setup.botPremove ? " checked" : ""}><span>Bot darf vormerken (nur mit Uhr)</span></label>
     <label class="check"><input type="checkbox" id="s-check"${setup.check ? " checked" : ""}><span>Checkliste vor dem Zug (Spielen gegen den Bot)</span></label>
     <p class="dim" style="margin:8px 0 4px">Versteckte Fehler des Bots</p><div class="times">${HIDDEN.map(([v, t]) => `<button type="button" data-sh="${v}" class="${v === setup.hidden ? "on" : ""}">${t}</button>`).join("")}</div>
+    <h2>Analyse</h2>
+    <label class="check"><input type="checkbox" id="s-auto"${localStorage.getItem("autoAna") !== "0" ? " checked" : ""}><span>Alle Partien automatisch auswerten (neueste zuerst, Bullet am Schluss)</span></label>
+    <p class="dim" style="margin:-8px 0 4px" id="s-autoinfo"></p>
+    <p class="dim">Läuft nur, solange die App offen und sichtbar ist. Pause bei Akku unter 30 % ohne Ladekabel (iPhone und Firefox verraten den Akkustand nicht, dort bitte selbst anhalten). Der Schalter gilt nur für dieses Gerät.</p>
     <h2>Konvertieren</h2><p class="dim" style="margin:0 0 4px">Stärke des Gegners</p>
     <div class="colors">${CONV_LEVELS.map(([id, t, e]) => `<button type="button" data-scl="${id}" class="${id === convLevel ? "on" : ""}" title="${e}">${t}</button>`).join("")}</div>
     <h2>Töne</h2>
@@ -77,6 +81,8 @@ function settingsPanel() {
   };
   if ($("#s-kidel")) $("#s-kidel").onclick = () => { localStorage.removeItem("kiKey"); settingsPanel(); };
   $("#s-kiauto").onchange = e => localStorage.setItem("kiAuto", e.target.checked ? "1" : "0");
+  $("#s-auto").onchange = e => autoSwitch(e.target.checked);
+  if (lastStatus.auto) updateMore();
   $("#s-pre").onchange = e => { setup.premove = e.target.checked; localStorage.setItem("premove", e.target.checked ? "1" : "0"); };
   $("#s-check").onchange = e => setCheck(e.target.checked);
   $("#s-botpre").onchange = e => { setup.botPremove = e.target.checked; localStorage.setItem("botPremove", e.target.checked ? "1" : "0"); };
@@ -99,7 +105,8 @@ async function poll() {
     const s = await api("status"), old = lastStatus;
     lastStatus = s;
     const left = s.queue + (s.current ? 1 : 0);
-    $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "");
+    $("#status").textContent = s.text + (left ? `, noch ${left} ${left === 1 ? "Analyse" : "Analysen"}` : "") + (autoLine(s.auto) ? ` · ${autoLine(s.auto)}` : "");
+    updateMore();
     $("#sync").disabled = s.sync === "running";
     if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "open") loadOpenings(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); if (view === "rules" && !ruleQuiz) loadRules(); }
     if (play && play.whyWait && play.saved && games.some(g => g.id === play.saved && g.done)) {

@@ -46,7 +46,7 @@ export class Store {
   all(t) { return [...this.m[t].values()]; }
   count(t) { return this.m[t].size; }
   // sync: Tabellenname fuer den Abgleich (oder null). fromRemote: kam vom Server, nicht zurueckschicken.
-  put(t, k, v, { sync = SYNCED.has(t) ? t : null, fromRemote = false } = {}) {
+  put(t, k, v, { sync = SYNCED.has(t) ? t : null, fromRemote = false, quiet = false } = {}) {
     this.m[t].set(k, v);
     const stores = [t];
     // meta-Schluessel tragen die Art schon vorn ("lesson|id"): nicht doppelt ("lesson|lesson|id"), sonst findet push() die Zeile nicht
@@ -59,9 +59,10 @@ export class Store {
       tx.objectStore(t).put(v, k);
       if (ob) tx.objectStore("outbox").put(1, ob);
     } catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
-    if (ob) this.listeners.forEach(f => f());
+    if (ob && !quiet) this.notify();   // quiet: nur vormerken, der Aufrufer meldet spaeter gesammelt (Automatik)
     return p;
   }
+  notify() { this.listeners.forEach(f => f()); }
   putMany(t, rows) {   // [[k, v]] ohne Abgleich (z. B. chess.com-Partien)
     for (const [k, v] of rows) this.m[t].set(k, v);
     const tx = this._tx(t, t);
@@ -81,7 +82,7 @@ export class Store {
     const p = done(tx, "outbox");
     try { const os = tx.objectStore("outbox"); for (const k of keys) os.put(1, k); }
     catch (e) { tx._err = e; try { tx.abort(); } catch { /* schon beendet */ } }
-    this.listeners.forEach(f => f());
+    this.notify();
     return p;
   }
   del(t, k) {

@@ -136,7 +136,7 @@ export class Sync {
   }
   async run() {
     if (this.busy) return this.soon(2000);
-    if (!navigator.onLine) { this.state = "offline"; this.text = "Offline, gleiche später ab"; return; }
+    if (!navigator.onLine) { this.ranOnce = true; this.state = "offline"; this.text = "Offline, gleiche später ab"; dispatchEvent(new Event("syncchange")); return; }
     this.busy = true; this.state = "running"; this.text = "Gleiche ab ..."; dispatchEvent(new Event("syncchange"));
     try {
       // Erster Abgleich mit diesem Konto: erst holen (Neueres vom Server gewinnt), dann ALLE lokalen Daten hochladen.
@@ -162,7 +162,7 @@ export class Sync {
     } catch (e) {
       console.error(e); this.state = "error"; this.text = "Abgleich fehlgeschlagen: " + e.message;
     } finally {
-      this.busy = false;
+      this.busy = false; this.ranOnce = true;   // ab jetzt darf die automatische Analyse starten (backend.autoState)
       if (this.onChange) try { this.onChange(); } catch (e) { console.error(e); }
       dispatchEvent(new Event("syncchange"));
     }

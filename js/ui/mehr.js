@@ -1,48 +1,48 @@
 "use strict";
-// „Mehr Partien analysieren“: ein Kasten für alle Seiten (Schwächen, Taktiken, Verspielt, Fortschritt, Heute, Ziel).
-// Läuft nur auf Klick, immer ein kleines Häppchen (MORE_N Partien), nur solange die App offen ist. Nie automatisch.
+// Automatische Analyse aller Partien: Kasten mit Fortschritt und Anhalten/Fortsetzen (Schwächen, Taktiken, Verspielt,
+// Fortschritt, Heute, Ziel, Einstellungen) und Kurztext für die Statuszeile. Gerechnet wird in backend.js (autoNext).
 // Normales Skript (kein Modul): alle Dateien unter js/ui/ und app.js teilen sich die globalen Namen.
-const MORE_N = 10;
-let battery = null;   // { level, charging } falls der Browser es verrät (Chrome/Android), sonst null
-if (navigator.getBattery) navigator.getBattery().then(b => {
-  const upd = () => { battery = { level: b.level, charging: b.charging }; };
-  upd(); b.addEventListener("levelchange", upd); b.addEventListener("chargingchange", upd);
-}).catch(() => {});
-
-function moreMinutes(n, sec) { const m = Math.max(1, Math.round(n * sec / 60)); return m === 1 ? "etwa 1 Minute" : `etwa ${m} Minuten`; }
-
-// open: Anzahl noch nicht ausgewerteter Partien; o.title: eigene Überschrift; o.compact: ohne Rahmen
-function moreBox(open, o = {}) {
-  const s = lastStatus || {}, b = s.batch, sec = s.sec || 90;
-  if (!open && !b) return "";
-  let h = `<div class="weak more-box" id="more-box"><h3>${o.title || "Mehr Partien analysieren"}</h3>`;
-  if (b) {
-    const left = b.total - b.done;
-    h += `<p>${b.paused ? "Angehalten, solange die App nicht offen ist." : `Analyse läuft: ${b.done} von ${b.total} Partien fertig.`} Noch ${moreMinutes(left, sec)}.</p>
-      <p class="dim">Die Ergebnisse erscheinen nach jeder Partie. Wenn du die App schließt oder wechselst, wartet die Analyse.</p>
-      <div class="actions"><button type="button" data-more-stop>Anhalten</button></div>`;
-  } else {
-    const n = Math.min(MORE_N, open), low = battery && !battery.charging && battery.level < 0.3;
-    h += `<p>${open} ${open === 1 ? "Partie ist" : "Partien sind"} noch nicht ausgewertet. Ein Klick wertet die nächsten ${n === 1 ? "Partie" : n + " Partien"} aus (Rapid zuerst, neueste zuerst), ${moreMinutes(n, sec)}.</p>
-      <p class="dim">Die Analyse läuft nur, wenn du hier klickst, und nur solange die App offen ist. Sie braucht viel Rechenzeit und Akku: Am Handy am besten am Ladekabel. Du kannst jederzeit anhalten.</p>
-      ${low ? `<p class="more-warn">Akku bei ${Math.round(battery.level * 100)} % und nicht am Laden: lieber später oder am Ladekabel.</p>` : ""}
-      <div class="actions"><button type="button" class="primary" data-more="${n}">Mehr Partien analysieren (${n})</button></div>`;
-  }
-  return h + "</div>";
+function autoTime(n, sec) {
+  const m = Math.max(1, Math.round(n * sec / 60)), h = Math.round(m / 60);
+  return m === 1 ? "etwa 1 Minute" : m < 90 ? `etwa ${m} Minuten` : `etwa ${h} Stunden`;
 }
-
-// Knöpfe im aktuellen Panel verbinden; after(): Seite neu zeichnen
-function bindMore(after) {
-  document.querySelectorAll("#panel [data-more]").forEach(btn => btn.onclick = async () => {
-    btn.disabled = true;
-    try { lastStatus = await api("more", { n: +btn.dataset.more }); } catch { /* poll zeigt den Fehler */ }
-    if (after) after();
-    poll();
-  });
-  document.querySelectorAll("#panel [data-more-stop]").forEach(btn => btn.onclick = async () => {
-    btn.disabled = true;
-    try { lastStatus = await api("more_stop", {}); } catch { /* poll zeigt den Fehler */ }
-    if (after) after();
-    poll();
-  });
+const autoOpen = a => a ? a.total - a.done - a.bad : 0;
+// Kurz für die Statuszeile oben, z. B. „1800 von 2070 ausgewertet“; leer, wenn alles fertig ist
+function autoLine(a) {
+  if (!a || !autoOpen(a)) return "";
+  const why = { off: " (angehalten)", battery: " (Pause: Akku)" }[a.state] || "";
+  return `${a.done} von ${a.total} ausgewertet${why}`;
+}
+function autoInner() {
+  const s = lastStatus || {}, a = s.auto, left = autoOpen(a), on = a.state !== "off", sec = s.sec || 90;
+  const txt = a.state === "off" ? "Angehalten. Neue Partien von chess.com werden weiter ausgewertet, ältere nicht."
+    : a.state === "battery" ? `Pause: Akku bei ${a.battery} % und nicht am Laden. Ab 30 % oder am Ladekabel geht es von selbst weiter.`
+    : `Läuft im Hintergrund, neueste zuerst, Bullet am Schluss. Noch ${autoTime(left, sec)}, solange die App offen ist.`;
+  return `<p><b>${a.done} von ${a.total}</b> Partien ausgewertet${a.bad ? ` (${a.bad} nicht lesbar)` : ""}.</p>
+    <div class="goalbar" role="img" aria-label="${a.done} von ${a.total} Partien ausgewertet"><div style="width:${Math.round(100 * a.done / a.total)}%"></div></div>
+    <p class="${a.state === "battery" ? "more-warn" : "dim"}">${txt}</p>
+    <div class="actions"><button type="button" data-auto="${on ? 0 : 1}"${on ? "" : ' class="primary"'}>${on ? "Anhalten" : "Fortsetzen"}</button></div>`;
+}
+// open: Anzahl noch nicht ausgewerteter Partien; o.title: eigene Überschrift
+function moreBox(open, o = {}) {
+  const a = (lastStatus || {}).auto;
+  if (!a || !autoOpen(a)) return "";
+  return `<div class="weak more-box" id="more-box"><h3>${o.title || "Alle Partien auswerten"}</h3><div id="more-in">${autoInner()}</div></div>`;
+}
+function bindMore() {
+  document.querySelectorAll("#panel [data-auto]").forEach(btn => btn.onclick = () => autoSwitch(btn.dataset.auto === "1"));
+}
+async function autoSwitch(on) {
+  try { lastStatus = { ...lastStatus, ...await api("auto", { on }) }; } catch { /* poll zeigt den Fehler */ }
+  updateMore();
+}
+// Nur den Kasten und den Schalter auffrischen (Aufruf aus poll), nicht die ganze Seite
+function updateMore() {
+  const a = (lastStatus || {}).auto, box = $("#more-box"), sw = $("#s-auto"), info = $("#s-autoinfo");
+  if (sw) sw.checked = a.state !== "off";
+  if (info) info.textContent = autoOpen(a) ? autoLine(a) : `Alle ${a.total} Partien sind ausgewertet.`;
+  if (!box) return;
+  if (!autoOpen(a)) return box.remove();
+  const html = autoInner();
+  if (box.dataset.h !== html) { box.dataset.h = html; $("#more-in").innerHTML = html; bindMore(); }
 }

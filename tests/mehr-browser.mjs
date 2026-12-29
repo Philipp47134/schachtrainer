@@ -1,4 +1,5 @@
-// Browser-Test „Mehr Partien analysieren“: läuft nur auf Klick, Häppchen zu 10, Anhalten, wartet bei verdeckter App, Akku-Hinweis.
+// Browser-Test automatische Analyse aller Partien: startet von selbst, neueste zuerst, Bullet zuletzt; Pause bei verdeckter App,
+// Akku unter 30 % und Schalter; Geöffnetes geht vor; Aufgaben-Engine bleibt frei.
 // Aufruf: node tests/mehr-browser.mjs [--shots Ordner]
 // Nimmt tests/kompakt-partien.json (8 analysierte Partien) und 14 kurze, noch nicht ausgewertete Partien (schnell zu rechnen).
 // Braucht Playwright + Chromium. chess.com und Supabase sind gesperrt.
@@ -29,73 +30,87 @@ const server = await new Promise(res => {
 });
 const browser = await chromium.launch();
 const st = page => page.evaluate(() => BACKEND.status());
-const nOpen = page => page.evaluate(() => BACKEND.openCount());
+const doneIds = page => page.evaluate(() => [...BACKEND.store.m.analysis.keys()].filter(k => /^(offen|bullet|lang)/.test(k)));
 const setHidden = (page, h) => page.evaluate(h => { Object.defineProperty(document, "hidden", { get: () => h, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, h);
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") }); };
 
 async function run(viewport, name, akku) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   await ctx.route("https://api.chess.com/**", r => r.abort());
-  if (akku) await ctx.addInitScript(() => { navigator.getBattery = () => Promise.resolve({ level: 0.2, charging: false, addEventListener() {} }); });
+  await ctx.addInitScript(low => {
+    const b = new EventTarget(); b.level = low ? 0.2 : 0.9; b.charging = false; window.BAT = b;
+    navigator.getBattery = () => Promise.resolve(b);
+    if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", 1); localStorage.setItem("autoAna", "0"); }
+  }, akku);
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => { if (!/Failed to fetch/.test(e.message)) errors.push(e.message); });
   page.on("console", m => { if (m.type() === "error" && !/chess\.com|Failed to load resource|net::|Failed to fetch/.test(m.text())) errors.push(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/index.html`);
   await page.waitForFunction(() => window.BACKEND, null, { timeout: 60000 });
+  const bullet = { ...base("bullet-0", 999, SHORT[0], 1), time_class: "bullet" }, lang = base("lang-0", 0, src[0].moves, 1);
   await page.evaluate(async ([a, b]) => {
     await BACKEND.store.putMany("games", [...a, ...b].map(g => [g.id, { ...g, analysis: undefined }]));
     for (const g of a) await BACKEND.store.put("analysis", g.id, g.analysis, { sync: null });
+    window.ORDER = []; const put = BACKEND.store.put.bind(BACKEND.store);
+    BACKEND.store.put = (t, k, ...r) => { if (t === "analysis" && /^(offen|bullet|lang)/.test(k)) ORDER.push(k); return put(t, k, ...r); };
     BACKEND.bump();
-  }, [done, open]);
-  await page.waitForTimeout(3000);
+  }, [done, [...open, bullet, lang]]);
+  const total = done.length + 16;
+  await page.waitForTimeout(6000);
   let s = await st(page);
-  ok(!s.batch && !s.queue && !s.current && await nOpen(page) === 14, `${name}: ohne Klick läuft nichts (Warteschlange ${s.queue}, offen ${await nOpen(page)})`);
-  // Schwächen-Seite: Kasten mit Hinweis
-  await page.click("#tab-stand");
-  await page.click('#subnav [data-sub="weak"]');
-  await page.waitForSelector("#more-box");
-  let t = await page.textContent("#more-box");
-  ok(/14 Partien sind noch nicht ausgewertet/.test(t) && /nächsten 10 Partien/.test(t) && /Akku/.test(t) && /nur, wenn du hier klickst/.test(t), `${name}: Kasten mit Anzahl, Häppchen und Akku-Hinweis`);
-  ok(akku ? /Akku bei 20 %/.test(t) : !/Akku bei/.test(t), `${name}: Warnung bei niedrigem Akku ${akku ? "da" : "nicht da"}`);
-  if (SHOTS) { await page.$eval("#more-box", e => e.scrollIntoView()); await page.screenshot({ path: path.join(SHOTS, `${name}-vorher.png`) }); }
-  // Verdeckte App: Häppchen wartet
+  ok(s.auto.state === "off" && s.auto.done === done.length && s.auto.total === total, `${name}: ausgeschaltet läuft nichts (${s.auto.done} von ${s.auto.total})`);
+  await page.click("#tab-set"); await page.waitForSelector("#s-auto");
+  ok(!(await page.isChecked("#s-auto")), `${name}: Schalter in den Einstellungen ist aus`);
+  // verdeckt einschalten: wartet
   await setHidden(page, true);
-  await page.click("#more-box [data-more]");
-  s = await st(page);
-  ok(s.batch && s.batch.total === 10, `${name}: Klick startet genau 10 Partien (${s.batch && s.batch.total})`);
-  await page.waitForTimeout(4000);
-  s = await st(page);
-  ok(s.batch && s.batch.done === 0 && s.batch.paused && await nOpen(page) === 14, `${name}: bei verdeckter App wird nicht gerechnet (pausiert ${s.batch && s.batch.paused})`);
-  await setHidden(page, false);
-  await page.waitForFunction(() => BACKEND.status().batch && BACKEND.status().batch.done >= 2, null, { timeout: 120000 });
-  await page.waitForTimeout(1000);
-  t = await page.textContent("#more-box");
-  ok(/Analyse läuft: \d+ von 10/.test(t) && await page.$("#more-box [data-more-stop]"), `${name}: Kasten zeigt Fortschritt und „Anhalten“`);
-  if (SHOTS) { await page.$eval("#more-box", e => e.scrollIntoView()); await page.screenshot({ path: path.join(SHOTS, `${name}-laeuft.png`) }); }
-  // Zählen und Klicken im selben Schritt (kurze Testpartien sind in ~1 s fertig)
-  const before = await page.evaluate(() => { const n = 14 - BACKEND.openCount(); document.querySelector("#more-box [data-more-stop]").click(); return n; });
-  await page.waitForFunction(() => !BACKEND.status().batch, null, { timeout: 60000 });
-  await page.waitForTimeout(2000);
-  s = await st(page);
-  const after = 14 - await nOpen(page);
-  ok(!s.queue && !s.current && after >= before && after <= before + 1 && after < 10, `${name}: Anhalten stoppt (vorher ${before}, danach ${after} ausgewertet, Warteschlange ${s.queue})`);
-  // Andere Seiten zeigen denselben Kasten
-  await page.click("#tab-today"); await page.waitForSelector("#more-box", { timeout: 30000 });
-  ok(/noch nicht ausgewertet/.test(await page.textContent("#more-box")), `${name}: Heute hat den Kasten`);
-  await page.click("#tab-stand"); await page.click('#subnav [data-sub="prog"]'); await page.waitForSelector("#more-box", { timeout: 30000 });
-  ok(true, `${name}: Fortschritt hat den Kasten`);
-  ok(!(await page.textContent("#panel")).includes("50 weitere"), `${name}: alter 50er-Knopf ist weg`);
-  // Rest-Häppchen bis zum Ende: letzte Runde nimmt nur, was noch offen ist
-  while (await nOpen(page) > 0) {
-    const n = await nOpen(page);
-    await page.evaluate(() => BACKEND.call("more", { n: 10 }));
-    s = await st(page);
-    ok(s.batch.total === Math.min(10, n), `${name}: Häppchen ${s.batch.total} bei ${n} offenen`);
-    await page.waitForFunction(() => !BACKEND.status().batch, null, { timeout: 180000 });
-  }
+  await page.click("#s-auto");
   await page.waitForTimeout(1500);
-  ok(!(await page.$("#more-box")), `${name}: alles ausgewertet, Kasten verschwindet`);
-  const sec = (await st(page)).sec;
-  ok(sec >= 0 && sec < 90, `${name}: gemessene Zeit je Partie ${sec} s fließt in die Schätzung`);
+  s = await st(page);
+  ok(s.auto.state === "hidden" && !s.current && !(await doneIds(page)).length, `${name}: bei verdeckter App wird nicht gerechnet`);
+  await setHidden(page, false);
+  if (akku) {
+    await page.waitForTimeout(2000);
+    s = await st(page);
+    ok(s.auto.state === "battery" && !(await doneIds(page)).length, `${name}: Akku 20 %: Pause`);
+    await page.click("#tab-stand"); await page.click('#subnav [data-sub="weak"]'); await page.waitForSelector("#more-box");
+    ok(/Pause: Akku bei 20 %/.test(await page.textContent("#more-box")), `${name}: Kasten nennt den Akku`);
+    await page.$eval("#more-box", e => e.scrollIntoView()); await shot(page, name + "-akku");
+    await page.evaluate(() => { BAT.charging = true; BAT.dispatchEvent(new Event("chargingchange")); });
+  }
+  await page.waitForFunction(() => ORDER.length >= 2, null, { timeout: 120000 });
+  // Anhalten über den Kasten, Fortsetzen
+  await page.click("#tab-today"); await page.waitForSelector("#more-box [data-auto='0']", { timeout: 30000 });
+  await page.waitForFunction(() => /\d+ von \d+ ausgewertet/.test(document.querySelector("#status").textContent), null, { timeout: 15000 });
+  ok(true, `${name}: Statuszeile „${await page.textContent("#status")}“`);
+  await page.$eval("#more-box", e => e.scrollIntoView()); await shot(page, name + "-laeuft");
+  await page.evaluate(() => document.querySelector("#more-box [data-auto='0']").click());
+  await page.waitForTimeout(1500);
+  const n1 = (await doneIds(page)).length; await page.waitForTimeout(3000);
+  ok((await doneIds(page)).length === n1 && n1 < 16 && (await st(page)).auto.state === "off", `${name}: Anhalten stoppt (${n1} fertig)`);
+  await page.waitForSelector("#more-box [data-auto='1']");
+  await page.click("#more-box [data-auto='1']");
+  // lange Partie (älteste) läuft als letzte vor Bullet: währenddessen andere Engine frei, Geöffnetes geht vor
+  await page.waitForFunction(() => BACKEND.current === "lang-0" && BACKEND.auto, null, { timeout: 180000 });
+  const ms = await page.evaluate(async () => { const t = performance.now(); await BACKEND.engine.analyse("startpos", [], { nodes: 20000 }); return performance.now() - t; });
+  ok(ms < 1500, `${name}: Aufgaben-Engine antwortet während der Automatik (${Math.round(ms)} ms)`);
+  await page.evaluate(() => { BACKEND.enqueue("bullet-0", true); });
+  await page.waitForFunction(() => ORDER.includes("bullet-0") || ORDER.includes("lang-0"), null, { timeout: 60000 });
+  const o = await page.evaluate(() => ORDER);
+  ok(o.includes("bullet-0") && !o.includes("lang-0"), `${name}: Angefordertes geht vor, automatische Partie wird unterbrochen`);
+  ok(JSON.stringify(o.slice(0, 14)) === JSON.stringify(open.map(g => g.id).reverse()), `${name}: Reihenfolge neueste zuerst, Bullet nicht vorgezogen`);
+  // gerade automatisch laufende Partie öffnen: wird sichtbar gemacht statt neu gestartet
+  await page.waitForFunction(() => BACKEND.current === "lang-0" && BACKEND.auto, null, { timeout: 30000 });
+  await page.evaluate(() => openGame("lang-0"));
+  await page.waitForFunction(() => BACKEND.status().current === "lang-0", null, { timeout: 5000 });
+  await page.waitForFunction(() => view === "review" && review.id === "lang-0" && review.analysis, null, { timeout: 180000 });
+  ok(true, `${name}: geöffnete Partie zeigt die Analyse, sobald sie fertig ist`);
+  await page.waitForTimeout(1500);
+  s = await st(page);
+  ok(s.auto.done === s.auto.total && !/ausgewertet/.test(await page.textContent("#status").then(async () => { await page.waitForTimeout(5000); return page.textContent("#status"); })), `${name}: alles fertig (${s.auto.done} von ${s.auto.total}), Anzeige verschwindet`);
+  const waiting = await page.evaluate(() => [...BACKEND.store.m.outbox.keys()].filter(k => /^analysis\|(offen|lang|bullet)/.test(k)).length);
+  ok(waiting === 16, `${name}: alle ${waiting} neuen Analysen für den Abgleich vorgemerkt`);
+  await page.click("#tab-today"); await page.waitForTimeout(1500);
+  ok(!(await page.$("#more-box")), `${name}: Kasten weg, wenn alles ausgewertet ist`);
   ok(!errors.length, `${name}: keine Fehler in der Konsole ${errors.slice(0, 3).join(" | ")}`);
   await ctx.close();
 }
