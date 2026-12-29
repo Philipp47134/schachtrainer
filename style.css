@@ -25,6 +25,7 @@ nav button.on { background: var(--raised); color: var(--text); }
 #subnav button { flex: 0 1 auto; padding: 5px 14px; font-size: 14px; background: none; color: var(--dim); border-radius: 999px; }
 #subnav button.on { border-color: var(--accent); background: #453c29; color: var(--text); }
 #status { flex: 1 1 110px; text-align: right; color: var(--dim); font-size: 14px; }
+@media (min-width: 961px) { #status.long { order: 3; flex: 1 0 100%; text-align: left; } #status.long ~ #ana { margin-left: auto; } }   /* lange Meldung: eigene Zeile */
 #ana { font-size: 13px; padding: 5px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #ana-pop { width: 300px; box-sizing: border-box; }
 #ana-pop p { margin: 4px 0; }

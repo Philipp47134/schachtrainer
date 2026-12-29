@@ -84,6 +84,8 @@ async function run(viewport, name, akku) {
   await page.click("#ana"); await page.waitForTimeout(300);
   ok(/\d+ von 23 Partien ausgewertet/.test(await page.textContent("#ana-pop")), `${name}: Anzeige oben „${await page.textContent("#ana")}“, Klick zeigt Einzelheiten`);
   ok(await page.evaluate(() => { const r = document.querySelector("#ana-pop").getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && r.left >= 0 && r.right <= innerWidth; }), `${name}: Kopfzeile und Einzelheiten passen in die Breite`);
+  const hh = await page.evaluate(() => document.querySelector("header").offsetHeight);
+  if (viewport.width > 960) ok(hh < 130, `${name}: Kopfzeile bleibt auch bei langer Meldung flach (${hh} px)`);
   await page.evaluate(() => scrollTo(0, 0)); await shot(page, name + "-oben");
   await page.keyboard.press("Escape"); ok(await page.isHidden("#ana-pop"), `${name}: Esc schließt die Einzelheiten`);
   await page.$eval("#more-box", e => e.scrollIntoView()); await shot(page, name + "-laeuft");
