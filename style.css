@@ -24,10 +24,13 @@ nav button.on { background: var(--raised); color: var(--text); }
 #subnav[hidden] { display: none; }
 #subnav button { flex: 0 1 auto; padding: 5px 14px; font-size: 14px; background: none; color: var(--dim); border-radius: 999px; }
 #subnav button.on { border-color: var(--accent); background: #453c29; color: var(--text); }
-#status { margin-left: auto; color: var(--dim); font-size: 14px; }
+#status { flex: 1 1 110px; text-align: right; color: var(--dim); font-size: 14px; }
+#ana { font-size: 13px; padding: 5px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#ana-pop { width: 300px; box-sizing: border-box; }
+#ana-pop p { margin: 4px 0; }
 #cloud { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
-#cloud-pop { position: absolute; z-index: 50; max-width: min(320px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
-#cloud-pop[hidden] { display: none; }
+#cloud-pop, #ana-pop { position: absolute; z-index: 50; max-width: min(320px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+#cloud-pop[hidden], #ana-pop[hidden] { display: none; }
 #cloud-pop div + div { color: var(--dim); margin-top: 4px; }
 main { display: grid; grid-template-columns: auto minmax(340px, 520px); gap: 28px; justify-content: center; padding: 16px 24px; align-items: start; }
 #left { --size: min(calc(100vh - 190px), calc(100vw - 480px), 960px); --sq: calc(max(320px, var(--size)) / 8); }
@@ -235,7 +238,9 @@ button.cnt.on { background: #453c29; border-color: var(--accent); }
   #sync { margin-left: auto; padding: 5px 10px; }
   #cloud { margin-left: auto; }
   #cloud + #sync { margin-left: 0; }
-  #status { order: 4; width: 100%; margin: 0; }
+  #status { order: 4; flex: 1 1 0; margin: 0; text-align: left; }
+  #ana { order: 4; margin-left: auto; align-self: flex-start; }
+  #subnav { order: 5; }
   main.noboard #left { display: none; }
 }
 .filebtn span { display: inline-block; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
