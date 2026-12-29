@@ -113,12 +113,12 @@ const SRC_FILTER = { "chess.com": g => g.source === "chess.com", imp: g => g.sou
 async function loadGames() { games = await api("games"); if (view === "games") listPanel(); }
 function listPanel() {
   const kiGames = new Set(Object.keys(typeof KI_TEXTE === "object" ? KI_TEXTE : {}).map(k => k.split(":")[0]));
-  const f = games.filter(g => (filter.src !== "ki" || kiGames.has(g.id)) && (!filter.tc || g.time_class === filter.tc) && (!filter.res || outcomeOf(g) === filter.res) && (!SRC_FILTER[filter.src] || SRC_FILTER[filter.src](g)));
+  const f = games.filter(g => (filter.src !== "ki" || kiGames.has(g.id)) && (!filter.tc || (filter.tc === "nobullet" ? g.time_class !== "bullet" : g.time_class === filter.tc)) && (!filter.res || outcomeOf(g) === filter.res) && (!SRC_FILTER[filter.src] || SRC_FILTER[filter.src](g)));
   const nImp = games.filter(SRC_FILTER.imp).length;
   const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   const top = $("#panel").scrollTop;
   $("#panel").innerHTML = `<div class="listhead"><h2>${f.length} Partien</h2><button type="button" id="imp-open" class="quiet">Importieren / PGN</button></div>
-    <div class="filters"><select id="f-tc" aria-label="Spielart">${opt("", "Alle Spielarten", filter.tc)}${Object.entries(TC).map(([k, t]) => opt(k, t, filter.tc)).join("")}</select>
+    <div class="filters"><select id="f-tc" aria-label="Spielart">${opt("", "Alle Spielarten", filter.tc)}${opt("nobullet", "Ohne Bullet", filter.tc)}${Object.entries(TC).map(([k, t]) => opt(k, t, filter.tc)).join("")}</select>
     <select id="f-res" aria-label="Ergebnis">${opt("", "Alle Ergebnisse", filter.res)}${opt("win", "Gewonnen", filter.res)}${opt("loss", "Verloren", filter.res)}${opt("draw", "Remis", filter.res)}</select>
     <select id="f-src" aria-label="Quelle">${opt("", "Alle Quellen", filter.src)}${opt("chess.com", "chess.com", filter.src)}${opt("imp", `Lichess / PGN (${nImp})`, filter.src)}${opt("bot", "Gegen den Bot", filter.src)}${opt("ki", "Mit KI-Erklärungen (Test)", filter.src)}</select></div>
     ${f.slice(0, shown).map(g => {
