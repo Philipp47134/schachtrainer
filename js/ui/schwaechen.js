@@ -38,7 +38,7 @@ function weakPanel() {
     <table><tr><th>Tempo in Rapid, ab Zug 9</th><th>Fehler pro Zug</th></tr><tr><td>Bis 3 Sekunden überlegt</td><td>${pct(p.speed.fast)}</td></tr><tr><td>Länger überlegt</td><td>${pct(p.speed.slow)}</td></tr></table></div>`;
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = top;
-  bindMore(weakPanel);
+  bindMore();
   if ($("#col-open")) $("#col-open").onclick = () => { weakSub = "collapse"; $("#panel").scrollTop = 0; collapsePanel(); };
   if ($("#tac-open")) $("#tac-open").onclick = () => { weakSub = "tactics"; $("#panel").scrollTop = 0; tacticsPanel(true); };
   bindKonto();
@@ -181,7 +181,7 @@ async function tacticsPanel(reload) {
     <p class="dim">${tacMode === "found" ? "Prozent: Wie oft die Taktik gefunden wurde, wenn sie auf dem Brett war." : "Zahl: Wie oft pro 10 Partien jemand dem anderen so eine Taktik geschenkt hat. Weniger ist besser."} Note: ★ deutlich besser als deine Gegner, ✓ gleich gut oder besser, ? etwas schlechter, ! deutlich schlechter, · zu wenig Fälle. Klick auf eine Zeile zeigt Beispiele.</p>${moreBox(d.open)}`;
   $("#panel").scrollTop = top;
   $("#tac-back").onclick = () => { weakSub = ""; $("#panel").scrollTop = 0; weakPanel(); };
-  bindMore(() => tacticsPanel());
+  bindMore();
   document.querySelectorAll("[data-tc]").forEach(b => b.onclick = () => { tacTc = b.dataset.tc; tacticsPanel(true); });
   document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { tacMode = b.dataset.mode; tacticsPanel(); });
   document.querySelectorAll(".tac tr.r").forEach(r => r.onclick = () => { tacOpen = tacOpen === r.dataset.t ? "" : r.dataset.t; tacticsPanel(); });
@@ -224,7 +224,7 @@ function collapsePanel() {
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = top;
   $("#col-back").onclick = () => { weakSub = ""; $("#panel").scrollTop = 0; weakPanel(); };
-  bindMore(collapsePanel);
+  bindMore();
   document.querySelectorAll("[data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => openGame(b.dataset.ex, +b.dataset.at));
 }

@@ -71,6 +71,7 @@ await run(async ([gs, fx]) => {
   const S = BACKEND.store;
   await S.putMany("games", gs.map(g => [g.id, g]));
   for (const g of fx) await S.put("analysis", g.id, g.analysis, { sync: null });
+  BACKEND.autoSet(false);   // Automatik aus: hier zählt nur der Abgleich
   await S.put("games", "bot1", { id: "bot1", source: "bot", end_time: 1765000100, time_class: "bot", white: "A", black: "Bot", result: "1-0", me_white: 1, moves: ["e2e4"], pgn: "", url: "" }, { sync: null });
   await S.put("puzzles", "p1", { id: "p1", ts: 5 }, { sync: null });
   await S.put("puzzle_log", "l1", { pid: "p1", ok: 1, ts: 5 }, { sync: null });

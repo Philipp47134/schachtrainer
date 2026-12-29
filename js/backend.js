@@ -24,8 +24,12 @@ import * as ki from "./ki.js";
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
 const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
-// "Mehr Partien analysieren": nur auf Klick, in kleinen Haeppchen, nur solange die App sichtbar ist
-export const MORE_CHUNK = 10, MORE_MAX = 20, MORE_SEC = 90;   // MORE_SEC: Schaetzung je Partie, bis eine echte Messung da ist
+// Automatik (29.12., Philipps Wunsch): alle Partien nacheinander im Hintergrund auswerten, neueste zuerst,
+// Bullet ganz am Schluss (zaehlt in keiner Statistik).
+// Schalter: localStorage autoAna ("0" = angehalten), gilt nur fuer dieses Geraet.
+export const SEC_GUESS = 90;   // Schaetzung je Partie, bis eine echte Messung da ist
+const AUTO_START_MS = 4000, AUTO_CLOUD_MS = 120000, AUTO_FLUSH_MS = 60000, AUTO_LOW = 0.3;
+class Stopped extends Error {}
 const CONV_POOL = 15, CONV_LINE_PLIES = 16;
 const now = () => Math.floor(Date.now() / 1000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -92,6 +96,7 @@ export class Backend {
     this.queue = []; this.current = null; this.progress = 0;
     this.sync_state = "idle"; this.sync_text = ""; this.conv_busy = false;
     this._cache = {}; this._per = new Map();
+    this.autoInit();
     this.convSeed();
     this.work();
     setTimeout(() => this.warmUp(), 1500);
@@ -267,7 +272,7 @@ export class Backend {
     return { fen: b.fen(), moves: s.moves, kind: s.kind, ask, ok, also, bad, hint, good: goodTxt, book: book.length, checked: [...drop].map(([u, d]) => ({ uci: u, drop: Math.round(d * 1000) / 1000 })) };
   }
 
-  bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; }
+  bump() { this._cache = {}; this.rev = (this.rev || 0) + 1; this.kick(); }
 
   // ---------- Partien ----------
   gamesAll() { return this.store.all("games"); }
@@ -382,7 +387,8 @@ export class Backend {
     }
     const count = Math.min(Math.max(AUTO, last ? n : 0), AUTO_NEW);
     // Bullet wird nirgends ausgewertet (Profil, Taktik, Fortschritt filtern es heraus) -> nicht automatisch analysieren
-    this.gamesAll().filter(g => g.source === "chess.com" && g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time).slice(0, count)
+    // Laeuft die Automatik, holt sie sich die Partien selbst (autoNext); sonst wie frueher nur die neuesten
+    if (!this.autoOn()) this.gamesAll().filter(g => g.source === "chess.com" && g.time_class !== "bullet").sort((a, b) => b.end_time - a.end_time).slice(0, count)
       .forEach(g => { if (!this.analysisOf(g.id)) this.enqueue(g.id); });
     this.sync_text = (n === 1 ? "1 neue Partie" : n ? `${n} neue Partien` : "Alles aktuell") + (this.ccVia ? " (über Supabase, chess.com sperrt diesen Browser gerade)" : "")
       + (failed ? ` · ${failed} ${failed === 1 ? "Monat" : "Monate"} von chess.com nicht geladen, neuer Versuch beim nächsten Abruf` : "");
@@ -450,41 +456,110 @@ export class Backend {
     if (this._helpers && this._helpers.length) this._helpersOff = setTimeout(() => { for (const e of this._helpers.splice(0)) e.quit(); }, 60000);
   }
   enqueue(gid, first = false) {
-    if (gid === this.current) return;
+    if (gid === this.current) { this.auto = null; return; }   // laeuft gerade automatisch: ab jetzt wie angefordert behandeln
     const i = this.queue.indexOf(gid);
     if (i >= 0) { if (!first) return; this.queue.splice(i, 1); }
     first ? this.queue.unshift(gid) : this.queue.push(gid);
-    if (this._wake) this._wake();
+    if (this.auto) this.auto.stop = true;   // Angefordertes geht vor; die automatische Partie kommt spaeter wieder dran
+    this.kick();
   }
+  kick() { if (this._wake) this._wake(); }
   async work() {
     for (;;) {
-      if (!this.queue.length) { this.helpersIdle(); await new Promise(r => { this._wake = r; }); }
-      this._wake = null;
-      if (!this.queue.length) continue;
-      this.current = this.queue.shift(); this.progress = 0;
+      const next = this.queue.length ? null : this.autoNext();
+      if (!this.queue.length && !next) {
+        this.autoFlush(true); this.helpersIdle();
+        await new Promise(r => { this._wake = r; }); this._wake = null;
+        continue;
+      }
+      const run = next ? { stop: false } : null;
+      this.auto = run; this.current = next ? next.id : this.queue.shift(); this.progress = 0;
       try {
         if (this.current.startsWith("deep:")) await this.deepGame(this.current.slice(5));
         else if (this.current.startsWith("zusatz:")) await this.zusatzGame(this.current.slice(7));
         else {
-          const g = this.store.get("games", this.current), inBatch = this.batch && this.batch.ids.has(this.current);
-          if (inBatch) await this.waitVisible();
+          const g = this.store.get("games", this.current);
           if (g && !this.analysisOf(g.id)) {
             // Nachanalyse nur fuer die eigenen Fehler/Patzer (bei fremden Partien ohne Spieler: beide Seiten)
             const side = g.me_white === undefined || g.me_white === null ? null : !!g.me_white;
             const t0 = Date.now();
-            const res = await analysis.analyze(this.engine, g.moves, f => { this.progress = f; }, analysis.NODES, side, this.helpers());
-            await this.store.put("analysis", g.id, res);
+            // Automatik rechnet nur auf den Zusatz-Engines: this.engine bleibt fuer Aufgaben frei (ausser es gibt keine)
+            const extra = this.helpers(), lanes = run && extra.length ? extra : [this.engine, ...extra];
+            const res = await analysis.analyze(lanes[0], g.moves, f => { if (run && run.stop) throw new Stopped(); this.progress = f; }, analysis.NODES, side, lanes.slice(1));
+            const quiet = this.auto === run && !!run;   // geoeffnet, waehrend sie lief -> sofort anzeigen
+            if (!this.analysisOf(g.id)) await this.store.put("analysis", g.id, res, { quiet });   // evtl. kam sie inzwischen vom anderen Geraet
             await this.store.setMeta("anaSec", [...(this.store.meta("anaSec") || []), Math.round((Date.now() - t0) / 1000)].slice(-10));
-            this.bump();
+            if (quiet) await this.autoDone(g); else this.bump();
           }
         }
-      } catch (e) { console.error("Analyse-Fehler", this.current, e); }
-      if (this.batch && this.batch.ids.has(this.current)) {
-        this.batch.ids.delete(this.current); this.batch.done++;
-        if (!this.batch.ids.size) this.batch = null;
+      } catch (e) {
+        if (!(e instanceof Stopped)) {
+          console.error("Analyse-Fehler", this.current, e);
+          if (run) this._autoBad.add(this.current);   // nicht endlos dieselbe Partie versuchen (bis zum naechsten Start)
+        }
       }
-      this.current = null;
+      this.current = null; this.auto = null;
     }
+  }
+
+  // ---------- Automatik: alle Partien ----------
+  autoInit() {
+    this.auto = null; this._autoBad = new Set(); this._t0 = Date.now(); this._flushed = 0; this._dirty = false;
+    this.battery = null;   // { level, charging }, nur wo der Browser es verraet (Chrome, Android)
+    const kick = () => this.kick();
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", kick);
+    if (typeof addEventListener !== "undefined") addEventListener("syncchange", kick);
+    setTimeout(kick, AUTO_START_MS + 50); setTimeout(kick, AUTO_CLOUD_MS + 50);
+    if (typeof navigator !== "undefined" && navigator.getBattery) navigator.getBattery().then(b => {
+      const upd = () => { this.battery = { level: b.level, charging: b.charging }; this.kick(); };
+      upd(); b.addEventListener("levelchange", upd); b.addEventListener("chargingchange", upd);
+    }).catch(() => {});
+  }
+  autoOn() { return localStorage.getItem("autoAna") !== "0"; }
+  autoSet(on) {
+    localStorage.setItem("autoAna", on ? "1" : "0");
+    if (!on && this.auto) this.auto.stop = true;
+    this.kick();
+  }
+  autoPool() { return this.gamesAll().filter(g => Array.isArray(g.moves)); }
+  // off | hidden | battery | wait (Start, erster Abgleich) | run
+  autoState() {
+    if (!this.autoOn()) return "off";
+    if (typeof document !== "undefined" && document.hidden) return "hidden";
+    if (this.battery && !this.battery.charging && this.battery.level < AUTO_LOW) return "battery";
+    // Erst den Abgleich abwarten: was ein anderes Geraet schon ausgewertet hat, nicht noch einmal rechnen
+    const S = typeof window !== "undefined" && window.SYNC, age = Date.now() - this._t0;
+    if (age < AUTO_START_MS || (S && S.session() && !S.ranOnce && age < AUTO_CLOUD_MS)) return "wait";
+    return "run";
+  }
+  autoNext() {
+    if (this.autoState() !== "run") return null;
+    const bullet = g => g.time_class === "bullet", before = (a, b) => bullet(a) !== bullet(b) ? !bullet(a) : a.end_time > b.end_time;
+    let best = null;
+    for (const g of this.autoPool()) if (!this.analysisOf(g.id) && !this._autoBad.has(g.id) && (!best || before(g, best))) best = g;
+    return best;
+  }
+  // Nach einer automatischen Partie: Auswertungen vorrechnen (mit Pausen), Anzeige und Abgleich nur gesammelt (autoFlush),
+  // sonst wuerde sich die offene Seite stundenlang alle paar Sekunden neu aufbauen
+  async autoDone(g) {
+    const pause = () => new Promise(r => setTimeout(r, 15));
+    this._dirty = true;
+    if (g.time_class !== "bullet") {
+      this.themesOf(g); await pause();
+      this.perGame(g, "tac"); await pause();
+      this.perGame(g, "col"); await pause();
+    }
+    this.autoFlush();
+  }
+  autoFlush(force = false) {
+    if (!this._dirty || (!force && Date.now() - this._flushed < AUTO_FLUSH_MS)) return;
+    this._dirty = false; this._flushed = Date.now();
+    this.bump(); this.store.notify();
+  }
+  autoStatus() {
+    const pool = this.autoPool(), done = pool.reduce((n, g) => n + (this.analysisOf(g.id) ? 1 : 0), 0);
+    const bad = pool.reduce((n, g) => n + (this._autoBad.has(g.id) && !this.analysisOf(g.id) ? 1 : 0), 0);
+    return { total: pool.length, done, bad, state: this.autoState(), battery: this.battery ? Math.round(this.battery.level * 100) : null };
   }
 
   // Nachanalyse fuer eine schon analysierte Partie nachholen (aeltere Analysen ohne row.deep), nur eigene relevante Fehler
@@ -628,7 +703,7 @@ export class Backend {
     }
     return (this._cache.themed = out);
   }
-  openCount() { return this.gamesAll().filter(g => !this.analysisOf(g.id) && ["rapid", "blitz", "daily"].includes(g.time_class)).length; }
+  openCount() { return this.autoPool().filter(g => !this.analysisOf(g.id)).length; }
   profile() {
     const rows = this.themed().filter(r => r[2] === "chess.com").map(([i, t]) => [i, t]);
     const tests = weakness.collect_tests(this.gamesAll().filter(g => g.tests).map(g => g.tests));
@@ -641,35 +716,10 @@ export class Backend {
     p.open = this.openCount();
     return p;
   }
-  // Naechste n noch nicht ausgewertete Partien (Rapid zuerst, dann neueste). Laeuft nur nach Klick (api "more").
-  more(n) {
-    if (this.batch) return;   // ein Haeppchen nach dem anderen
-    const ids = this.gamesAll().filter(g => !this.analysisOf(g.id) && ["rapid", "blitz", "daily"].includes(g.time_class))
-      .sort((a, b) => (a.time_class === "blitz") - (b.time_class === "blitz") || b.end_time - a.end_time)
-      .slice(0, n).map(g => g.id);
-    if (!ids.length) return;
-    this.batch = { ids: new Set(ids), total: ids.length, done: 0 };
-    ids.forEach(id => this.enqueue(id));
-  }
-  // Haeppchen anhalten: Die laufende Partie wird noch fertig, der Rest kommt aus der Warteschlange
-  stopMore() {
-    const b = this.batch;
-    if (!b) return;
-    this.queue = this.queue.filter(id => !b.ids.has(id));
-    if (!b.ids.has(this.current)) this.batch = null;
-    else b.ids = new Set([this.current]), b.total = b.done + 1;
-  }
   // Gemessene Sekunden je Partie (Mittel der letzten 10), sonst Schaetzung
   secPerGame() {
     const t = this.store && this.store.meta("anaSec");
-    return Array.isArray(t) && t.length ? Math.round(t.reduce((a, x) => a + x, 0) / t.length) : MORE_SEC;
-  }
-  // Seite nicht sichtbar (andere App, Bildschirm aus): Haeppchen wartet, bis die App wieder offen ist
-  async waitVisible() {
-    if (typeof document === "undefined" || !document.hidden) return;
-    this.paused = true;
-    await new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", f); r(); } }; document.addEventListener("visibilitychange", f); });
-    this.paused = false;
+    return Array.isArray(t) && t.length ? Math.round(t.reduce((a, x) => a + x, 0) / t.length) : SEC_GUESS;
   }
   withAnalysis(src = "chess.com") {
     return this.gamesAll().filter(g => this.analysisOf(g.id) && (!src || g.source === src) && g.time_class !== "bullet");
@@ -1184,9 +1234,9 @@ export class Backend {
 
   // ---------- Allgemein ----------
   status() {
-    const b = this.batch;
-    return { deep_done: this.deepDone || null, deep_rev: this.deepRev || 0, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: this.current, progress: Math.round(this.progress * 100) / 100,
-      batch: b ? { total: b.total, done: b.done, paused: !!this.paused } : null, sec: this.secPerGame() };
+    const cur = this.auto ? null : this.current;   // current/queue: nur Angefordertes, die Automatik steht unter auto
+    return { deep_done: this.deepDone || null, deep_rev: this.deepRev || 0, rev: this.rev || 0, sync: this.sync_state, text: this.sync_text, queue: this.queue.length, current: cur, progress: Math.round(this.progress * 100) / 100,
+      auto: this.autoStatus(), sec: this.secPerGame() };
   }
   games() {
     if (this._cache.games) return this._cache.games;
@@ -1390,8 +1440,7 @@ export class Backend {
         b.push(mv);
         return { ...position(b), ...r };
       }
-      case "more": this.more(Math.max(1, Math.min(MORE_MAX, +d.n || MORE_CHUNK))); return this.status();
-      case "more_stop": this.stopMore(); return this.status();
+      case "auto": this.autoSet(!!d.on); return this.status();
       case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null,
         { find: d.avoid === false, step: Math.max(1, Math.min(regeln.PUZZLE_MAX_STEPS, +d.step || 1)) });
       case "conv_line": return this.conv_line(d.moves);

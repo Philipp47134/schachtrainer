@@ -116,7 +116,7 @@ function progPanel() {
   $("#pg-avg").onchange = e => { o.avg = +e.target.value; progPanel(); };
   if ($("#pg-list-more")) $("#pg-list-more").onclick = () => { o.shown += 50; progPanel(); };
   document.querySelectorAll(".errlist tr[data-gid]").forEach(tr => tr.onclick = () => openGame(tr.dataset.gid));
-  bindMore(progPanel);
+  bindMore();
 }
 
 // ---------- Heute (Startseite) ----------
@@ -201,7 +201,7 @@ function todayPanel() {
     else { setup.level = +id; setup.trainer = true; setup.focus = b.dataset.theme || ""; setup.focusName = b.dataset.tname || ""; if (play && play.over) play = null; setView("play"); }
   });
   bindSyncHint(loadToday);
-  bindMore(todayPanel);
+  bindMore();
 }
 
 // ---------- Elo-Ziel ----------
@@ -309,6 +309,6 @@ function goalPanel() {
   if ($("#g-tc")) $("#g-tc").onchange = e => { o.tc = e.target.value; goalData = null; loadGoal(); };
   document.querySelectorAll("#panel [data-train]").forEach(b => b.onclick = () => { trainTheme = b.dataset.train; openPuzzle(); });
   if ($("#g-today")) $("#g-today").onclick = () => setView("today");
-  bindMore(goalPanel);
+  bindMore();
 }
 
