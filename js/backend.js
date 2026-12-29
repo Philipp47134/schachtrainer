@@ -32,6 +32,11 @@ const AUTO_START_MS = 4000, AUTO_CLOUD_MS = 120000, AUTO_FLUSH_MS = 60000, AUTO_
 class Stopped extends Error {}
 const CONV_POOL = 15, CONV_LINE_PLIES = 16;
 const now = () => Math.floor(Date.now() / 1000);
+// Kurz Luft fuer die Oberflaeche. Verdeckt ohne Timer: Chromium laesst Timer dort nur 1x pro Sekunde, nach 5 Minuten 1x pro
+// Minute laufen; Nachrichten (MessageChannel, Worker) sind davon nicht betroffen.
+const breathe = () => typeof document !== "undefined" && document.hidden && typeof MessageChannel !== "undefined"
+  ? new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })
+  : new Promise(r => setTimeout(r, 15));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 export const userName = () => localStorage.getItem("chesscomUser") || "MrPi314159265358";
@@ -516,6 +521,14 @@ export class Backend {
     }).catch(() => {});
   }
   autoOn() { return localStorage.getItem("autoAna") !== "0"; }
+  // Auch bei minimiertem Fenster / verdecktem Tab rechnen (localStorage autoBg "1"/"0", je Geraet). Standard: am PC an, am
+  // Handy aus (dort haelt das System verdeckte Apps ohnehin an).
+  autoBg() {
+    const v = localStorage.getItem("autoBg");
+    if (v !== null) return v === "1";
+    return !(typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches);
+  }
+  autoBgSet(on) { localStorage.setItem("autoBg", on ? "1" : "0"); this.kick(); }
   autoSet(on) {
     localStorage.setItem("autoAna", on ? "1" : "0");
     if (!on && this.auto) this.auto.stop = true;
@@ -525,7 +538,7 @@ export class Backend {
   // off | hidden | battery | wait (Start, erster Abgleich) | run
   autoState() {
     if (!this.autoOn()) return "off";
-    if (typeof document !== "undefined" && document.hidden) return "hidden";
+    if (typeof document !== "undefined" && document.hidden && !this.autoBg()) return "hidden";
     if (this.battery && !this.battery.charging && this.battery.level < AUTO_LOW) return "battery";
     // Erst den Abgleich abwarten: was ein anderes Geraet schon ausgewertet hat, nicht noch einmal rechnen
     const S = typeof window !== "undefined" && window.SYNC, age = Date.now() - this._t0;
@@ -541,11 +554,10 @@ export class Backend {
   // Nach einer automatischen Partie: Auswertungen vorrechnen (mit Pausen), Anzeige und Abgleich nur gesammelt (autoFlush),
   // sonst wuerde sich die offene Seite stundenlang alle paar Sekunden neu aufbauen
   async autoDone(g) {
-    const pause = () => new Promise(r => setTimeout(r, 15));
     this._dirty = true;
-    this.themesOf(g); await pause();
-    this.perGame(g, "tac"); await pause();
-    this.perGame(g, "col"); await pause();
+    this.themesOf(g); await breathe();
+    this.perGame(g, "tac"); await breathe();
+    this.perGame(g, "col"); await breathe();
     this.autoFlush();
   }
   autoFlush(force = false) {
@@ -556,7 +568,7 @@ export class Backend {
   autoStatus() {
     const pool = this.autoPool(), done = pool.reduce((n, g) => n + (this.analysisOf(g.id) ? 1 : 0), 0);
     const bad = pool.reduce((n, g) => n + (this._autoBad.has(g.id) && !this.analysisOf(g.id) ? 1 : 0), 0);
-    return { total: pool.length, done, bad, state: this.autoState(), battery: this.battery ? Math.round(this.battery.level * 100) : null,
+    return { total: pool.length, done, bad, state: this.autoState(), bg: this.autoBg(), battery: this.battery ? Math.round(this.battery.level * 100) : null,
       now: this.auto ? Math.round(100 * this.progress) : null };   // Fortschritt der Partie, die gerade automatisch laeuft
   }
 
@@ -1438,6 +1450,7 @@ export class Backend {
         b.push(mv);
         return { ...position(b), ...r };
       }
+      case "auto_bg": this.autoBgSet(!!d.on); return this.status();
       case "auto": this.autoSet(!!d.on); return this.status();
       case "try": return this.attempt(replay(d.moves), d.uci, d.best, Math.min(+(d.limit ?? 0.04), 0.2), d.played_uci || null,
         { find: d.avoid === false, step: Math.max(1, Math.min(regeln.PUZZLE_MAX_STEPS, +d.step || 1)) });
