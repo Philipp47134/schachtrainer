@@ -40,7 +40,7 @@ async function run(viewport, name, akku) {
   await ctx.addInitScript(low => {
     const b = new EventTarget(); b.level = low ? 0.2 : 0.9; b.charging = false; window.BAT = b;
     navigator.getBattery = () => Promise.resolve(b);
-    if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", 1); localStorage.setItem("autoAna", "0"); }
+    if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", 1); localStorage.setItem("autoAna", "0"); localStorage.setItem("autoBg", "0"); }
   }, akku);
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => { if (!/Failed to fetch/.test(e.message)) errors.push(e.message); });
@@ -67,6 +67,11 @@ async function run(viewport, name, akku) {
   await page.waitForTimeout(1500);
   s = await st(page);
   ok(s.auto.state === "hidden" && !s.current && !(await doneIds(page)).length, `${name}: bei verdeckter App wird nicht gerechnet`);
+  // Schalter „Auch im Hintergrund rechnen“: verdeckt wird weitergerechnet (echtes Minimieren: tests/hintergrund-browser.mjs)
+  ok(!(await page.isChecked("#s-autobg")), `${name}: Schalter Hintergrund ist aus`);
+  await page.click("#s-autobg");
+  if (akku) { await page.waitForTimeout(1000); ok((await st(page)).auto.state === "battery", `${name}: Akku-Regel gilt auch im Hintergrund`); }
+  else { await page.waitForFunction(() => ORDER.length >= 1, null, { timeout: 60000 }); ok(await page.evaluate(() => document.hidden), `${name}: mit Schalter läuft es verdeckt weiter`); }
   await setHidden(page, false);
   if (akku) {
     await page.waitForTimeout(2000);

@@ -18,7 +18,7 @@ function autoInner() {
   if (!left) return `<p><b>Alle ${a.total - a.bad} Partien sind ausgewertet.</b>${a.bad ? ` ${a.bad} nicht lesbar.` : ""}</p><p class="dim">${on ? "Neue Partien kommen von selbst dran, hier siehst du dann, wie viele noch fehlen." : "Die Automatik für ältere Partien ist aus (⚙ → Analyse)."} Bullet zählt nicht mit.</p>`;
   const txt = a.state === "off" ? "Angehalten. Neue Partien von chess.com werden weiter ausgewertet, ältere nicht."
     : a.state === "battery" ? `Pause: Akku bei ${a.battery} % und nicht am Laden. Ab 30 % oder am Ladekabel geht es von selbst weiter.`
-    : `Läuft im Hintergrund, neueste zuerst, ohne Bullet. Noch ${autoTime(left, sec)}, solange die App offen ist.`;
+    : `Läuft im Hintergrund, neueste zuerst, ohne Bullet. Noch ${autoTime(left, sec)}, ${a.bg ? "auch bei minimiertem Fenster, solange die App offen bleibt" : "solange die App offen und sichtbar ist"}.`;
   return `<p><b>${a.done} von ${a.total}</b> Partien ausgewertet${a.bad ? ` (${a.bad} nicht lesbar)` : ""}.</p>
     <div class="goalbar" role="img" aria-label="${a.done} von ${a.total} Partien ausgewertet"><div style="width:${Math.round(100 * a.done / a.total)}%"></div></div>
     ${a.now === null ? "" : `<p class="dim">Aktuelle Partie: ${a.now} %</p>`}
@@ -34,6 +34,10 @@ function moreBox(open, o = {}) {
 function bindMore() {
   document.querySelectorAll("#panel [data-auto], #ana-pop [data-auto]").forEach(btn => btn.onclick = () => autoSwitch(btn.dataset.auto === "1"));
 }
+async function autoBgSwitch(on) {
+  try { lastStatus = { ...lastStatus, ...await api("auto_bg", { on }) }; } catch { /* poll zeigt den Fehler */ }
+  updateMore();
+}
 async function autoSwitch(on) {
   try { lastStatus = { ...lastStatus, ...await api("auto", { on }) }; } catch { /* poll zeigt den Fehler */ }
   updateMore();
@@ -43,6 +47,7 @@ function updateMore() {
   anaBadge();
   const a = (lastStatus || {}).auto, box = $("#more-box"), sw = $("#s-auto"), info = $("#s-autoinfo");
   if (sw) sw.checked = a.state !== "off";
+  if ($("#s-autobg")) $("#s-autobg").checked = a.bg;
   if (info) info.textContent = autoOpen(a) ? autoLine(a) : `Alle ${a.total} Partien sind ausgewertet.`;
   if (!box) return;
   if (!autoOpen(a)) return box.remove();

@@ -45,7 +45,8 @@ function settingsPanel() {
     <h2>Analyse</h2>
     <label class="check"><input type="checkbox" id="s-auto"${localStorage.getItem("autoAna") !== "0" ? " checked" : ""}><span>Alle Partien automatisch auswerten (neueste zuerst, ohne Bullet)</span></label>
     <p class="dim" style="margin:-8px 0 4px" id="s-autoinfo"></p>
-    <p class="dim">Läuft nur, solange die App offen und sichtbar ist. Pause bei Akku unter 30 % ohne Ladekabel (iPhone und Firefox verraten den Akkustand nicht, dort bitte selbst anhalten). Der Schalter gilt nur für dieses Gerät.</p>
+    <label class="check"><input type="checkbox" id="s-autobg"${window.BACKEND.autoBg() ? " checked" : ""}><span>Auch im Hintergrund rechnen (Fenster minimiert oder anderer Tab)</span></label>
+    <p class="dim">Die App muss offen bleiben. Geschlossener Tab, zugeklappter Laptop oder Standby halten an, danach geht es von selbst weiter. Opera kann inaktive Tabs zum Speichersparen schlafen legen (englisch „Snooze inactive tabs“): dann hält die Analyse an. Am sichersten ist ein eigenes Fenster nur für die App. Am Handy hält das System verdeckte Apps meist an. Pause bei Akku unter 30 % ohne Ladekabel (iPhone und Firefox verraten den Akkustand nicht). Beide Schalter gelten nur für dieses Gerät.</p>
     <h2>Konvertieren</h2><p class="dim" style="margin:0 0 4px">Stärke des Gegners</p>
     <div class="colors">${CONV_LEVELS.map(([id, t, e]) => `<button type="button" data-scl="${id}" class="${id === convLevel ? "on" : ""}" title="${e}">${t}</button>`).join("")}</div>
     <h2>Töne</h2>
@@ -81,6 +82,7 @@ function settingsPanel() {
   };
   if ($("#s-kidel")) $("#s-kidel").onclick = () => { localStorage.removeItem("kiKey"); settingsPanel(); };
   $("#s-kiauto").onchange = e => localStorage.setItem("kiAuto", e.target.checked ? "1" : "0");
+  $("#s-autobg").onchange = e => autoBgSwitch(e.target.checked);
   $("#s-auto").onchange = e => autoSwitch(e.target.checked);
   if (lastStatus.auto) updateMore();
   $("#s-pre").onchange = e => { setup.premove = e.target.checked; localStorage.setItem("premove", e.target.checked ? "1" : "0"); };
@@ -144,7 +146,7 @@ const AUTO_SYNC_MS = 60 * 60 * 1000, RETRY_SYNC_MS = 10 * 60 * 1000;   // nach e
 let lastAutoSync = Date.now();
 function autoSync() {
   const wait = lastStatus.sync === "error" ? RETRY_SYNC_MS : AUTO_SYNC_MS;
-  if (document.hidden || Date.now() - lastAutoSync < wait || lastStatus.sync === "running") return;
+  if ((document.hidden && !(window.BACKEND.autoOn() && window.BACKEND.autoBg())) || Date.now() - lastAutoSync < wait || lastStatus.sync === "running") return;
   lastAutoSync = Date.now();
   api("sync", {}).then(poll).catch(() => {});
 }
