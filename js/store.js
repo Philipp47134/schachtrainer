@@ -34,9 +34,15 @@ export class Store {
     });
     s.m = {};
     for (const t of TABLES) {
-      const tx = s.db.transaction(t), os = tx.objectStore(t);
-      const [keys, vals] = await Promise.all([req(os.getAllKeys()), req(os.getAll())]);
-      s.m[t] = new Map(keys.map((k, i) => [k, vals[i]]));
+      // In Haeppchen lesen: 1000 Auswertungen (~30 MB) am Stueck halten die Oberflaeche am Handy ueber eine Sekunde an
+      const m = s.m[t] = new Map(), N = t === "analysis" ? 100 : 500, os = s.db.transaction(t).objectStore(t);
+      for (let last; ;) {
+        const r = last === undefined ? null : IDBKeyRange.lowerBound(last, true);
+        const [keys, vals] = await Promise.all([req(os.getAllKeys(r, N)), req(os.getAll(r, N))]);
+        keys.forEach((k, i) => m.set(k, vals[i]));
+        if (keys.length < N) break;
+        last = keys[N - 1];
+      }
     }
     s.listeners = [];
     return s;

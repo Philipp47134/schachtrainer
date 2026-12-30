@@ -62,7 +62,7 @@ async function run(viewport, name) {
   // Oberflaeche: Mein Stand > Schwaechen
   await page.click("#tab-stand");
   await page.click('#subnav [data-sub="weak"]');
-  await page.waitForSelector("#panel h2");
+  await page.waitForFunction(() => /Schwächen aus/.test(document.querySelector("#panel h2")?.textContent || ""), null, { timeout: 30000 });
   const txt = await page.textContent("#panel");
   ok(/Dauerhafte Schwächen zugelassen/.test(txt), `${name}: Schwächen-Seite zeigt das Thema`);
   if (info.me) ok(/Welche: /.test(txt), `${name}: Schwächen-Seite nennt die Befunde`);
@@ -76,7 +76,7 @@ async function run(viewport, name) {
   // Dazu ueben -> Aufgabe aus einem Strategie-Fehler
   const tr = await page.$('#panel [data-train="strat"]:not([disabled])');
   if (tr && info.me) {
-    await tr.click();
+    await page.click('#panel [data-train="strat"]:not([disabled])');   // nicht tr: die Seite baut sich kurz nach dem Start noch einmal neu auf
     await page.waitForFunction(() => view === "train" && puzzle && puzzle.id, null, { timeout: 30000 }).catch(() => {});
     const pz = await page.evaluate(() => puzzle ? { id: puzzle.id, themes: puzzle.themes } : null);
     ok(pz && pz.themes.includes("Dauerhafte Schwächen zugelassen"), `${name}: Üben öffnet Aufgabe zum Thema ${pz && JSON.stringify(pz.themes)}`);

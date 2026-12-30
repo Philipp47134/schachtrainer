@@ -190,7 +190,7 @@ export class Sync {
     if (kind === "settings") return this.settingsRow();
     if (NEWER_KINDS.includes(kind)) return this.store.meta(kind + "|" + id);
     if (kind === "pieces") return { ts: Date.now(), v: this.store.meta("customPieces") };
-    if (kind === "botgames" || kind === "ccgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, colf, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
+    if (kind === "botgames" || kind === "ccgames") { const g = this.store.get("games", id); if (!g) return null; const { themes, eroe, colf, tacf, ...rest } = g; return rest; } // Schwaechen und Eroeffnung rechnet jedes Geraet selbst
     return this.store.get(kind, id) ?? null;
   }
   async push() {
@@ -241,6 +241,7 @@ export class Sync {
       if (rows.length < 500) break;
     }
     const big = this.more; this.more = false;
+    if (n && big) this.b.fillOpenings();
     if (n) this.b.bump();
     if (n && big) this.b.warmUp();
     return n;
@@ -255,7 +256,7 @@ export class Sync {
       // Texte gleich hier neu berechnen; beim grossen Abruf (more) erst danach im Hintergrund (warmUp) bzw. beim Oeffnen,
       // sonst dauert das Laden von 1000 Analysen am Handy Minuten statt Sekunden. Die Fehler-Tags sind schon in der Zeile.
       if (!this.more) try { this.b.fresh(g, a); } catch (e) { console.error("Erklärung", id, e); }
-      if (o && g.themes) { delete g.themes; await st.putMany("games", [[id, g]]); }   // Schwaechen mit der neuen Analyse neu bestimmen
+      if (o && (g.themes || g.tacf)) { delete g.themes; delete g.tacf; await st.putMany("games", [[id, g]]); }   // Schwaechen mit der neuen Analyse neu bestimmen
     }
     await st.put("analysis", id, a, { fromRemote: true });
     return true;
