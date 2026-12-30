@@ -1,5 +1,5 @@
 "use strict";
-// Partien → Brillante Züge: alle eigenen !!-Züge aus allen ausgewerteten Partien (backend.brilliants).
+// Partien → Brillante Züge und Mein Stand → Brillante Züge (dieselbe Liste): alle eigenen !!-Züge aus allen ausgewerteten Partien (backend.brilliants).
 // Antippen öffnet die Partie genau an diesem Zug, „← Brillante Züge“ führt an dieselbe Stelle der Liste zurück.
 // Normales Skript (kein Modul): alle Dateien unter js/ui/ und app.js teilen sich die globalen Namen.
 const BRI_PAGE = 24;

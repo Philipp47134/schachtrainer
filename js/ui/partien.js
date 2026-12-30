@@ -42,11 +42,12 @@ const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
 // Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Partien, Üben und Mein Stand
+// Brillante Züge stehen bei Partien und bei Mein Stand: TAB_OF.brilliant ist der Reiter, von dem man zuletzt kam
 const TAB_OF = { review: "games", brilliant: "games", import: "games", learn: "train", koord: "train", rules: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
   games: [["games", "Alle Partien"], ["brilliant", "Brillante Züge"]],
   train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"], ["rules", "Merksätze"], ["koord", "Koordinaten"]],
-  stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
+  stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"], ["brilliant", "Brillante Züge"]],
 };
 let lastPractice = localStorage.getItem("lastPractice") || "train", lastStand = localStorage.getItem("lastStand") || "goal";
 function openTrain() {
@@ -71,6 +72,7 @@ function subnav() {
       return openPuzzle();
     }
     if (k === "weak") weakSub = "";
+    if (k === "brilliant") TAB_OF.brilliant = tab;
     setView(k);
   });
 }
