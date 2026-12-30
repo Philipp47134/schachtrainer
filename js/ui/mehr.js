@@ -10,12 +10,16 @@ const autoOpen = a => a ? a.total - a.done - a.bad : 0;
 // Kurztext für die Einstellungen, z. B. „1800 von 2070 ausgewertet“; leer, wenn alles fertig ist
 function autoLine(a) {
   if (!a || !autoOpen(a)) return "";
+  if (a.loading) return `${a.done} von ${a.total} geladen, der Abgleich läuft noch`;
   const why = { off: " (angehalten)", battery: " (Pause: Akku)" }[a.state] || "";
   return `${a.done} von ${a.total} ausgewertet${why}`;
 }
 function autoInner() {
   const s = lastStatus || {}, a = s.auto, left = autoOpen(a), on = a.state !== "off", sec = s.sec || 90;
   if (!left) return `<p><b>Alle ${a.total - a.bad} Partien sind ausgewertet.</b>${a.bad ? ` ${a.bad} nicht lesbar.` : ""}</p><p class="dim">${on ? "Neue Partien kommen von selbst dran, hier siehst du dann, wie viele noch fehlen." : "Die Automatik für ältere Partien ist aus (⚙ → Analyse)."} Bullet zählt nicht mit.</p>`;
+  if (a.loading) return `<p><b>Auswertungen werden aus der Cloud geladen.</b> Bisher sind ${a.done} von ${a.total} auf diesem Gerät.</p>
+    <div class="goalbar" role="img" aria-label="${a.done} von ${a.total} Partien geladen"><div style="width:${Math.round(100 * a.done / a.total)}%"></div></div>
+    <p class="dim">Was ein anderes Gerät schon ausgewertet hat, wird hier nicht neu gerechnet. Lass die App kurz offen.</p>`;
   const txt = a.state === "off" ? "Angehalten. Neue Partien von chess.com werden weiter ausgewertet, ältere nicht."
     : a.state === "battery" ? `Pause: Akku bei ${a.battery} % und nicht am Laden. Ab 30 % oder am Ladekabel geht es von selbst weiter.`
     : `Läuft im Hintergrund, neueste zuerst, ohne Bullet. Noch ${autoTime(left, sec)}, ${a.bg ? "auch bei minimiertem Fenster, solange die App offen bleibt" : "solange die App offen und sichtbar ist"}.`;
@@ -59,7 +63,7 @@ function anaBadge() {
   const a = (lastStatus || {}).auto, b = $("#ana"), left = autoOpen(a);
   if (!a) return;
   b.hidden = !a.total;
-  b.textContent = left ? `${{ off: "⏸ ", battery: "⏸ " }[a.state] || ""}Noch ${left} auszuwerten` : "✓ Alle ausgewertet";
+  b.textContent = left && a.loading ? `Lade Auswertungen … ${a.done}/${a.total}` : left ? `${{ off: "⏸ ", battery: "⏸ " }[a.state] || ""}Noch ${left} auszuwerten` : "✓ Alle ausgewertet";
   b.title = `${a.done} von ${a.total} Partien ausgewertet (ohne Bullet)`;
   const p = $("#ana-pop");
   if (p && !p.hidden) anaPop();
