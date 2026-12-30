@@ -183,7 +183,7 @@ node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json
 
 **Merksätze (ein Hauptfehler pro Partie):** `node tests/merksatz-unit.mjs` (Abstände, „passt wieder“, Wirkung, Tagesplan, Abgleich) und `node tests/merksatz-browser.mjs [import_analysis.json] [--shots Ordner]` (Hauptfehler, Abfrage, 10-Minuten-Motiv, Checkliste; PC und Handy).
 
-**Brillante Züge (Partien → Brillante Züge):** `node tests/brillant-browser.mjs [import_analysis.json] [--shots Ordner]` (Liste gleich der Zählung in den einzelnen Partien, Filter, Öffnen am Zug, Zurück an dieselbe Stelle; PC und Handy).
+**Brillante Züge (bei Partien und bei Mein Stand):** `node tests/brillant-browser.mjs [import_analysis.json] [--shots Ordner]` (Liste gleich der Zählung in den einzelnen Partien, Filter, Öffnen am Zug, Zurück an dieselbe Stelle; PC und Handy).
 
 ## Start-Tempo (30.12.)
 - `node tests/start-browser.mjs [--roh] [--netz] [--root alterStand]`: misst den Start mit 6-fach gebremster CPU bei 2070 Partien und 1100 Auswertungen. `--roh` = frisch aus der Cloud geladen. Worker werden von der Bremse nicht erfasst, „Tagesplan ms“ ist mit `--roh` also zu günstig.

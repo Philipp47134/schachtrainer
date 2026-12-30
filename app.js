@@ -31,7 +31,7 @@ $("#tab-today").onclick = () => setView("today");
 $("#tab-games").onclick = () => setView("games");
 $("#tab-play").onclick = () => setView("play");
 $("#tab-train").onclick = () => ["learn", "koord", "rules"].includes(lastPractice) ? setView(lastPractice) : openTrain();
-$("#tab-stand").onclick = () => { weakSub = ""; setView(lastStand); };
+$("#tab-stand").onclick = () => { weakSub = ""; if (lastStand === "brilliant") TAB_OF.brilliant = "stand"; setView(lastStand); };
 $("#tab-set").onclick = () => setView("set");
 // ---------- Reiter Einstellungen (EINSTELLUNGEN-PATCH) ----------
 const LANE_MB = 75;   // Arbeitsspeicher je Rechner, gemessen in Chromium am 29.12. (71–73 MB je Stockfish-Worker, 32 MB Hash)

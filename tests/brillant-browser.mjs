@@ -75,6 +75,24 @@ async function run(viewport, name) {
   await page.click('[data-sub="games"]'); await page.waitForSelector(".row"); await shot("3-partien");
   await page.locator(".row").first().click(); await page.waitForSelector("#back");
   ok(/Alle Partien/.test(await text("#back")), "aus der Partienliste geöffnet: zurück zu Alle Partien");
+  // Mein Stand → Brillante Züge: dieselbe Liste, Reiter bleibt Mein Stand, auch nach Partie und Neuladen
+  const on = () => page.$$eval("#tab-games.on, #tab-stand.on, #subnav button.on", els => els.map(e => e.textContent).join(" > "));
+  const all = +want.length, STAND = "Mein Stand > Brillante Züge";
+  await page.click("#tab-stand"); await page.click('#subnav [data-sub="brilliant"]'); await page.waitForSelector(".bri");
+  ok(await on() === STAND && await n() === all, `Mein Stand: ${await on()}, ${await n()} Züge`);
+  await wide("Mein Stand"); await shot("4-stand");
+  await page.locator(".bri").first().click(); await page.waitForFunction(() => view === "review" && document.querySelector("#back"));
+  await page.click("#back"); await page.waitForSelector(".bri");
+  ok(await on() === STAND, "zurück aus der Partie: " + await on());
+  await page.click("#tab-games"); await page.click('#subnav [data-sub="brilliant"]'); await page.waitForSelector(".bri");
+  ok(await on() === "Partien > Brillante Züge", "über Partien: " + await on());
+  await page.click("#tab-stand"); await page.waitForSelector(".bri");
+  ok(await on() === STAND, "Mein Stand merkt sich die Liste: " + await on());
+  await page.reload(); await page.waitForFunction(() => typeof poll === "function" && typeof loadBrilliants === "function" && document.querySelector("#tab-stand").onclick);
+  await page.click("#tab-stand"); await page.waitForSelector(".bri", { timeout: 60000 });
+  ok(await on() === STAND, "auch nach Neuladen: " + await on());
+  await page.click('#subnav [data-sub="goal"]');
+  ok(await on() === "Mein Stand > Ziel", "Wechsel zu Ziel: " + await on());
   ok(!errors.length, "keine Fehler in der Konsole" + (errors.length ? ": " + errors.join(" | ") : ""));
   await ctx.close();
 }
