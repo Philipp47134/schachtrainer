@@ -124,7 +124,7 @@ async function poll() {
     updateMore();
     $("#status").classList.toggle("long", $("#status").textContent.length > 45);
     $("#sync").disabled = s.sync === "running";
-    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "open") loadOpenings(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); if (view === "rules" && !ruleQuiz) loadRules(); }
+    if (old.sync !== s.sync || old.current !== s.current || old.rev !== s.rev || (s.sync === "running" && old.text !== s.text)) { await loadGames(); if (view === "weak") loadProfile(); if (view === "open") loadOpenings(); if (view === "prog") loadProgress(); if (view === "goal" && !goalOpt.edit) loadGoal(); if (view === "today") loadToday(); if (view === "rules" && !ruleQuiz) loadRules(); if (view === "brilliant") loadBrilliants(); }
     if (play && play.whyWait && play.saved && games.some(g => g.id === play.saved && g.done)) {
       const p = play;
       p.whyWait = false;

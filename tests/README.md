@@ -182,3 +182,5 @@ node tests/werkzeuge/kompakt-daten.mjs p.json   # Testdaten neu erzeugen (p.json
 **Zusatzsuche (Phase J):** `node tests/werkzeuge/zusatz-daten.mjs <daten.json> [ausgabe.json]` rechnet die Zusatzsuche der App für unerklärte Fehler (Feld z). Gespeichert für die Testsätze in `zusatz-A.json`, `zusatz-B.json`, `zusatz-gold.json`, `zusatz-kontrolle.json`; `pruefung-100.mjs` und `gold.mjs --deep` setzen sie automatisch ein (`--ohne-zusatz` schaltet ab). Stellungstexte mit Stockfish 11 prüfen: `node tests/werkzeuge/stellung-daten.mjs <daten.json> <stockfish11>`. Browser-Test: `node tests/zusatz-browser.mjs <import_analysis*.json>`.
 
 **Merksätze (ein Hauptfehler pro Partie):** `node tests/merksatz-unit.mjs` (Abstände, „passt wieder“, Wirkung, Tagesplan, Abgleich) und `node tests/merksatz-browser.mjs [import_analysis.json] [--shots Ordner]` (Hauptfehler, Abfrage, 10-Minuten-Motiv, Checkliste; PC und Handy).
+
+**Brillante Züge (Partien → Brillante Züge):** `node tests/brillant-browser.mjs [import_analysis.json] [--shots Ordner]` (Liste gleich der Zählung in den einzelnen Partien, Filter, Öffnen am Zug, Zurück an dieselbe Stelle; PC und Handy).

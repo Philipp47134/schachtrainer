@@ -41,9 +41,10 @@ function evalBar(p) {
 const winPct = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp))));
 const outcomeOf = g => g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === !!g.me_white ? "win" : "loss";
 
-// Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Üben und Mein Stand
-const TAB_OF = { review: "games", import: "games", learn: "train", koord: "train", rules: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
+// Reiter: 6 Knöpfe oben, darunter Unterknöpfe für Partien, Üben und Mein Stand
+const TAB_OF = { review: "games", brilliant: "games", import: "games", learn: "train", koord: "train", rules: "train", goal: "stand", weak: "stand", open: "stand", prog: "stand" };
 const SUBNAV = {
+  games: [["games", "Alle Partien"], ["brilliant", "Brillante Züge"]],
   train: [["tasks", "Aufgaben"], ["conv", "Konvertieren"], ["learn", "Lektionen"], ["rules", "Merksätze"], ["koord", "Koordinaten"]],
   stand: [["goal", "Ziel"], ["weak", "Schwächen"], ["open", "Eröffnungen"], ["prog", "Fortschritt"]],
 };
@@ -54,7 +55,7 @@ function openTrain() {
   if (cv && !cv.over) { setView("train"); convPanel(); } else openConv();
 }
 function subnav() {
-  const tab = TAB_OF[view] || view, el = $("#subnav"), items = SUBNAV[tab];
+  const tab = TAB_OF[view] || view, el = $("#subnav"), items = view === "review" || view === "import" ? null : SUBNAV[tab];
   el.hidden = !items;
   if (!items) { el.innerHTML = ""; return; }
   const cur = tab === "train" ? (["learn", "koord", "rules"].includes(view) ? view : trainMode) : view;
@@ -88,22 +89,25 @@ function setView(v) {
   Object.assign(board, { arrow: null, bad: null, mark: null, last: null, check: null, legal: [], dots: null, side: null, sel: null, noCoord: false, paint: null, big: null });
   if (v === "games") { blankBoard(); listPanel(); }
   if (v === "import") { blankBoard(); importPanel(); }
+  if (v !== "brilliant" && v !== "review") briPos = null;
+  if (v === "brilliant") { blankBoard(); if (briData) briPanel(); loadBrilliants(); }
   if (v === "play") showPlay();
   if (v === "rules") { blankBoard(); if (rulesData) rulesPanel(); else $("#panel").innerHTML = "<h2>Deine Merksätze</h2><p>Wird geladen ...</p>"; loadRules(); }
   if (v === "weak") { blankBoard(); loadProfile(); }
   if (v === "open") { blankBoard(); openFam = null; loadOpenings(); }
   if (v === "train") { names(); evalBar(null); draw(); }
   $("main").classList.toggle("wide", v === "prog" || v === "goal" || v === "today" || v === "open");
-  $("main").classList.toggle("noboard", v === "games" || v === "import" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today" || v === "rules");
+  $("main").classList.toggle("noboard", v === "games" || v === "brilliant" || v === "import" || v === "weak" || v === "open" || v === "set" || v === "goal" || v === "today" || v === "rules");
   if (v === "prog") loadProgress();
   if (v === "today") { blankBoard(); loadToday(); }
   if (v === "goal") { blankBoard(); loadGoal(); }
   if (v === "learn") { blankBoard(); lessonsPanel(); }
   $("main").classList.toggle("koord", v === "koord");
   if (v === "koord") koordPanel();
+  if (v === "brilliant") briRestore();
   if (v === "set") { blankBoard(); settingsPanel(); }
   $("#controls").classList.toggle("play", !["review", "play", "train", "learn"].includes(v));
-  $("#controls").style.visibility = v === "learn" || v === "koord" || v === "rules" || v === "games" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
+  $("#controls").style.visibility = v === "learn" || v === "koord" || v === "rules" || v === "games" || v === "brilliant" || v === "import" || v === "weak" || v === "open" || v === "prog" || v === "set" || v === "goal" || v === "today" ? "hidden" : "visible";
 }
 
 // ---------- Partienliste ----------
@@ -140,8 +144,10 @@ function listPanel() {
 }
 
 // ---------- Analyse ----------
-async function openGame(id, at = 0, tab = null) {
+let reviewBack = "games";   // wohin „←“ in der Partieanalyse führt: "games" oder "brilliant"
+async function openGame(id, at = 0, tab = null, back = "games") {
   review = await api("game?id=" + encodeURIComponent(id));
+  reviewBack = back;
   setView("review");
   if (tab) reviewTab = { id, tab };
   goMain = tab === "why" ? id : null;
@@ -166,7 +172,7 @@ function reviewPanel() {
   let tab = reviewTab && reviewTab.id === g.id ? reviewTab.tab : null;
   if (!tabs.some(t => t[0] === tab)) tab = g.why && outcomeOf(g) === "loss" ? "why" : "rate"; // Standard: bei Niederlage "Warum verloren?", sonst "Bewertung"
   const sec = (k, body) => `<div class="rtab" data-rsec="${k}"${k === tab ? "" : " hidden"}>${body}</div>`;
-  let h = `<div class="rhead"><button type="button" class="quiet" id="back">← Alle Partien</button>
+  let h = `<div class="rhead"><button type="button" class="quiet" id="back">← ${reviewBack === "brilliant" ? "Brillante Züge" : "Alle Partien"}</button>
     <div class="seg rtabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${n}</button>`).join("")}</div></div>
     <h2 style="margin-top:12px">${word} gegen ${esc(g.me_white ? g.black : g.white)}</h2>
     <div class="dim">${g.eroeffnung && g.eroeffnung.eco ? esc(g.eroeffnung.eco) + " " : ""}${esc(g.opening)} ${g.url ? `<a style="color:inherit" href="${esc(g.url)}" target="_blank" rel="noopener">Auf ${g.source === "lichess" ? "Lichess" : g.source === "chess.com" ? "chess.com" : "der Quelle"} ansehen</a>` : ""}</div>`;
@@ -188,7 +194,7 @@ function reviewPanel() {
   h += moveList(g.sans, a && a.moves, g.eroeffnung ? g.eroeffnung.book : 0);
   $("#panel").innerHTML = h;
   $("#panel").scrollTop = 0;
-  $("#back").onclick = () => setView("games");
+  $("#back").onclick = () => setView(reviewBack);
   document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => {
     reviewTab = { id: g.id, tab: b.dataset.rtab };
     document.querySelectorAll("[data-rtab]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });

@@ -691,7 +691,7 @@ export class Backend {
       n++;
       if (n % 10 === 0) this._cache = {};
     }
-    if (n) this._cache = {};
+    if (n) this.bump();   // offene Ansichten neu laden: Klassen können sich geändert haben (best -> brilliant)
   }
   // Bester Zug in einer Stellung der Partie (aus der Analyse, sonst kurz rechnen)
   async best(gid, ply) {
@@ -1284,6 +1284,27 @@ export class Backend {
         aw: a ? a.acc_white : null, ab: a ? a.acc_black : null, done: a ? 1 : 0 };
     }));
   }
+  // Alle eigenen !!-Züge aller ausgewerteten Partien, neueste zuerst. Buchzüge zählen nicht (dort zeigt die Analyse das Buch-Zeichen).
+  brilliants() {
+    if (this._cache.brilliants) return this._cache.brilliants;
+    const list = [], fens = (this._briFen ||= new WeakMap());   // Stellung je Zug merken: der Cache leert sich nach jeder neuen Auswertung
+    let n = 0;
+    for (const g of this.gamesAll().sort((a, b) => b.end_time - a.end_time)) {
+      const a = this.analysisOf(g.id);
+      if (!a || !a.moves) continue;
+      n++;
+      for (let i = g.me_white ? 0 : 1; i < a.moves.length; i += 2) {
+        const m = a.moves[i];
+        if (m.cls !== "brilliant") continue;
+        const e = this.openingOf(g);
+        if (i < (e ? e.book : 0)) continue;
+        if (!fens.has(m)) fens.set(m, Board.fromMoves(g.moves.slice(0, i + 1)).board_fen());
+        list.push({ id: g.id, ply: i + 1, uci: m.uci, san: m.san, fen: fens.get(m), me_white: g.me_white, result: g.result, end_time: g.end_time,
+          time_class: g.time_class, opponent: g.me_white ? g.black : g.white, elo: g.me_white ? g.black_elo : g.white_elo });
+      }
+    }
+    return (this._cache.brilliants = { list, games: n });
+  }
   game(gid) {
     const src = this.store.get("games", gid);
     if (!src) return null;
@@ -1430,6 +1451,7 @@ export class Backend {
     switch (p) {
       case "status": return this.status();
       case "games": return this.games();
+      case "brilliants": return this.brilliants();
       case "profile": return this.profile();
       case "why_stats": return this.why_stats();
       case "konto": return this.lernkonto();
