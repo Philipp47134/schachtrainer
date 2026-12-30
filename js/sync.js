@@ -49,6 +49,7 @@ export class Sync {
   constructor(backend) {
     this.b = backend; this.store = backend.store;
     this.state = "off"; this.text = ""; this.busy = false; this.timer = null;
+    this.more = false; this.beat = Date.now();   // siehe loading()
     this.store.listeners.push(() => this.soon());
     addEventListener("online", () => this.soon(1000));
     // Sichtbar: gleich holen. Verdeckt (App geschlossen, Handy gesperrt): Erledigtes sofort senden, nicht erst in 3 s
@@ -98,6 +99,7 @@ export class Sync {
       if (d.access_token) { this.keep(d); } else await this.login(email, password);
     } else this.keep(await this.auth("token?grant_type=password", { email, password }));
     for (const k of SINCE_KEYS) LS.removeItem(k);
+    this.seen = null;
     this.soon(0);
   }
   logout() { LS.removeItem("syncSession"); for (const k of SINCE_KEYS) LS.removeItem(k); this.state = "off"; this.text = ""; dispatchEvent(new Event("syncchange")); }
@@ -129,6 +131,10 @@ export class Sync {
     return method === "GET" ? r.json() : null;
   }
 
+  // Holt dieses Geraet gerade noch Daten anderer Geraete? Solange rechnet die Automatik nichts selbst (backend.autoLoading).
+  // more: ein groesserer Abruf ist noch nicht fertig (bleibt bei Abbruch stehen), beat: letzter Fortschritt dabei.
+  loading() { return !!this.session() && (!this.ranOnce || this.more); }
+
   soon(ms = 3000) {
     if (!this.configured() || !this.session()) return;
     clearTimeout(this.timer);
@@ -142,13 +148,20 @@ export class Sync {
       // Erster Abgleich mit diesem Konto: erst holen (Neueres vom Server gewinnt), dann ALLE lokalen Daten hochladen.
       // Es wird nichts geloescht: der Server bekommt nur Zeilen dazu bzw. aktualisiert.
       if (LS.getItem(PULL_KEY) !== PULL_VERSION) { for (const k of SINCE_KEYS) LS.removeItem(k); LS.setItem(PULL_KEY, PULL_VERSION); }
+      // Leeres Geraet: alles kommt schon kompakt vom Server, nichts umzustellen (sonst laedt es jede Analyse noch einmal hoch
+      // und alle anderen Geraete holen sie danach erneut)
+      if (!this.store.m.analysis.size && !LS.getItem(MIGRATE_FLAG)) LS.setItem(MIGRATE_FLAG, Date.now());
       const user = this.session().user, first = !LS.getItem(FULL_KEY(user));
       let got = 0;
       const ccFirst = !LS.getItem(CC_KEY(user));
       if (first || ccFirst) {
-        this.seen = new Set();
-        try { got += await this.pull(); if (first) this.queueAll(this.seen); else await this.store.queue(this.ccKeys(this.seen)); }
-        finally { this.seen = null; }
+        // seen muss ALLE Zeilen des Servers kennen, sonst wird Vorhandenes noch einmal hochgeladen. Nach einem Netzfehler
+        // bleibt es stehen und es geht weiter; nach einem Neustart der App mitten im Laden wird von vorn geholt
+        // (schnell, weil schon Vorhandenes uebersprungen wird).
+        if (!this.seen) { for (const k of SINCE_KEYS) LS.removeItem(k); this.seen = new Set(); }
+        got += await this.pull();
+        if (first) this.queueAll(this.seen); else await this.store.queue(this.ccKeys(this.seen));
+        this.seen = null;
       }
       const sent = await this.push();
       got += await this.pull();
@@ -161,6 +174,7 @@ export class Sync {
       if (this.reload) { this.reload = false; setTimeout(() => location.reload(), 300); }
     } catch (e) {
       console.error(e); this.state = "error"; this.text = "Abgleich fehlgeschlagen: " + e.message;
+      if (this.more) this.soon(15000);   // mitten im Laden abgebrochen: bald weitermachen, der Merker steht auf der letzten fertigen Seite
     } finally {
       this.busy = false; this.ranOnce = true;   // ab jetzt darf die automatische Analyse starten (backend.autoState)
       if (this.onChange) try { this.onChange(); } catch (e) { console.error(e); }
@@ -215,7 +229,10 @@ export class Sync {
         where = `&or=${encodeURIComponent(`(updated_at.gt.${t},and(updated_at.eq.${t},kind.gt.${q(k)}),and(updated_at.eq.${t},kind.eq.${q(k)},id.gt.${q(i)}))`)}`;
       } else if (since) where = `&updated_at=gte.${encodeURIComponent(since)}`;   // alte Merker: Zeilen mit genau diesem Zeitstempel noch einmal (schadet nicht)
       const rows = await this.rest("GET", `?select=kind,id,data,updated_at${where}&order=updated_at.asc,kind.asc,id.asc&limit=500`);
+      this.beat = Date.now();
+      if (rows.length > 20) this.more = true;
       for (const r of rows) {
+        this.beat = Date.now();
         if (await this.merge(r.kind, r.id, r.data)) n++;
         if (this.seen) this.seen.add((r.kind === ANALYSIS2 ? "analysis" : r.kind) + "|" + r.id);
         since = r.updated_at; k = r.kind; i = r.id;
@@ -223,7 +240,9 @@ export class Sync {
       if (rows.length) { LS.setItem("syncSince", since); LS.setItem("syncSinceK", k); LS.setItem("syncSinceI", i); LS.removeItem("syncSinceN"); }
       if (rows.length < 500) break;
     }
+    const big = this.more; this.more = false;
     if (n) this.b.bump();
+    if (n && big) this.b.warmUp();
     return n;
   }
   // Analyse vom Server uebernehmen: neu, oder mit Nachanalyse, die hier noch fehlt (sonst rechnet jedes Geraet sie selbst neu)
@@ -233,7 +252,9 @@ export class Sync {
     if (o && !(a.dv === DEEP_VERSION && o.dv !== DEEP_VERSION)) return false;
     const g = st.get("games", id);
     if (g) {
-      try { this.b.fresh(g, a); } catch (e) { console.error("Erklärung", id, e); }   // Texte gleich hier neu berechnen
+      // Texte gleich hier neu berechnen; beim grossen Abruf (more) erst danach im Hintergrund (warmUp) bzw. beim Oeffnen,
+      // sonst dauert das Laden von 1000 Analysen am Handy Minuten statt Sekunden. Die Fehler-Tags sind schon in der Zeile.
+      if (!this.more) try { this.b.fresh(g, a); } catch (e) { console.error("Erklärung", id, e); }
       if (o && g.themes) { delete g.themes; await st.putMany("games", [[id, g]]); }   // Schwaechen mit der neuen Analyse neu bestimmen
     }
     await st.put("analysis", id, a, { fromRemote: true });
@@ -281,7 +302,8 @@ export class Sync {
     switch (kind) {
       case "analysis": return this.mergeAnalysis(id, d);
       case ANALYSIS2: {
-        let a;
+        let a; const o = st.get("analysis", id);
+        if (o && !(d.dv === DEEP_VERSION && o.dv !== DEEP_VERSION)) return false;   // schon da: nicht erst auspacken (~40 ms je Partie)
         try { a = unpack(d); } catch (e) { console.error("Analyse nicht lesbar", id, e); return false; }
         return this.mergeAnalysis(id, a);
       }

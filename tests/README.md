@@ -22,6 +22,8 @@ Startseite „Heute“ (Phase E): `node tests/heute.mjs` (Tagesplan aus dem Lern
 
 **Rechnen im Hintergrund (29.12.):** `node tests/hintergrund-browser.mjs [Sekunden]` prüft in einem echten verdeckten Tab, dass die Automatik trotz Timer-Drosselung weiterläuft; mit 420 auch die strenge Stufe nach 5 Minuten. Braucht Xvfb.
 
+**Auswertungen aus der Cloud laden (30.12.):** `node tests/laden-browser.mjs [--shots Ordner]` prüft ein Gerät, das 1100 fertige Auswertungen erst holen muss: Anzeige „Lade Auswertungen …“ statt „Noch N auszuwerten“, nichts wird selbst gerechnet, Abbruch mitten im Laden geht weiter, nach 2 Minuten Stillstand rechnet es doch selbst.
+
 **Alle Partien automatisch auswerten (29.12.):** `node tests/mehr-browser.mjs [--shots Ordner]` prüft die Automatik (`backend.autoNext`): startet von selbst, neueste zuerst, Bullet nie (nur beim Öffnen), feste Anzeige oben (`#ana`), Pause bei verdeckter App und Akku unter 30 %, Schalter und Anhalten, Geöffnetes geht vor, Aufgaben-Engine bleibt frei, Anzeige, Vormerken für den Abgleich. Dazu der Filter „Ohne Bullet“ im Reiter Partien.
 
 **Partieanalyse-Knöpfe:** `node tests/knoepfe-browser.mjs [--shots Ordner]` prüft „Warum verloren?“ / „Bewertung“ / „Mehr“ (nur ein Bereich offen, PC und Handy). Bei Sieg und Remis mit eigenem Patzer oder Fehler heißt der Bereich „Warum Patzer?“ bzw. „Warum Fehler?“ (geprüft in `grund-browser.mjs` und `bereiche-unit.mjs`).

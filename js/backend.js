@@ -519,10 +519,11 @@ export class Backend {
 
   // ---------- Automatik: alle Partien ----------
   autoInit() {
-    this.auto = null; this._autoBad = new Set(); this._t0 = Date.now(); this._flushed = 0; this._dirty = false;
+    this.auto = null; this._autoBad = new Set(); this._t0 = this._shown = Date.now(); this._flushed = 0; this._dirty = false;
     this.battery = null;   // { level, charging }, nur wo der Browser es verraet (Chrome, Android)
     const kick = () => this.kick();
-    if (typeof document !== "undefined") document.addEventListener("visibilitychange", kick);
+    // _shown: das Handy friert verdeckte Apps ein; danach bekommt der Abgleich wieder die volle Wartezeit
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { this._shown = Date.now(); kick(); });
     if (typeof addEventListener !== "undefined") addEventListener("syncchange", kick);
     setTimeout(kick, AUTO_START_MS + 50); setTimeout(kick, AUTO_CLOUD_MS + 50);
     if (typeof navigator !== "undefined" && navigator.getBattery) navigator.getBattery().then(b => {
@@ -550,13 +551,20 @@ export class Backend {
     if (!this.autoOn()) return "off";
     if (typeof document !== "undefined" && document.hidden && !this.autoBg()) return "hidden";
     if (this.battery && !this.battery.charging && this.battery.level < AUTO_LOW) return "battery";
-    // Erst den Abgleich abwarten: was ein anderes Geraet schon ausgewertet hat, nicht noch einmal rechnen
-    const S = typeof window !== "undefined" && window.SYNC, age = Date.now() - this._t0;
-    if (age < AUTO_START_MS || (S && S.session() && !S.ranOnce && age < AUTO_CLOUD_MS)) return "wait";
+    if (Date.now() - this._t0 < AUTO_START_MS || this.autoLoading()) return "wait";
     return "run";
   }
+  // Erst den Abgleich abwarten: was ein anderes Geraet schon ausgewertet hat, nicht noch einmal rechnen. Ein grosser Abruf
+  // darf beliebig lange dauern, solange er vorankommt; erst nach 2 Minuten Stillstand wird selbst gerechnet.
+  autoLoading() {
+    const S = typeof window !== "undefined" && window.SYNC;
+    return !!S && S.loading() && Date.now() - Math.max(S.beat, this._shown) < AUTO_CLOUD_MS;
+  }
   autoNext() {
-    if (this.autoState() !== "run") return null;
+    if (this.autoState() !== "run") {
+      if (this.autoLoading()) { clearTimeout(this._again); this._again = setTimeout(() => this.kick(), 30000); }   // Stillstand bemerken
+      return null;
+    }
     let best = null;
     for (const g of this.autoPool()) if (!this.analysisOf(g.id) && !this._autoBad.has(g.id) && (!best || g.end_time > best.end_time)) best = g;
     return best;
@@ -578,7 +586,7 @@ export class Backend {
   autoStatus() {
     const pool = this.autoPool(), done = pool.reduce((n, g) => n + (this.analysisOf(g.id) ? 1 : 0), 0);
     const bad = pool.reduce((n, g) => n + (this._autoBad.has(g.id) && !this.analysisOf(g.id) ? 1 : 0), 0);
-    return { total: pool.length, done, bad, state: this.autoState(), bg: this.autoBg(), battery: this.battery ? Math.round(this.battery.level * 100) : null,
+    return { total: pool.length, done, bad, state: this.autoState(), loading: this.autoLoading(), bg: this.autoBg(), battery: this.battery ? Math.round(this.battery.level * 100) : null,
       now: this.auto ? Math.round(100 * this.progress) : null };   // Fortschritt der Partie, die gerade automatisch laeuft
   }
 
@@ -775,7 +783,15 @@ export class Backend {
   }
   // Beim Start im Hintergrund vorrechnen (neueste Partien zuerst, mit Pausen), damit spaetere Anzeigen nichts mehr rechnen muessen.
   // Danach die Erklaerungstexte (refreshTexts).
+  // Laeuft es schon (grosser Abruf vom Server kommt dazwischen), danach noch einmal fuer die neuen Partien.
   async warmUp() {
+    if (this._warm) { this._warmAgain = true; return; }
+    this._warm = true;
+    try { do { this._warmAgain = false; await this.warmOnce(); } while (this._warmAgain); }
+    catch (e) { console.error("Vorrechnen", e); }
+    finally { this._warm = false; }
+  }
+  async warmOnce() {
     const pause = () => new Promise(r => setTimeout(r, 15));
     for (const g of this.withAnalysis().sort((a, b) => b.end_time - a.end_time)) {
       if (!this.store.get("games", g.id)) continue;
