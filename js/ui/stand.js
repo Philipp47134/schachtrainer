@@ -125,7 +125,16 @@ let todayData = null;
 // Abgleich-Zeile aktuell halten; kam etwas vom anderen Geraet, den Plan gleich neu laden (nicht erst beim naechsten Statusabruf)
 if (window.SYNC) window.SYNC.onChange = () => { if (view === "today" && todayData && $("#panel .plan")) { if (window.SYNC.lastGot) { window.SYNC.lastGot = 0; loadToday(); } else todayPanel(); } };
 async function loadToday() {
-  if (!todayData) $("#panel").innerHTML = "<h2>Heute</h2><p>Wird geladen ...</p>";
+  if (!todayData) {
+    $("#panel").innerHTML = '<h2>Heute</h2><p id="today-load">Wird geladen ...</p>';
+    // Nach dem ersten Laden aus der Cloud: einmalige Vorbereitung im Hintergrund, Fortschritt zeigen
+    const t = setInterval(() => {
+      const el = $("#today-load"), p = window.BACKEND.prep;
+      if (!el) return clearInterval(t);
+      if (p.total > 20) el.textContent = `Deine Auswertungen werden einmalig vorbereitet: ${p.done} von ${p.total}. Partien, Spielen und Koordinaten gehen schon.`;
+    }, 300);
+    await new Promise(r => setTimeout(r, 30));   // erst Brett und Reiter zeichnen, dann rechnen
+  }
   try { todayData = await api(`today?target=${+localStorage.getItem("eloGoal") || 1000}&done=${encodeURIComponent(lessonsDone().join(","))}`); }
   catch (e) {
     console.error("Heute", e);

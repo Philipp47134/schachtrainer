@@ -3,7 +3,7 @@ import { Board, Move } from "./pc.js";
 import { Engine } from "./engine.js";
 import * as analysis from "./analysis.js";
 import { EXPLAIN_VERSION, motive } from "./explain.js";
-import { goodText } from "./gut.js";
+import * as vor from "./vorrechnen.js";
 import * as weakness from "./weakness.js";
 import * as tactics from "./tactics.js";
 import * as collapse from "./collapse.js";
@@ -20,7 +20,10 @@ import { LESSONS } from "./lessons.js";
 import * as eroeffnung from "./eroeffnung.js";
 import * as pgn from "./pgn.js";
 import * as ki from "./ki.js";
+const setGood = vor.setGood;
 
+// Ansichten, die ueber alle Partien rechnen: vorher fehlende Auswertungen im Hintergrund nachholen (ready)
+const NEEDS_BASE = new Set(["today", "profile", "konto", "rules", "collapse", "progress", "openings", "goal", "tactics"]);
 const IDEA_PLIES = 4;
 const FIND_THEMES = new Set(["free", "mymate", "myfork", "mypin", "recap"]);
 const AUTO = 10, AUTO_NEW = 40, DAY = 86400, STEPS = [1, 3, 7, 16, 35, 90];
@@ -82,16 +85,6 @@ function parseGame(g, user) {
     opening, moves, pgn: g.pgn, url: g.url };
 }
 
-// Phase B6: Begruendung fuer !!, ! und beste Zuege (js/gut.js); leer = kein belegter Grund, Feld entfaellt
-// Beste Zuege ohne ! nur bei eigenen Zuegen (Rechenzeit; beim Gegner zeigt die Seite die Klasse)
-function setGood(r, b, u, p, q, own) {
-  let t = "";
-  r.cls = analysis.currentCls(b, Move.from_uci(u), p, q, r.cls);   // alte Analysen: Klasse nach heutiger Regel
-  if (r.cls === "best" && !own) { delete r.good; return; }
-  try { t = goodText(b, u, p, q, r.cls); } catch (e) { console.error("Begründung", e); }
-  if (t) r.good = t; else delete r.good;
-}
-
 export class Backend {
   async init(base = "") {
     this.store = await Store.open();
@@ -105,6 +98,7 @@ export class Backend {
     this.autoInit();
     this.convSeed();
     this.work();
+    this.prep = { done: 0, total: 0 };   // Fortschritt beim Vorbereiten (Startseite)
     setTimeout(() => this.warmUp(), 1500);
     this.loadOpenings(base);
     return this;
@@ -117,8 +111,7 @@ export class Backend {
       const r = await fetch(base + "lib/eroeffnungen.json");
       if (!r.ok) throw new Error("HTTP " + r.status);
       eroeffnung.setDaten(await r.json());
-      this.bump();
-      this.fillOpenings();
+      if (!this.fillOpenings()) this.bump();   // sonst meldet sich fillOpenings am Ende selbst
     } catch (e) { console.error("Eröffnungsliste", e); }
   }
   openingOf(g) {
@@ -143,16 +136,18 @@ export class Backend {
   fillOpenings() {
     const ok = g => g.eroe && g.eroe.v === eroeffnung.VERSION && g.eroe.dv === eroeffnung.datenVersion();
     const todo = this.gamesAll().filter(g => !ok(g)).sort((a, b) => b.end_time - a.end_time);
-    if (!todo.length) return;
+    if (!todo.length || this._openFill) return !!this._openFill;
+    this._openFill = true;   // solange melden sich die Eröffnungs-Ansichten mit "loading", statt alles auf einmal zu rechnen
     let i = 0;
     const step = () => {
       const rows = [], t0 = Date.now();
-      while (i < todo.length && Date.now() - t0 < 60) { const g = todo[i++]; this.openingOf(g); rows.push([g.id, g]); }
+      while (i < todo.length && Date.now() - t0 < 12) { const g = todo[i++]; this.openingOf(g); rows.push([g.id, g]); }
       if (rows.length) this.store.putMany("games", rows);
       if (i < todo.length) setTimeout(step, 15);
-      else this.bump();
+      else { this._openFill = false; if (!this.fillOpenings()) this.bump(); }   // evtl. kamen inzwischen Partien dazu
     };
     setTimeout(step, 50);
+    return true;
   }
   // Halbzuege als Text mit Zugnummern (deutsche Figurenbuchstaben), z. B. "1. e4 c6 2. d4 d5"
   lineText(moves, n) {
@@ -179,7 +174,7 @@ export class Backend {
   openings(tc = "") {
     const ck = "open:" + tc;
     if (this._cache[ck]) return this._cache[ck];
-    if (!eroeffnung.bereit()) return { loading: true };
+    if (!eroeffnung.bereit() || this._openFill) return { loading: true };
     const { gs, liste } = this.openingList(tc);
     const s = eroeffnung.statistik(liste);
     const byId = new Map(gs.map(g => [g.id, g]));
@@ -653,11 +648,9 @@ export class Backend {
     if (this.store && this.analysisOf(g.id) === a) this.store.put("analysis", g.id, a, { sync: null });
     return a;
   }
-  // Erklaerungen aller Partien im Hintergrund auf die aktuelle Regel-Version bringen.
-  // Leistung (Ruckeln beim Start): Eine Erklaerung kostet ~0,1 s Rechenzeit im Haupt-Thread. Deshalb
-  //  - Zug fuer Zug mit Pause dazwischen (die Oberflaeche bleibt bedienbar, statt pro Partie ~1-3 s zu haengen),
-  //  - neueste Partien zuerst,
-  //  - Ergebnis lokal speichern (ohne Abgleich): beim naechsten Start ist nichts mehr zu tun.
+  // Erklaerungen aller Partien im Hintergrund auf die aktuelle Regel-Version bringen (neueste zuerst). Gerechnet wird im
+  // Worker (js/vorrechnen.js): eine Erklaerung kostet am Handy leicht 0,5 s und hielt frueher die Oberflaeche an.
+  // Ergebnis lokal speichern (ohne Abgleich): beim naechsten Start ist nichts mehr zu tun.
   async refreshTexts() {
     const key = g => `${EXPLAIN_VERSION}:${g.me_white ? 1 : 0}`;
     const todo = this.gamesAll().filter(g => { const a = this.analysisOf(g.id); return a && a.pos && a.moves && a.xv !== key(g); })
@@ -666,25 +659,11 @@ export class Backend {
     for (const g of todo) {
       const a = this.analysisOf(g.id);
       if (!a || a.xv === key(g)) continue;          // inzwischen beim Oeffnen schon neu berechnet
-      const out = [], goods = [], b = new Board(), mem = new Map();
-      let ok = true;
-      for (let i = 0; i < g.moves.length; i++) {
-        const r = a.moves[i], m = Move.from_uci(g.moves[i]);
-        if (r && a.pos[i] && a.pos[i + 1]) {
-          const x = { ...r }; setGood(x, b, g.moves[i], a.pos[i], a.pos[i + 1], (i % 2 === 0) === !!g.me_white); goods.push([r, x]);
-          if (x.good && goods.length % 4 === 0) await new Promise(res => setTimeout(res, 10));
-        }
-        if (r && r.best && r.loss >= analysis.INACCURACY && a.pos[i] && a.pos[i + 1]) {
-          try { out.push([r, analysis.explain(b, m, a.pos[i], a.pos[i + 1], r.cls, (i % 2 === 0) === !!g.me_white, r.deep || null, mem)]); }
-          catch (e) { console.error("Erklärung", g.id, e); ok = false; break; }
-          await new Promise(res => setTimeout(res, 25));   // Oberflaeche zwischendurch arbeiten lassen
-          if (a.xv === key(g) || this.analysisOf(g.id) !== a) { ok = false; break; }
-        }
-        b.push(m);
-      }
-      if (!ok) continue;
-      for (const [r, [tag, text, tip]] of out) Object.assign(r, { tag, text, tip });
-      for (const [r, { cls, good }] of goods) { r.cls = cls; if (good) r.good = good; else delete r.good; }
+      const was = [a.xv, a.dv, a.zv].join();
+      let out;
+      try { out = (await this.prepJob(g, a, ["texts"])).texts; } catch (e) { console.error("Erklärung", g.id, e); continue; }
+      if (this.analysisOf(g.id) !== a || [a.xv, a.dv, a.zv].join() !== was) continue;   // hat sich waehrenddessen geaendert
+      for (const { i, set: { good, ...rest } } of out) { const r = a.moves[i]; Object.assign(r, rest); if (good) r.good = good; else delete r.good; }
       a.xv = key(g);
       this._per.delete(g.id);
       await this.store.put("analysis", g.id, a, { sync: null });
@@ -716,10 +695,7 @@ export class Backend {
   themesOf(g) {
     const a = this.analysisOf(g.id);
     if (!a) return null;
-    if (!g.themes || g.themes.v !== weakness.VERSION) {
-      try { g.themes = weakness.game_themes(g.moves, a, g.me_white, g.pgn); } catch (e) { console.error(e); g.themes = { v: weakness.VERSION, errors: [], speed: { fast: [0, 0], slow: [0, 0] }, phases: { open: [0, 0], mid: [0, 0], end: [0, 0] } }; }
-      this.store.putMany("games", [[g.id, g]]);
-    }
+    if (vor.missing(g, ["themes"]).length) { g.themes = vor.compute(g, a, "themes"); this.saveSoon(g); }
     return weakness.withStrat(g.themes, a);
   }
   themed() {
@@ -771,8 +747,10 @@ export class Backend {
     if (!e || e.a !== a) { e = { a }; this._per.set(g.id, e); }
     if (!(kind in e)) {
       try {
-        if (kind === "tac") e[kind] = tactics.game_events(g.moves, a);
-        else {
+        if (kind === "tac") {
+          if (vor.missing(g, ["tacf"]).length) { g.tacf = vor.compute(g, a, "tacf"); this.saveSoon(g); }
+          e[kind] = g.tacf;
+        } else {
           if (!collapse.featuresFit(g.colf, g.moves, g.me_white)) { g.colf = collapse.boardFeatures(g.moves, g.me_white); this.saveSoon(g); }
           e[kind] = collapse.one_game({ ...g, analysis: a }, g.colf);
         }
@@ -792,14 +770,68 @@ export class Backend {
     finally { this._warm = false; }
   }
   async warmOnce() {
-    const pause = () => new Promise(r => setTimeout(r, 15));
-    for (const g of this.withAnalysis().sort((a, b) => b.end_time - a.end_time)) {
-      if (!this.store.get("games", g.id)) continue;
-      this.themesOf(g); await pause();
-      this.perGame(g, "tac"); await pause();
-      this.perGame(g, "col"); await pause();
-    }
+    await this.ready();
+    await this.ready("tacf");
     await this.refreshTexts();
+  }
+  // Fehlende Auswertungen je Partie nachrechnen, bevor eine Ansicht sie braucht: "base" = Schwaechen + Brett-Merkmale,
+  // "tacf" = Taktiken. Frueher rechnete die erste Ansicht (Startseite) alles auf einmal im Haupt-Thread: nach dem Laden
+  // von 1000 Auswertungen aus der Cloud stand die App am Handy ueber eine halbe Minute still, bei jedem Start von vorn.
+  // Jede fertige Partie wird gleich gespeichert, ein Neustart macht also dort weiter.
+  async ready(what = "base") {
+    this._ready ||= {};
+    return this._ready[what] ||= this.prepare(what === "base" ? ["themes", "colf"] : [what], what === "base").finally(() => { this._ready[what] = null; });
+  }
+  async prepare(kinds, show) {
+    const todo = this.gamesAll().filter(g => g.time_class !== "bullet" && this.analysisOf(g.id) && vor.missing(g, kinds).length).sort((a, b) => b.end_time - a.end_time);
+    if (!todo.length) return;
+    if (show) this.prep = { done: 0, total: todo.length };
+    let i = 0;
+    const lane = async () => {
+      while (i < todo.length) {
+        const g = todo[i++], a = this.analysisOf(g.id), need = a ? vor.missing(g, kinds) : [];
+        try {
+          const out = need.length ? await this.prepJob(g, a, need) : {};
+          if (this.analysisOf(g.id) === a && this.store.get("games", g.id) === g) { Object.assign(g, out); if (need.length) this.saveSoon(g); }
+        } catch (e) { console.error("Vorbereiten", g.id, e); }   // die Ansicht rechnet diese Partie dann selbst
+        if (show) this.prep.done++;
+      }
+    };
+    await Promise.all(Array.from({ length: show ? this.prepLanes() : 1 }, lane));
+    this._cache = {};
+  }
+  // Worker fuers Vorbereiten: so viele, dass am Handy noch Kerne fuer die Oberflaeche frei bleiben; enden nach 10 s ohne Arbeit
+  prepLanes() { return Math.max(1, Math.min(3, ((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 1) - 1)); }
+  async prepJob(g, a, kinds) {
+    const data = { g: { moves: g.moves, me_white: g.me_white, pgn: g.pgn }, a, kinds };
+    const w = await this.prepWorker();
+    if (!w) { await breathe(); return vor.job(data); }
+    try {
+      return await new Promise((res, rej) => {
+        w.onmessage = e => { if (e.data.up) return; e.data.err ? rej(new Error(e.data.err)) : res(e.data.out); };
+        w.onerror = e => { if (e.preventDefault) e.preventDefault(); w.dead = true; rej(new Error(e.message || "Worker-Fehler")); };
+        w.postMessage(data);
+      });
+    } finally {
+      if (w.dead) w.terminate();
+      else { this._prepFree.push(w); clearTimeout(this._prepOff); this._prepOff = setTimeout(() => { for (const x of this._prepFree.splice(0)) x.terminate(); }, 10000); }
+    }
+  }
+  // Freier oder neuer Worker; null, wenn der Browser ihn nicht starten kann (dann rechnet der Haupt-Thread mit Pausen)
+  async prepWorker() {
+    this._prepFree ||= [];
+    if (this._prepFree.length) return this._prepFree.pop();
+    if (this._prepNone || typeof Worker === "undefined") return null;
+    let w;
+    try {
+      w = new Worker(new URL("./vorrechnen-worker.js", import.meta.url), { type: "module" });
+      await new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error("keine Antwort")), 20000);
+        w.onmessage = () => { clearTimeout(t); res(); };
+        w.onerror = e => { if (e.preventDefault) e.preventDefault(); clearTimeout(t); rej(new Error(e.message || "Worker-Fehler")); };
+      });
+      return w;
+    } catch (e) { console.error("Vorbereiten ohne Worker", e); if (w) w.terminate(); this._prepNone = true; return null; }
   }
   collapse() { const s = collapse.summarize(this.collapse_games()); s.open = this.openCount(); return s; }
   // Anteil verspielter Gewinnstellungen (du / Gegner), erst ab 10 Gewinnstellungen
@@ -1309,7 +1341,7 @@ export class Backend {
     const src = this.store.get("games", gid);
     if (!src) return null;
     const g = { ...src, analysis: this.fresh(src, this.analysisOf(gid)) };
-    delete g.pgn; delete g.themes; delete g.eroe; delete g.colf;
+    delete g.pgn; delete g.themes; delete g.eroe; delete g.colf; delete g.tacf;
     try { g.eroeffnung = this.openingBrief(src); } catch (e) { console.error("Eröffnung", gid, e); }
     if (g.eroeffnung && g.eroeffnung.name) g.opening = g.eroeffnung.name;
     const b = new Board();
@@ -1448,6 +1480,8 @@ export class Backend {
   async call(path, body) {
     const u = new URL(path, "http://x/"), q = Object.fromEntries(u.searchParams), p = u.pathname.slice(1);
     const d = body || {};
+    if (NEEDS_BASE.has(p) || (p === "puzzle" && !q.id) || (p === "bot" && d.trainer)) await this.ready();
+    if (p === "tactics") await this.ready("tacf");
     switch (p) {
       case "status": return this.status();
       case "games": return this.games();

@@ -77,6 +77,7 @@ async function start() {
   setInterval(() => cloudBadge(sync), 30000);
   setTimeout(() => cloudBadge(sync), 0);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  // (index.html lädt alle Dateien schon vorab: <link rel="preload">, tests/dateien-unit.mjs prüft die Liste)
   // Oberfläche: normale Skripte in fester Reihenfolge (async = false), app.js zuletzt
   for (const src of UI_FILES) { const s = document.createElement("script"); s.src = src; s.async = false; document.body.append(s); }
 }

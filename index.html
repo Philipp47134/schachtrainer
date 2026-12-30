@@ -9,6 +9,58 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
+<!-- Alles gleichzeitig laden statt Datei für Datei nacheinander (tests/dateien-unit.mjs prüft die Liste) -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/backend.js">
+<link rel="modulepreload" href="js/pc.js">
+<link rel="modulepreload" href="lib/chess.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/analysis.js">
+<link rel="modulepreload" href="js/explain.js">
+<link rel="modulepreload" href="js/befund.js">
+<link rel="modulepreload" href="js/strategie.js">
+<link rel="modulepreload" href="js/motive.js">
+<link rel="modulepreload" href="js/regeln.js">
+<link rel="modulepreload" href="js/endgame.js">
+<link rel="modulepreload" href="js/mechanik.js">
+<link rel="modulepreload" href="js/texte.js">
+<link rel="modulepreload" href="js/ereignis.js">
+<link rel="modulepreload" href="js/vorrechnen.js">
+<link rel="modulepreload" href="js/weakness.js">
+<link rel="modulepreload" href="js/tactics.js">
+<link rel="modulepreload" href="js/collapse.js">
+<link rel="modulepreload" href="js/gut.js">
+<link rel="modulepreload" href="js/conv.js">
+<link rel="modulepreload" href="js/bots.js">
+<link rel="modulepreload" href="js/trainer.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/whylost.js">
+<link rel="modulepreload" href="js/merksatz.js">
+<link rel="modulepreload" href="js/konto.js">
+<link rel="modulepreload" href="js/heute.js">
+<link rel="modulepreload" href="js/lessons.js">
+<link rel="modulepreload" href="js/eroeffnung.js">
+<link rel="modulepreload" href="js/pgn.js">
+<link rel="modulepreload" href="js/ki.js">
+<link rel="modulepreload" href="js/sync.js">
+<link rel="modulepreload" href="js/kompakt.js">
+<link rel="preload" as="script" href="js/ki-texte.js">
+<link rel="preload" as="script" href="js/ui/brett.js">
+<link rel="preload" as="script" href="js/ui/partien.js">
+<link rel="preload" as="script" href="js/ui/brillant.js">
+<link rel="preload" as="script" href="js/ui/animation.js">
+<link rel="preload" as="script" href="js/ui/spielen.js">
+<link rel="preload" as="script" href="js/ui/schwaechen.js">
+<link rel="preload" as="script" href="js/ui/merksaetze.js">
+<link rel="preload" as="script" href="js/ui/ueben.js">
+<link rel="preload" as="script" href="js/ui/blaettern.js">
+<link rel="preload" as="script" href="js/ui/stand.js">
+<link rel="preload" as="script" href="js/ui/eroeffnungen.js">
+<link rel="preload" as="script" href="js/ui/mehr.js">
+<link rel="preload" as="script" href="js/ui/importieren.js">
+<link rel="preload" as="script" href="js/ui/koord-sprache.js">
+<link rel="preload" as="script" href="js/ui/koordinaten.js">
+<link rel="preload" as="script" href="app.js">
 </head>
 <body>
 <header>
@@ -42,7 +94,7 @@
       <button type="button" id="flip">Brett drehen</button>
     </div>
   </section>
-  <section id="panel"></section>
+  <section id="panel"><p class="dim">Deine Partien werden geladen …</p></section>
 </main>
 <script type="module" src="js/main.js"></script>
 </body>
