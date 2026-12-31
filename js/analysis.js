@@ -2,7 +2,7 @@
 import { Board, Move, STARTFEN, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqName, attackersOn } from "./pc.js";
 import { MATE } from "./engine.js";
 import { explain, explainFull, explainText, needsZusatz } from "./explain.js";
-import { VAL, see, fork_targets, is_sac, material } from "./motive.js";
+import { VAL, see, fork_targets, is_sac, pinned_sac, material } from "./motive.js";
 export { VAL, see, fork_targets, material };
 export { explain, explainFull, explainText };
 export { MATE };
@@ -201,8 +201,10 @@ export async function zusatzRow(engine, b, m, p, q, cls, deep) {
 function recaptureSac(b, m) {
   return is_sac(b, m) && see(b.grid(), m.from_square, !b.turn) < 2;
 }
-// Klassen alter Analysen nachziehen: "best" beim Zurückschlagen kann jetzt "brilliant" sein. Alle anderen Klassen bleiben.
+// Klassen alter Analysen nachziehen: "best" beim Zurückschlagen kann jetzt "brilliant" sein; "brilliant" fällt weg, wenn der
+// Gegner nur wegen einer Fesselung nicht nehmen kann. Alle anderen Klassen bleiben.
 export function currentCls(b, m, p, q, cls) {
+  if (cls === "brilliant") return pinned_sac(b, m, q.pv && q.pv[0]) ? classify(b, m, p, q, 0, 0) : cls;
   const prev = cls === "best" ? b.peek() : null;
   if (!prev || m.to_square !== prev.to_square || !b.is_capture(m)) return cls;
   return classify(b, m, p, q, 0, 0) === "brilliant" ? "brilliant" : cls;
@@ -220,11 +222,12 @@ export function classify(b, m, p, q, loss, prevLoss, pp = null) {
   if (loss >= INACCURACY) return "inaccuracy";
   if (!isBest) return loss < 0.02 ? "excellent" : "good";
   // bester Zug: !! oder ! ? Nie beim Abtausch; beim Zurueckschlagen nur !!, wenn die Figur dabei geopfert wird.
+  // Kein !!, wenn die Figur nur wegen einer Fesselung nicht geschlagen werden kann.
   const prev = b.peek();
   const recapture = prev && b.is_capture(m) && m.to_square === prev.to_square;
   const trade = b.is_capture(m) && gain(b, m) >= 0 && captured_value(b, m) >= VAL[b.piece_type_at(m.from_square)];
   if (!trade && before < 0.9 && after >= 0.5) {
-    if ((recapture ? recaptureSac(b, m) : is_sac(b, m)) && (q.mate === null || q.mate * s > 0)) return "brilliant";
+    if ((recapture ? recaptureSac(b, m) : is_sac(b, m)) && (q.mate === null || q.mate * s > 0) && !pinned_sac(b, m, q.pv && q.pv[0])) return "brilliant";
     if (!recapture && p.second !== null && before - win(p.second * s) >= 0.15 && after - before > -0.01 && b.legal_moves().length > 1) return "great";
   }
   return "best";
