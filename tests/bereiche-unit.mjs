@@ -145,13 +145,22 @@ t("Verspielte Gewinne: Gegner-Gewinnstellung", collapse.one_game({ ...A.g, me_wh
   // Opfer beim Zurückschlagen (25.12.): 8.Sxb5 gegen Bartolomeo1979, chess.com zeigt !!
   const nach = zuege => { const x = new Board(); for (const u of zuege.split(" ")) x.push_uci(u); return x; };
   const re = (x, u, cls = "best") => {
-    const p = P(0.55, [u]), q = P(0.55, []), mv = Move.from_uci(u);
+    const p = P(0.55, [u]), q = P(0.55, u === "c3b5" ? ["a6b5"] : []), mv = Move.from_uci(u);
     return [classify(x, mv, p, q, 0, 0, null), currentCls(x, mv, p, q, cls)];
   };
   const vor = "d2d4 d7d5 c2c4 d5c4 e2e4 e7e6 b1c3 a7a6 g1f3 b7b5 a2a4 c7c6 a4b5 c6b5";
   eq("Zurückschlagen mit Opfer: Sxb5 ist !!", re(nach(vor), "c3b5"), ["brilliant", "brilliant"]);
   eq("alte Analyse: andere Klassen bleiben", re(nach(vor), "c3b5", "excellent")[1], "excellent");
   eq("normales Zurückschlagen ist kein !!", re(nach("e2e4 d7d5 e4d5 g8f6 b1c3 f6d5"), "c3d5"), ["best", "best"]);
+  // Fesselung ausnutzen ist kein !! (31.12.): Der Gegner kann nur wegen der Fesselung nicht nehmen
+  const pinTest = (name, x, u, antwort, soll) => {
+    const w = x.turn ? 0.6 : 0.4, p = P(w, [u]), q = P(w, [antwort]), mv = Move.from_uci(u);
+    eq(name, [classify(x, mv, p, q, 0, 0, null), currentCls(x, mv, p, q, "brilliant")], [soll, soll]);
+  };
+  pinTest("Fesselung an die Dame (Lg5, Sf6, Dd8): Lxh7+ ist kein !!", nach("d2d4 g8f6 c2c4 d7d5 b1c3 d5c4 c1f4 e7e6 e2e3 f8b4 f1c4 b4c3 b2c3 e8g8 g1e2 b8c6 d1c2 a7a6 e1g1 b7b5 c4d3 c8b7 f4g5 c6a5"), "d3h7", "g8h8", "best");
+  pinTest("Fesselung an den König (Tg8, Bg2): Lh3 ist kein !!", nach("e2e4 c7c6 d2d4 d7d5 e4e5 c8f5 b1c3 c6c5 g1f3 e7e6 d4c5 f8c5 f1b5 b8c6 c1g5 f7f6 e5f6 g8f6 f3e5 a8c8 e1g1 d5d4 c3a4 c5b6 a4b6 d8b6 g5f6 g7f6 b5c6 b7c6 e5c4 b6c5 b2b3 h8g8 d1d2"), "f5h3", "g2g3", "best");
+  pinTest("Opfer ohne Fesselung: Lxh7+ bleibt !!", nach("d2d4 d7d5 c1f4 e7e6 e2e3 f8d6 f4g3 d6g3 h2g3 g8f6 f1d3 e8g8"), "d3h7", "f6h7", "brilliant");
+  pinTest("Beste Antwort nimmt trotz Fesselung: Sxb5 bleibt !!", nach(vor), "c3b5", "a6b5", "brilliant");
   // Schwarzer Springer e4 hing schon (Bauer f3): Sxc3 nimmt nur etwas mit
   const hing = new Board("r1b1kb1r/pp1p1ppp/8/n7/1q1Pn3/2n2P2/PP1PB1PP/RNB1K1NR w KQkq - 0 12"); hing.push_uci("d2c3");
   t("hängende Figur: Sxc3 kann mit Verlust geschlagen werden", M.is_sac(hing, Move.from_uci("e4c3")));

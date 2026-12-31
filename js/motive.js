@@ -165,6 +165,29 @@ export function is_sac(b, m) {
   if (b.is_capture(m)) return VAL[pt] - cap >= 2 && lost >= VAL[pt];
   return lost >= 2;
 }
+// Opfer nur scheinbar, weil der Gegner wegen einer Fesselung nicht nehmen kann (31.12., Philipp: eine Fesselung ausnutzen ist
+// nicht brillant). true, wenn jeder Stein, der die gezogene Figur mit Gewinn schlagen könnte, gefesselt ist:
+// - an den König: das Schlagen ist kein legaler Zug, oder
+// - an eine Figur: nach dem Schlagen holt eine Langschrittfigur auf der frei gewordenen Linie mindestens den Einsatz zurück
+//   (nicht, wenn das Schlagen Schach gibt: dann bleibt keine Zeit dafür).
+// reply: beste Antwort der Engine (uci). Nimmt sie die Figur trotz Fesselung, ist das Opfer echt (Sxb5 gegen Bartolomeo1979:
+// axb5 Txa8, bei chess.com !!).
+export function pinned_sac(b, m, reply = null) {
+  m = um(m);
+  if (!is_sac(b, m)) return false;
+  const g = b.grid(), me = b.turn, n = gAfter(g, m), to = m.to_square;
+  const cap = g[to] ? VAL[g[to].type] : 0, sliders = [];
+  for (let s = 0; s < 64; s++) if (n[s] && n[s].color === me && DIRS[n[s].type]) sliders.push([s, new Set(attacksOn(n, s))]);
+  for (const x of capturesG(n, !me, to)) {
+    const n2 = gAfter(n, x), lost = VAL[n[to].type] - see(n2, to, me);
+    if (lost - cap < 2) continue;                      // Schlagen lohnt sich nicht
+    if (inCheckG(n2, me) || reply && x.uci() === reply.slice(0, 4)) return false;
+    const pinned = sliders.some(([s, before]) => s !== to && attacksOn(n2, s).some(t =>
+      n2[t] && n2[t].color !== me && !before.has(t) && VAL[n2[t].type] >= 3 && see(n2, t, me) >= lost - cap));
+    if (!pinned) return false;                         // echtes Opfer: dieser Stein darf nehmen
+  }
+  return true;
+}
 // Gefangene Figur: Nach m hat eine angegriffene gegnerische Figur kein sicheres Feld mehr und wird in der Variante pv geschlagen
 export function trapped_target(b, m, pv, depth = 8) {
   const me = b.turn, a = b.copy(false); a.push(m);
